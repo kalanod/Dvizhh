@@ -12,6 +12,7 @@ import { formatJoinedAt } from "../../../utils/format";
 import { ProfileEditor } from "./ProfileEditor";
 import { ProfileAvatarEditor } from "./ProfileAvatarEditor";
 import { PasswordEditor } from "./PasswordEditor";
+import { AccountSessions } from "./AccountSessions";
 
 /** /profile — свой профиль, /users/:id — профиль другого пользователя. */
 export const ProfilePage = () => {
@@ -88,6 +89,7 @@ const ProfileDetailsSection = ({ profileId }: { profileId: string }) => {
                     </div>
                 )}
 
+                {isMe && me && <AccountSessions />}
                 <div className="flex w-full flex-col gap-[10px] rounded-lg bg-cards-surface p-4 sm:p-8">
                     <h2 className="text-h2 text-textprimary">
                         Друзья{friendsState.data && friendsState.data.length > 0 ? ` (${friendsState.data.length})` : ""}

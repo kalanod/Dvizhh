@@ -3,9 +3,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
-from dvizh_backend.api.dependencies import MediaServiceDep, SettingsDep
+from dvizh_backend.api.dependencies import (
+    MediaServiceDep,
+    OptionalActorDep,
+    RequiredActorDep,
+    SettingsDep,
+    check_actor,
+)
 from dvizh_backend.api.schemas.event import EventDTO
-from dvizh_backend.api.schemas.media import MediaDTO, MediaSelectionDTO
+from dvizh_backend.api.schemas.media import MediaConfigDTO, MediaDTO, MediaSelectionDTO
 from dvizh_backend.api.schemas.user import ProfileDTO
 from dvizh_backend.services.media_errors import MediaTooLargeError
 
@@ -13,12 +19,12 @@ router = APIRouter(prefix="/api", tags=["media"])
 
 
 @router.get("/media/config", summary="Ограничения загрузки изображений.")
-async def media_config(settings: SettingsDep) -> dict[str, object]:
-    return {
-        "max_bytes": settings.media_max_mib * 1024 * 1024,
-        "max_pixels": settings.media_max_pixels,
-        "formats": ["JPEG", "PNG", "WEBP"],
-    }
+async def media_config(settings: SettingsDep) -> MediaConfigDTO:
+    return MediaConfigDTO(
+        max_bytes=settings.media_max_mib * 1024 * 1024,
+        max_pixels=settings.media_max_pixels,
+        formats=["JPEG", "PNG", "WEBP"],
+    )
 
 
 @router.post(
@@ -38,8 +44,10 @@ async def upload_media(
     request: Request,
     user_id: UUID,
     media: MediaServiceDep,
+    actor: RequiredActorDep,
     filename: Annotated[str | None, Query(max_length=255)] = None,
 ) -> MediaDTO:
+    check_actor(actor, user_id)
     limit = media.max_upload_bytes
     length = request.headers.get("content-length")
     if length is not None:
@@ -56,29 +64,45 @@ async def upload_media(
         if len(data) + len(chunk) > limit:
             raise MediaTooLargeError("Upload exceeds size limit")
         data.extend(chunk)
-    return await media.upload(user_id, bytes(data), filename)
+    return await media.upload(actor, bytes(data), filename)
 
 
-@router.get("/media/{media_id}/content", summary="Получить изображение.")
+@router.get(
+    "/media/{media_id}/content",
+    summary="Получить изображение.",
+    openapi_extra={"security": [{}]},
+    response_class=Response,
+    responses={
+        200: {"content": {"image/webp": {"schema": {"type": "string", "format": "binary"}}}},
+    },
+)
 async def media_content(
-    media_id: UUID, media: MediaServiceDep, viewer_id: UUID | None = None
+    media_id: UUID,
+    media: MediaServiceDep,
+    actor: OptionalActorDep,
+    viewer_id: Annotated[
+        UUID | None,
+        Query(deprecated=True, description="Ранее использованный идентификатор зрителя."),
+    ] = None,
 ) -> Response:
-    data, content_type = await media.content(media_id, viewer_id)
+    # Keep accepting legacy image URLs while basing visibility on the actual session.
+    data, content_type = await media.content(media_id, actor)
     return Response(
         data,
         media_type=content_type,
         headers={
             "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, max-age=300",
+            "Cache-Control": "private, no-store",
         },
     )
 
 
 @router.put("/users/{user_id}/avatar", summary="Назначить или убрать аватар.")
 async def set_avatar(
-    user_id: UUID, body: MediaSelectionDTO, media: MediaServiceDep
+    user_id: UUID, body: MediaSelectionDTO, media: MediaServiceDep, actor: RequiredActorDep,
 ) -> ProfileDTO:
-    return await media.set_avatar(user_id, body.media_id)
+    check_actor(actor, user_id)
+    return await media.set_avatar(actor, body.media_id)
 
 
 @router.put("/events/{event_id}/cover", summary="Назначить или убрать обложку.")
@@ -87,5 +111,7 @@ async def set_cover(
     actor_id: UUID,
     body: MediaSelectionDTO,
     media: MediaServiceDep,
+    actor: RequiredActorDep,
 ) -> EventDTO:
-    return await media.set_cover(event_id, actor_id, body.media_id)
+    check_actor(actor, actor_id)
+    return await media.set_cover(event_id, actor, body.media_id)

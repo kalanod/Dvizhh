@@ -34,7 +34,7 @@ export const EventPage = () => {
     const formNotice = (useLocation().state as { notice?: string } | null)?.notice;
 
     const eventState = useAsync((signal) => getEvent(id, userId, signal), `${id}:${userId}`);
-    const participantsState = useAsync((signal) => listParticipants(id, signal), id);
+    const participantsState = useAsync((signal) => listParticipants(id, signal, userId), `${id}:${userId}`);
     const event = eventState.data;
 
     const reloadAll = () => {

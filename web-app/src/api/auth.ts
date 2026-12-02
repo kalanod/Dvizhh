@@ -7,6 +7,14 @@ export type AccountRole = "user" | "admin";
 export interface CurrentAccount extends Account { role: AccountRole }
 export interface UpdateAccountInput { username?: string; email?: string | null }
 export interface ChangePasswordInput { current_password: string; new_password: string }
+export interface AuthSession {
+    id: string;
+    client: "web" | "mobile";
+    created_at: string;
+    refreshed_at: string;
+    expires_at: string | null;
+    current: boolean;
+}
 
 export const normalizeUsername = (username: string) => username.trim().toLowerCase();
 export const validateUsernameAvailability = async (username: string, signal: AbortSignal) => {
@@ -34,7 +42,13 @@ export const updateAccount = (body: UpdateAccountInput) => request<CurrentAccoun
         ...(body.email !== undefined ? { email: normalizeEmail(body.email) } : {}),
     },
 });
-export const logoutAccount = () => request<void>("/auth/logout", { method: "POST" });
+export const logoutAccount = () => request<void>("/auth/logout", {
+    method: "POST", headers: { "X-Dvizh-Account": "1" },
+});
 export const changePassword = (body: ChangePasswordInput) => request<void>("/personal/password", {
     method: "POST", headers: { "X-Dvizh-Account": "1" }, body,
+});
+export const listSessions = (signal?: AbortSignal) => request<AuthSession[]>("/auth/sessions", { signal });
+export const revokeSession = (id: string) => request<void>(`/auth/sessions/${encodeURIComponent(id)}`, {
+    method: "DELETE", headers: { "X-Dvizh-Account": "1" },
 });

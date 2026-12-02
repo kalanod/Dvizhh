@@ -40,10 +40,13 @@ class AccountGateway:
     ) -> None:
         headers = {
             "Content-Type": "application/json",
-            "Cookie": f"dvizh_access={context.token}",
             "Host": context.host,
             "X-Dvizh-Account": context.write_header,
         }
+        if context.bearer:
+            headers["Authorization"] = f"Bearer {context.token}"
+        else:
+            headers["Cookie"] = f"dvizh_access={context.token}"
         if context.origin is not None:
             headers["Origin"] = context.origin
         request = Request(
@@ -79,6 +82,7 @@ class AccountGateway:
 class AdminAccount(BaseModel):
     id: UUID
     role: Literal["user", "admin"]
+    username: str | None = None
 
 
 def fetch_current_account(auth_url: str, token: str) -> AdminAccount:

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, computed_field
@@ -27,3 +28,9 @@ class MediaDTO(BaseModel):
 class MediaSelectionDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
     media_id: UUID | None
+
+
+class MediaConfigDTO(BaseModel):
+    max_bytes: int
+    max_pixels: int
+    formats: list[Literal["JPEG", "PNG", "WEBP"]]

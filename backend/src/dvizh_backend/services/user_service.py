@@ -56,7 +56,15 @@ class UserService:
             raise ProfileAlreadyExistsError("Profile already exists")
         await self._require_available_username(data.username)
         await self._require_usable_avatar(data.avatar_media_id, data.id)
-        profile = await self.profiles.create(**data.model_dump())
+        try:
+            profile = await self.profiles.create(**data.model_dump())
+        except IntegrityError as exc:
+            constraint = getattr(exc.orig.__cause__, "constraint_name", None)
+            if constraint in {"pk_profiles", "profiles_pkey"}:
+                raise ProfileAlreadyExistsError("Profile already exists") from exc
+            if constraint in {"uq_profiles_username", "profiles_username_key"}:
+                raise UsernameTakenError("Username is already taken") from exc
+            raise
         return ProfileDTO.model_validate(profile)
 
     async def get_profile(self, user_id: UUID) -> ProfileDTO:

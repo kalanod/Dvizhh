@@ -1,7 +1,8 @@
 from uuid import UUID
 
-from sqlalchemy import exists, or_, select
+from sqlalchemy import and_, exists, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from ..models import (
     Event,
@@ -21,73 +22,102 @@ from ..models.enums import (
     ParticipationStatus,
 )
 
+GUEST_VISIBILITY = (EventVisibility.PUBLIC, EventVisibility.UNLISTED)
 
-async def can_view_event_media(session: AsyncSession, event: Event, user_id: UUID | None) -> bool:
+
+def event_audience(
+    user_id: UUID | None,
+    *,
+    occurrence_id: UUID | ColumnElement[UUID] | None = None,
+    include_deleted: bool = False,
+) -> ColumnElement[bool]:
+    """Visibility predicate for a query whose outer event is Event."""
+    published_to_guests = Event.visibility.in_(GUEST_VISIBILITY)
+    not_draft = Event.status != EventStatus.DRAFT
+    available = true() if include_deleted else Event.deleted_at.is_(None)
+    if user_id is None:
+        return and_(available, not_draft, published_to_guests)
+    friend = exists().where(
+        Friendship.status == FriendshipStatus.ACCEPTED,
+        or_(
+            and_(Friendship.user_low_id == user_id,
+                 Friendship.user_high_id == Event.organizer_user_id),
+            and_(Friendship.user_high_id == user_id,
+                 Friendship.user_low_id == Event.organizer_user_id),
+        ),
+    ).correlate(Event)
+    occurrences = select(EventOccurrence.id).where(EventOccurrence.event_id == Event.id)
+    occurrences = occurrences.correlate(Event)
+    invitation_scope = (
+        EventInvitation.occurrence_id.in_(occurrences)
+        if occurrence_id is None else EventInvitation.occurrence_id == occurrence_id
+    )
+    participation_scope = (
+        EventParticipation.occurrence_id.in_(occurrences)
+        if occurrence_id is None else EventParticipation.occurrence_id == occurrence_id
+    )
+    invited = exists().where(
+        EventInvitation.invitee_user_id == user_id,
+        invitation_scope,
+        EventInvitation.status.in_([InvitationStatus.ACCEPTED, InvitationStatus.PENDING]),
+    ).correlate(Event, EventOccurrence)
+    attending = exists().where(
+        EventParticipation.user_id == user_id,
+        participation_scope,
+        EventParticipation.status == ParticipationStatus.GOING,
+    ).correlate(Event, EventOccurrence)
+    return and_(
+        available,
+        or_(
+            event_management(user_id),
+            and_(not_draft, or_(
+                published_to_guests,
+                and_(Event.visibility == EventVisibility.FRIENDS, friend),
+                and_(Event.visibility == EventVisibility.PRIVATE, or_(invited, attending)),
+            )),
+        ),
+    )
+
+
+async def can_view_event_details(
+    session: AsyncSession,
+    event: Event,
+    user_id: UUID | None,
+    *,
+    occurrence_id: UUID | None = None,
+) -> bool:
     if event.deleted_at is not None:
         return False
-    if user_id is not None and await can_manage_event(session, event, user_id):
-        return True
-    if event.status == EventStatus.DRAFT:
-        return False
-    if event.visibility in {EventVisibility.PUBLIC, EventVisibility.UNLISTED}:
+    if event.status != EventStatus.DRAFT and event.visibility in GUEST_VISIBILITY:
         return True
     if user_id is None:
         return False
-    if event.visibility == EventVisibility.FRIENDS and event.organizer_user_id is not None:
-        low, high = sorted([event.organizer_user_id, user_id], key=lambda value: value.int)
-        return bool(
-            await session.scalar(
-                select(
-                    exists().where(
-                        Friendship.user_low_id == low,
-                        Friendship.user_high_id == high,
-                        Friendship.status == FriendshipStatus.ACCEPTED,
-                    )
-                )
-            )
-        )
-    if event.visibility == EventVisibility.PRIVATE:
-        invited = exists().where(
-            EventInvitation.invitee_user_id == user_id,
-            EventInvitation.occurrence_id == EventOccurrence.id,
-            EventOccurrence.event_id == event.id,
-            EventInvitation.status.in_([InvitationStatus.ACCEPTED, InvitationStatus.PENDING]),
-        )
-        attending = exists().where(
-            EventParticipation.user_id == user_id,
-            EventParticipation.occurrence_id == EventOccurrence.id,
-            EventOccurrence.event_id == event.id,
-            EventParticipation.status == ParticipationStatus.GOING,
-        )
-        return bool(await session.scalar(select(or_(invited, attending))))
-    return False
+    if event.organizer_user_id == user_id:
+        return True
+    return bool(await session.scalar(select(exists().where(
+        Event.id == event.id, event_audience(user_id, occurrence_id=occurrence_id),
+    ))))
+
+
+def event_management(user_id: UUID) -> ColumnElement[bool]:
+    return or_(
+        Event.organizer_user_id == user_id,
+        exists().where(
+            EventManager.event_id == Event.id, EventManager.user_id == user_id,
+        ).correlate(Event),
+        exists().where(
+            OrganizationMember.organization_id == Event.organizer_organization_id,
+            OrganizationMember.user_id == user_id,
+            OrganizationMember.role.in_(
+                [OrganizationRole.OWNER, OrganizationRole.ADMIN, OrganizationRole.EDITOR]
+            ),
+        ).correlate(Event),
+    )
 
 
 async def can_manage_event(session: AsyncSession, event: Event, user_id: UUID) -> bool:
     if event.organizer_user_id == user_id:
         return True
-
-    manager_exists = await session.scalar(
-        select(exists().where(EventManager.event_id == event.id, EventManager.user_id == user_id))
-    )
-    if manager_exists:
-        return True
-
-    if event.organizer_organization_id is None:
-        return False
-
-    return bool(
-        await session.scalar(
-            select(
-                exists().where(
-                    OrganizationMember.organization_id == event.organizer_organization_id,
-                    OrganizationMember.user_id == user_id,
-                    or_(
-                        OrganizationMember.role == OrganizationRole.OWNER,
-                        OrganizationMember.role == OrganizationRole.ADMIN,
-                        OrganizationMember.role == OrganizationRole.EDITOR,
-                    ),
-                )
-            )
-        )
-    )
+    return bool(await session.scalar(select(exists().where(
+        Event.id == event.id, event_management(user_id),
+    ))))

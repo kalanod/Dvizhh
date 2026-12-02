@@ -157,7 +157,7 @@ def test_legacy_feed_cannot_bypass_discovery_identity_checks(field):
     service = MagicMock()
     service.list_public = AsyncMock()
     response = request_events(service, f"sort=relevance&{field}={uuid4()}")
-    assert response.status_code == 403
+    assert response.status_code == 401
     service.list_public.assert_not_awaited()
 
 

@@ -2,9 +2,15 @@ import uuid
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
-from dvizh_backend.api.dependencies import EventServiceDep, get_discovery_viewer
+from dvizh_backend.api.dependencies import (
+    EventServiceDep,
+    OptionalActorDep,
+    RequiredActorDep,
+    check_actor,
+    get_discovery_viewer,
+)
 from dvizh_backend.api.schemas.event import (
     CreateEventDTO,
     EventDTO,
@@ -14,12 +20,15 @@ from dvizh_backend.api.schemas.event import (
     ReviewParticipationDTO,
     UpdateEventDTO,
 )
+from dvizh_backend.api.security import check_viewer_filters
 
-router = APIRouter(prefix="/api/events", tags=["events"])
+router = APIRouter(prefix="/api/events")
 
 
 @router.get(
     "",
+    tags=["events"],
+    openapi_extra={"security": [{}]},
     summary="Лента публичных событий.",
     description=(
         "Возвращает только опубликованные события с видимостью PUBLIC. Сортировка задаётся "
@@ -90,10 +99,7 @@ async def list_events(
         Query(description="Пользователь для персональных состояний и исключения «Не интересно»."),
     ] = None,
 ) -> list[EventDTO]:
-    if viewer_id is not None and viewer_id != current_viewer:
-        raise HTTPException(403, "Viewer must match the authenticated account")
-    if friends_of is not None and friends_of != current_viewer:
-        raise HTTPException(403, "Friend ranking requires your authenticated account")
+    check_viewer_filters(current_viewer, viewer_id, friends_of)
     response.headers["Cache-Control"] = "private, no-store"
     return await events.list_public(
         text_query=q,
@@ -114,6 +120,7 @@ async def list_events(
 
 @router.post(
     "",
+    tags=["events"],
     status_code=status.HTTP_201_CREATED,
     summary="Создать событие.",
     description=(
@@ -122,53 +129,82 @@ async def list_events(
         "событие бесплатное; capacity не указан — без лимита участников."
     ),
 )
-async def create_event(body: CreateEventDTO, events: EventServiceDep) -> EventDTO:
+async def create_event(
+    body: CreateEventDTO, events: EventServiceDep, actor: RequiredActorDep,
+) -> EventDTO:
+    check_actor(actor, body.organizer_id)
     return await events.create_event(body)
 
 
 @router.get(
     "/{event_id}",
+    tags=["events"],
+    openapi_extra={"security": [{}]},
     summary="Получить событие по идентификатору.",
-    description="Работает для событий с любой видимостью.",
+    description="Доступ к карточке зависит от видимости события и сессии зрителя.",
 )
 async def get_event(
-    event_id: uuid.UUID, events: EventServiceDep, viewer_id: uuid.UUID | None = None
+    event_id: uuid.UUID,
+    events: EventServiceDep,
+    actor: OptionalActorDep,
+    response: Response,
+    viewer_id: uuid.UUID | None = None,
 ) -> EventDTO:
-    return await events.get_event(event_id, viewer_id=viewer_id)
+    check_viewer_filters(actor, viewer_id, None)
+    response.headers["Cache-Control"] = "private, no-store"
+    return await events.get_event(event_id, viewer_id=actor)
 
 
 @router.put(
     "/{event_id}",
+    tags=["events"],
     summary="Изменить параметры события.",
     description="Заменяет все поля события переданными значениями. Организатор не меняется.",
 )
 async def update_event(
-    event_id: uuid.UUID, body: UpdateEventDTO, events: EventServiceDep, actor_id: uuid.UUID
+    event_id: uuid.UUID,
+    body: UpdateEventDTO,
+    events: EventServiceDep,
+    actor: RequiredActorDep,
+    actor_id: uuid.UUID,
 ) -> EventDTO:
-    return await events.update_event(event_id, body, actor_id)
+    check_actor(actor, actor_id)
+    return await events.update_event(event_id, body, actor)
 
 
 @router.delete(
     "/{event_id}",
+    tags=["events"],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Удалить событие.",
     description="Событие помечается удалённым и пропадает из ленты, календарей и поиска.",
 )
-async def delete_event(event_id: uuid.UUID, events: EventServiceDep, actor_id: uuid.UUID) -> None:
-    await events.delete_event(event_id, actor_id)
+async def delete_event(
+    event_id: uuid.UUID, events: EventServiceDep, actor: RequiredActorDep, actor_id: uuid.UUID,
+) -> None:
+    check_actor(actor, actor_id)
+    await events.delete_event(event_id, actor)
 
 
 @router.get(
     "/{event_id}/participants",
+    tags=["participation"],
+    openapi_extra={"security": [{}]},
     summary="Список участников события.",
-    description="Возвращает участников (GOING) и ожидающие решения заявки (REQUESTED).",
+    description="Заявки (REQUESTED) доступны менеджерам и самим заявителям.",
 )
-async def list_participants(event_id: uuid.UUID, events: EventServiceDep) -> list[ParticipantDTO]:
-    return await events.list_participants(event_id)
+async def list_participants(
+    event_id: uuid.UUID, events: EventServiceDep, actor: OptionalActorDep, response: Response,
+    viewer_id: uuid.UUID | None = None,
+) -> list[ParticipantDTO]:
+    check_viewer_filters(actor, viewer_id, None)
+    response.headers["Cache-Control"] = "private, no-store"
+    return await events.list_participants(event_id, actor)
 
 
 @router.post(
     "/{event_id}/participants",
+    tags=["participation"],
     summary="«Иду»: присоединиться к событию.",
     description=(
         "Для событий OPEN пользователь сразу становится участником, если есть свободные места. "
@@ -178,13 +214,15 @@ async def list_participants(event_id: uuid.UUID, events: EventServiceDep) -> lis
     ),
 )
 async def join_event(
-    event_id: uuid.UUID, body: JoinEventDTO, events: EventServiceDep
+    event_id: uuid.UUID, body: JoinEventDTO, events: EventServiceDep, actor: RequiredActorDep,
 ) -> ParticipantDTO:
-    return await events.join(event_id, body.user_id)
+    check_actor(actor, body.user_id)
+    return await events.join(event_id, actor)
 
 
 @router.patch(
     "/{event_id}/participants/{user_id}",
+    tags=["participation"],
     summary="Принять или отклонить заявку на участие.",
     description=(
         "Действие организатора или менеджера события. Рассмотреть можно только заявку "
@@ -192,17 +230,26 @@ async def join_event(
     ),
 )
 async def review_participation(
-    event_id: uuid.UUID, user_id: uuid.UUID, body: ReviewParticipationDTO, events: EventServiceDep
+    event_id: uuid.UUID,
+    user_id: uuid.UUID,
+    body: ReviewParticipationDTO,
+    events: EventServiceDep,
+    actor: RequiredActorDep,
 ) -> ParticipantDTO:
+    check_actor(actor, body.actor_id)
     return await events.review_participation(
-        event_id, user_id, body.actor_id, accept=body.accept, reason=body.reason
+        event_id, user_id, actor, accept=body.accept, reason=body.reason
     )
 
 
 @router.delete(
     "/{event_id}/participants/{user_id}",
+    tags=["participation"],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Отменить участие или отозвать заявку.",
 )
-async def leave_event(event_id: uuid.UUID, user_id: uuid.UUID, events: EventServiceDep) -> None:
-    await events.leave(event_id, user_id)
+async def leave_event(
+    event_id: uuid.UUID, user_id: uuid.UUID, events: EventServiceDep, actor: RequiredActorDep,
+) -> None:
+    check_actor(actor, user_id)
+    await events.leave(event_id, actor)

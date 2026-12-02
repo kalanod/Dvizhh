@@ -44,3 +44,33 @@ class Account(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+
+class AuthSession(Base):
+    __tablename__ = "auth_sessions"
+    __table_args__ = (
+        CheckConstraint(
+            "(client = 'web' AND expires_at IS NOT NULL) OR "
+            "(client = 'mobile' AND expires_at IS NULL)",
+            name="ck_auth_sessions_client_expiry",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(), primary_key=True)
+    account_id: Mapped[UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), index=True,
+    )
+    client: Mapped[str] = mapped_column(String(10))
+    refresh_digest: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    refreshed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ConsumedRefresh(Base):
+    __tablename__ = "consumed_refresh_tokens"
+
+    session_id: Mapped[UUID] = mapped_column(
+        ForeignKey("auth_sessions.id", ondelete="CASCADE"), primary_key=True,
+    )
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)

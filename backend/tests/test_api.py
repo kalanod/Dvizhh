@@ -325,7 +325,7 @@ def test_missing_event_is_reported_before_any_write() -> None:
 
 def test_user_create_body_follows_profile_rules() -> None:
     body = UserCreate.model_validate({"username": "first", "display_name": "First"})
-    assert isinstance(body.id, UUID)
+    assert body.id is None  # The router obtains omitted IDs from the verified session.
 
     # В JSON идентификатор приходит строкой.
     assert (

@@ -17,11 +17,12 @@ from ..models import (
 from ..models.enums import (
     EventJoinPolicy,
     EventStatus,
+    EventVisibility,
     InteractionType,
     InvitationStatus,
     OccurrenceStatus,
 )
-from .access import can_manage_event
+from .access import can_manage_event, can_view_event_details, event_audience
 from .exceptions import (
     EntityNotFoundError,
     InvalidStateTransitionError,
@@ -153,6 +154,10 @@ class InvitationService:
             raise InvalidStateTransitionError("Participation is handled by an external system")
         if not await can_manage_event(self.session, event, inviter_user_id):
             raise PermissionDeniedError("User cannot invite participants to this event")
+        if event.visibility == EventVisibility.FRIENDS and not await can_view_event_details(
+            self.session, event, invitee_user_id, occurrence_id=occurrence_id,
+        ):
+            raise PermissionDeniedError("Invitee cannot access this friends-only event")
 
         invitation = await self.session.scalar(
             select(EventInvitation)
@@ -213,7 +218,7 @@ class InvitationService:
             .where(
                 EventInvitation.invitee_user_id == user_id,
                 EventInvitation.status == InvitationStatus.PENDING,
-                Event.deleted_at.is_(None),
+                event_audience(user_id, occurrence_id=EventOccurrence.id),
                 Event.status == EventStatus.PUBLISHED,
                 EventOccurrence.status == OccurrenceStatus.SCHEDULED,
             )

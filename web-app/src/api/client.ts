@@ -20,6 +20,37 @@ export class ApiError extends Error {
     }
 }
 
+let refreshInFlight: Promise<boolean> | undefined;
+
+async function renewSession(): Promise<boolean> {
+    const options = { credentials: "same-origin" as const };
+    // Another tab may already have renewed the shared cookies while we waited.
+    const account = await fetch(new URL("/api/auth/me", window.location.origin), options);
+    if (account.ok) return true;
+    if (account.status !== 401) throw new ApiError("Сервис авторизации недоступен.", account.status);
+
+    const response = await fetch(new URL("/api/auth/refresh", window.location.origin), {
+        ...options,
+        method: "POST",
+        headers: { "X-Dvizh-Account": "1" },
+    });
+    if (response.status === 401) return false;
+    if (!response.ok) throw new ApiError("Не удалось обновить сессию.", response.status);
+    return true;
+}
+
+async function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
+    const locks = globalThis.navigator?.locks;
+    return locks ? await locks.request("dvizh-auth-session", action) : action();
+}
+
+function refreshSession(): Promise<boolean> {
+    refreshInFlight ??= withSessionLock(renewSession).finally(() => { refreshInFlight = undefined; });
+    return refreshInFlight;
+}
+
+const sessionEndpoints = new Set(["/auth/login", "/auth/logout", "/auth/register", "/auth/refresh"]);
+
 /** Запрос к backend через прокси web-app: все пути начинаются с /api. */
 export async function request<T>(path: string, { method = "GET", body, rawBody, query, signal, headers }: RequestOptions = {}): Promise<T> {
     const url = new URL(`/api${path}`, window.location.origin);
@@ -31,20 +62,27 @@ export async function request<T>(path: string, { method = "GET", body, rawBody, 
 
     let response: Response;
     try {
-        response = await fetch(url, {
+        const options: RequestInit = {
             method,
             credentials: "same-origin",
             signal,
             headers: {
+                ...(method === "GET" ? {} : { "X-Dvizh-Account": "1" }),
                 ...(rawBody !== undefined
                     ? { "Content-Type": "application/octet-stream" }
                     : body === undefined ? {} : { "Content-Type": "application/json" }),
                 ...headers,
             },
             body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
-        });
+        };
+        response = path === "/auth/login" || path === "/auth/logout"
+            ? await withSessionLock(() => fetch(url, options))
+            : await fetch(url, options);
+        if (response.status === 401 && !sessionEndpoints.has(path) && !signal?.aborted) {
+            if (await refreshSession()) response = await fetch(url, options);
+        }
     } catch (error) {
-        if (signal?.aborted) throw error;
+        if (signal?.aborted || error instanceof ApiError) throw error;
         throw new ApiError("Сервер недоступен. Проверьте подключение.", 0);
     }
 

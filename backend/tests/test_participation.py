@@ -13,6 +13,7 @@ from dvizh_backend.database.models import (
 from dvizh_backend.database.models.enums import (
     EventJoinPolicy,
     EventStatus,
+    EventVisibility,
     OccurrenceStatus,
     ParticipationStatus,
 )
@@ -43,6 +44,7 @@ def make_event(
         id=EVENT_ID,
         status=status,
         join_policy=join_policy,
+        visibility=EventVisibility.PUBLIC,
         capacity=capacity,
         organizer_user_id=ORGANIZER_ID,
         organizer_organization_id=None,

@@ -38,6 +38,7 @@ def test_password_change_checks_current_hash_and_changes_login() -> None:
     async def scenario() -> None:
         account = SimpleNamespace(id=uuid4(), password_hash=hash_password(" old-password "))
         service = AccountService(SimpleNamespace())
+        service.sessions = SimpleNamespace(revoke_for_account=AsyncMock())
         service.accounts = SimpleNamespace(
             get_for_update=AsyncMock(return_value=account),
             find=AsyncMock(return_value=account),
@@ -50,10 +51,12 @@ def test_password_change_checks_current_hash_and_changes_login() -> None:
             ))
         assert account.password_hash == original
         service.accounts.flush.assert_not_awaited()
+        service.sessions.revoke_for_account.assert_not_awaited()
         await service.change_password(account.id, ChangePasswordRequest(
             current_password=" old-password ", new_password=" new-password ",
         ))
         assert account.password_hash != original
+        service.sessions.revoke_for_account.assert_awaited_once_with(account.id)
         assert "new-password" not in account.password_hash
         assert await service.authenticate("member", " old-password ") is None
         assert await service.authenticate("member", " new-password ") is account

@@ -22,8 +22,13 @@ from dvizh_backend.api.schemas.invitation import (
 )
 from dvizh_backend.config import get_settings
 from dvizh_backend.database.models import Event, EventInvitation, EventOccurrence, Profile
-from dvizh_backend.database.models.enums import EventOrigin, EventStatus, ProfileStatus
-from dvizh_backend.database.services.access import can_manage_event
+from dvizh_backend.database.models.enums import (
+    EventOrigin,
+    EventStatus,
+    ParticipationStatus,
+    ProfileStatus,
+)
+from dvizh_backend.database.services.access import can_manage_event, can_view_event_details
 from dvizh_backend.database.services.catalog import LocationService, ProfileService
 from dvizh_backend.database.services.engagement import EngagementService, InvitationService
 from dvizh_backend.database.services.event_queries import EventQueryService, EventRow
@@ -111,12 +116,16 @@ class EventService:
     async def get_event(self, event_id: UUID, viewer_id: UUID | None = None) -> EventDTO:
         if viewer_id is not None:
             await self._require_active_profile(viewer_id)
-        row = await self._require_row(event_id)
-        if row.event.status == EventStatus.DRAFT and (
-            viewer_id is None or not await can_manage_event(self.session, row.event, viewer_id)
-        ):
-            raise PermissionDeniedError("Draft is only available to its managers")
+        row = await self._require_visible_row(event_id, viewer_id)
         return (await self.presenter.to_dtos([row], viewer_id=viewer_id))[0]
+
+    async def _require_visible_row(self, event_id: UUID, viewer_id: UUID | None) -> EventRow:
+        row = await self._require_row(event_id)
+        if not await can_view_event_details(
+            self.session, row.event, viewer_id, occurrence_id=row.occurrence.id,
+        ):
+            raise PermissionDeniedError("Event details are not available")
+        return row
 
     async def list_personal(
         self,
@@ -132,21 +141,21 @@ class EventService:
 
     async def set_favorite(self, event_id: UUID, user_id: UUID, *, enabled: bool) -> EventDTO:
         await self._require_active_profile(user_id)
-        await self._require_row(event_id)
+        row = await self._require_visible_row(event_id, user_id)
         if enabled:
             await self.engagement.add_favorite(user_id, event_id)
         else:
             await self.engagement.remove_favorite(user_id, event_id)
-        return await self.get_event(event_id, viewer_id=user_id)
+        return (await self.presenter.to_dtos([row], viewer_id=user_id))[0]
 
     async def set_dismissed(self, event_id: UUID, user_id: UUID, *, enabled: bool) -> EventDTO:
         await self._require_active_profile(user_id)
-        await self._require_row(event_id)
+        row = await self._require_visible_row(event_id, user_id)
         if enabled:
             await self.engagement.dismiss(user_id, event_id)
         else:
             await self.engagement.undo_dismissal(user_id, event_id)
-        return await self.get_event(event_id, viewer_id=user_id)
+        return (await self.presenter.to_dtos([row], viewer_id=user_id))[0]
 
     async def invite(self, event_id: UUID, data: CreateInvitationDTO) -> InvitationDTO:
         await self._require_active_profile(data.actor_id)
@@ -294,12 +303,25 @@ class EventService:
             await self.cancel_event(event_id, actor_id)
         await self.events.update(row.event, deleted_at=datetime.now(UTC))
 
-    async def list_participants(self, event_id: UUID) -> list[ParticipantDTO]:
+    async def list_participants(
+        self, event_id: UUID, viewer_id: UUID | None = None,
+    ) -> list[ParticipantDTO]:
         row = await self._require_row(event_id)
+        if not await can_view_event_details(
+            self.session, row.event, viewer_id, occurrence_id=row.occurrence.id,
+        ):
+            raise PermissionDeniedError("Participant list is not available")
+        is_manager = viewer_id is not None and await can_manage_event(
+            self.session, row.event, viewer_id
+        )
         participants = await self.queries.list_participants(row.occurrence.id)
         return [
             ParticipantDTO(user=UserSummaryDTO.model_validate(profile), status=participation.status)
             for participation, profile in participants
+            if (
+                is_manager or participation.status == ParticipationStatus.GOING
+                or participation.user_id == viewer_id
+            )
         ]
 
     async def join(self, event_id: UUID, user_id: UUID) -> ParticipantDTO:
