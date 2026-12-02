@@ -4,11 +4,13 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+from api_identities import acting_as
+from api_identities import test_actor as fake_actor
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_event_sorting import Catalog, run_in_rollback
 
-from dvizh_backend.api.dependencies import get_user_service
+from dvizh_backend.api.dependencies import get_discovery_viewer, get_user_service
 from dvizh_backend.api.routers.friends import router
 from dvizh_backend.database.models import Friendship, Profile
 from dvizh_backend.services.user_service import UserService
@@ -19,15 +21,20 @@ def test_friend_search_route_passes_bounded_pages_and_query_to_service():
     app.include_router(router)
     service = SimpleNamespace(search_friends=AsyncMock(return_value=[]))
     app.dependency_overrides[get_user_service] = lambda: service
+    app.dependency_overrides[get_discovery_viewer] = fake_actor
     user_id = uuid4()
     with TestClient(app) as client:
-        response = client.get(f"/api/users/{user_id}/friends/search", params={
+        path = f"/api/users/{user_id}/friends/search"
+        assert client.get(path).status_code == 401
+        assert client.get(path, headers=acting_as(uuid4())).status_code == 403
+        service.search_friends.assert_not_awaited()
+        response = client.get(path, headers=acting_as(user_id), params={
             "q": "Имя", "offset": 20, "limit": 20,
         })
         assert response.status_code == 200
         service.search_friends.assert_awaited_once_with(user_id, "Имя", offset=20, limit=20)
         for params in ({"limit": 101}, {"offset": -1}, {"q": "x" * 121}):
-            response = client.get(f"/api/users/{user_id}/friends/search", params=params)
+            response = client.get(path, headers=acting_as(user_id), params=params)
             assert response.status_code == 422
 
 

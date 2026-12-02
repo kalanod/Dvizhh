@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from pydantic import ValidationError
 from sqlalchemy import select, text, update
 from sqlalchemy.engine import make_url
@@ -72,23 +72,23 @@ def test_registration_promotion_and_revocation_with_same_session_cookie() -> Non
                 assert account.role_id == USER_ROLE_ID
                 response = await login(
                     LoginRequest(login=email, password="test-password"),
-                    session,
+                    Request({"type": "http", "headers": []}), session,
                 )
                 cookie = response.headers["set-cookie"].split(";", 1)[0]
             request = Request({"type": "http", "headers": [(b"cookie", cookie.encode())]})
             async with database.session() as session:
-                assert (await current_account(request, session)).role == "user"
+                assert (await current_account(request, session, Response())).role == "user"
                 await session.execute(
                     update(Account).where(Account.id == account_id).values(role_id=ADMIN_ROLE_ID)
                 )
             async with database.session() as session:
-                assert (await current_account(request, session)).role == "admin"
+                assert (await current_account(request, session, Response())).role == "admin"
                 assert await require_admin(await session.get(Account, account_id))
                 await session.execute(
                     update(Account).where(Account.id == account_id).values(role_id=USER_ROLE_ID)
                 )
             async with database.session() as session:
-                assert (await current_account(request, session)).role == "user"
+                assert (await current_account(request, session, Response())).role == "user"
                 with pytest.raises(HTTPException) as error:
                     await require_admin(await session.get(Account, account_id))
                 assert error.value.status_code == 403

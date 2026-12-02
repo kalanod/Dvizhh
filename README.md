@@ -17,6 +17,10 @@ API изображений, черновиков и уведомлений: [MED
 
 Основной пользовательский API: [профиль, личные списки и приглашения](backend/docs/PERSONAL_API.md).
 
+[Вход и сессии для веба и Flutter](auth-api/docs/sessions.md).
+
+[Подключение Flutter и каталог мобильного API](backend/docs/FLUTTER_API.md).
+
 Контракт динамических настроек администратора: [вкладки, карточки и действия v2](backend/docs/SETTINGS_CONTRACT.md).
 
 Создание событий: [единое место и автоматический часовой пояс](backend/docs/EVENT_PLACE_CONTRACT.md).
@@ -26,8 +30,8 @@ API изображений, черновиков и уведомлений: [MED
 ## Сервисы
 
 - `nginx` — публичная входная точка;
-- `web-app` — React-фронтенд; в Docker его отдаёт nginx, он же перенаправляет
-  `/api` в backend;
+- `web-app` — React-фронтенд и прокси, который направляет `/api/auth/*`
+  в `auth-api`, а остальные запросы к `/api` в `backend`;
 - `backend` — основной FastAPI API;
 - `auth-api` — внутренний FastAPI-сервис аутентификации;
 - [recommendation-service](recommendation-service/docs/README.md) — отдельный gRPC-сервис рекомендаций;

@@ -80,7 +80,7 @@ const { createAvatarSaver } = require(join(output, "api/profileImage.js"));
 const { Avatar } = require(join(output, "components/ui/Avatar/Avatar.js"));
 const { mediaContentUrl, validateCoverFile } = require(join(output, "utils/media.js"));
 const { EventCoverMicro, EventCoverMain } = require(join(output, "components/widgets/EventCard/EventCoverMicro.js"));
-const { ApiError } = require(join(output, "api/client.js"));
+const { ApiError, request } = require(join(output, "api/client.js"));
 const maps = require(join(output, "api/maps.js"));
 const places = require(join(output, "components/pages/EventFormPage/eventPlace.js"));
 const { currentCoordinates } = require(join(output, "utils/geolocation.js"));
@@ -96,6 +96,28 @@ after(() => {
     assert.equal(dirname(output), resolve(testRoot));
     assert.ok(basename(output).startsWith("dvizh-api-test-"));
     rmSync(output, { recursive: true, force: true });
+});
+
+test("parallel expired-access responses wait for one cookie refresh and retry", async (t) => {
+    let restored = false;
+    let refreshes = 0;
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+        if (url.pathname === "/api/auth/refresh") {
+            refreshes += 1;
+            assert.equal(options.method, "POST");
+            assert.equal(options.headers["X-Dvizh-Account"], "1");
+            restored = true;
+            return new Response(null, { status: 204 });
+        }
+        return restored
+            ? Response.json({ path: url.pathname })
+            : Response.json({ detail: "Authentication required" }, { status: 401 });
+    });
+
+    assert.deepEqual(await Promise.all([request("/private-a"), request("/private-b")]), [
+        { path: "/api/private-a" }, { path: "/api/private-b" },
+    ]);
+    assert.equal(refreshes, 1);
 });
 
 test("title hashtags support Unicode, underscores, punctuation and safe search URLs", () => {
@@ -548,9 +570,10 @@ test("event edits and deletion send actor_id without adding it to the DTO", asyn
     await api.updateEvent("event-1", body, "owner-1");
     assert.equal(await api.deleteEvent("event-1", "owner-1"), undefined);
     assert.equal(calls.length, 2);
-    for (const { url } of calls) {
+    for (const { url, options } of calls) {
         assert.equal(url.pathname, "/api/events/event-1");
         assert.equal(url.searchParams.get("actor_id"), "owner-1");
+        assert.equal(options.headers["X-Dvizh-Account"], "1");
     }
     assert.equal(calls[0].options.method, "PUT");
     assert.deepEqual(JSON.parse(calls[0].options.body), body);
@@ -591,6 +614,7 @@ test("image uploads send raw file bytes and an encoded filename", async (t) => {
         assert.equal(url.searchParams.get("user_id"), "owner-1");
         assert.equal(url.searchParams.get("filename"), file.name);
         assert.equal(options.headers["Content-Type"], "application/octet-stream");
+        assert.equal(options.headers["X-Dvizh-Account"], "1");
         assert.equal(options.body, file);
         assert.deepEqual(new Uint8Array(await options.body.arrayBuffer()), new Uint8Array([1, 2, 3]));
         return Response.json({ id: "media-1" }, { status: 201 });
@@ -1226,6 +1250,22 @@ test("password inputs stay hidden and get a hold-to-reveal button; other inputs 
     const text = renderToStaticMarkup(createElement(Input, { value: "", onChange: () => undefined }));
     assert.match(text, /type="text"/);
     assert.doesNotMatch(text, /Показать пароль/);
+});
+
+test("inline password validation displays an error below the input", () => {
+    const props = {
+        id: "admin-confirm-password",
+        type: "password",
+        value: "different",
+        onChange: () => undefined,
+        validate: () => "Пароли не совпадают.",
+    };
+    const inline = renderToStaticMarkup(createElement(Input, { ...props, errorDisplay: "inline" }));
+    assert.match(inline, /<p[^>]*MuiFormHelperText-root[^>]*>Пароли не совпадают\.<\/p>/);
+    assert.doesNotMatch(inline, /errorDisplay/i);
+
+    const tooltip = renderToStaticMarkup(createElement(Input, props));
+    assert.match(tooltip, /class="sr-only"[^>]*>Пароли не совпадают\.<\/span>/);
 });
 
 test("empty discovery distinguishes area, group and filters without claiming the global catalog is empty", () => {

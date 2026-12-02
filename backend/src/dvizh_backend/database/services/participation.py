@@ -18,7 +18,7 @@ from ..models.enums import (
     OccurrenceStatus,
     ParticipationStatus,
 )
-from .access import can_manage_event
+from .access import can_manage_event, can_view_event_details
 from .exceptions import (
     CapacityReachedError,
     EntityNotFoundError,
@@ -35,6 +35,10 @@ class ParticipationService:
     async def join(self, occurrence_id: UUID, user_id: UUID) -> EventParticipation:
         occurrence, event = await self._lock_occurrence_and_event(occurrence_id)
         self._require_joinable(occurrence, event)
+        if not await can_view_event_details(
+            self.session, event, user_id, occurrence_id=occurrence.id,
+        ):
+            raise PermissionDeniedError("User cannot access this event")
 
         participation = await self._get_participation(occurrence.id, user_id, lock=True)
         if participation is not None and participation.status in {
@@ -151,6 +155,10 @@ class ParticipationService:
         now = datetime.now(UTC)
 
         self._require_joinable(occurrence, event)
+        if not await can_view_event_details(
+            self.session, event, user_id, occurrence_id=occurrence.id,
+        ):
+            raise PermissionDeniedError("User cannot access this event")
         if event.join_policy == EventJoinPolicy.EXTERNAL:
             raise JoinUnavailableError("Participation is handled by an external system")
 

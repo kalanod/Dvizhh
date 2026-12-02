@@ -5,6 +5,7 @@ import os
 from uuid import uuid4
 
 import pytest
+from api_identities import acting_as
 from pydantic import ValidationError
 from test_personal_scenarios import client, event, user
 
@@ -96,18 +97,25 @@ def test_catalog_crud_and_event_tag_rules() -> None:
                     "online_url": "https://example.org/live",
                     "tag_ids": [tag["id"]],
                 }
-                response = await http.put(f"/api/events/{card['id']}?actor_id={owner}", json=body)
+                response = await http.put(
+                    f"/api/events/{card['id']}?actor_id={owner}",
+                    headers=acting_as(owner),
+                    json=body,
+                )
                 assert response.status_code == 200, response.text
                 assert response.json()["tags"][0]["name"] == "Renamed tag"
                 for invalid in ([tag["id"]], [str(uuid4())]):
                     response = await http.post(
-                        "/api/events", json={**body, "organizer_id": owner, "tag_ids": invalid}
+                        "/api/events",
+                        headers=acting_as(owner),
+                        json={**body, "organizer_id": owner, "tag_ids": invalid},
                     )
                     assert response.status_code == 422, response.text
                 body["tag_ids"] = []
                 assert (
                     await http.put(
                         f"/api/events/{card['id']}?actor_id={owner}",
+                        headers=acting_as(owner),
                         json=body,
                     )
                 ).status_code == 200

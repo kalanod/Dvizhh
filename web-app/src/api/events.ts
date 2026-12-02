@@ -55,8 +55,10 @@ export const updateEvent =(eventId: string, body: EventInput, actorId: string) =
 export const deleteEvent = (eventId: string, actorId: string) =>
     request<void>(`/events/${eventId}`, { method: "DELETE", query: { actor_id: actorId } });
 
-export const listParticipants = (eventId: string, signal?: AbortSignal) =>
-    request<Participant[]>(`/events/${eventId}/participants`, { signal });
+export const listParticipants = (eventId: string, signal?: AbortSignal, viewerId?: string | null) =>
+    request<Participant[]>(`/events/${eventId}/participants`, {
+        signal, query: { viewer_id: viewerId },
+    });
 
 export const joinEvent = (eventId: string, userId: string) =>
     request<Participant>(`/events/${eventId}/participants`, { method: "POST", body: { user_id: userId } });

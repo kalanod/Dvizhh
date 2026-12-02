@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -91,3 +92,23 @@ class UsernameAvailabilityResponse(BaseModel):
 
 class CurrentAccountResponse(RegisterResponse):
     role: Literal["user", "admin"]
+
+
+class RefreshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    refresh_token: SecretStr = Field(min_length=1, max_length=128)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    expires_in: int
+
+
+class SessionResponse(BaseModel):
+    id: UUID
+    client: Literal["web", "mobile"]
+    created_at: datetime
+    refreshed_at: datetime
+    expires_at: datetime | None
+    current: bool

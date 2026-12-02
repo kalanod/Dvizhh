@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     jwt_audience: str = "dvizh-api"
     access_token_ttl_seconds: int = Field(15 * 60, ge=60, le=24 * 3600)
     access_cookie_secure: bool = False
-    refresh_token_ttl_seconds: int = Field(30 * 24 * 3600, ge=3600)
+    refresh_token_ttl_seconds: int = Field(90 * 24 * 3600, ge=3600)
 
     # Refresh-токен живёт в httpOnly-cookie, видимой только ручкам /api/auth.
     refresh_cookie_name: str = "dvizh_refresh"

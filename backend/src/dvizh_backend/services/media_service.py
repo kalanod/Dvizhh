@@ -20,7 +20,7 @@ from dvizh_backend.database.models.enums import (
     MediaStatus,
     ProfileStatus,
 )
-from dvizh_backend.database.services.access import can_view_event_media
+from dvizh_backend.database.services.access import can_view_event_details
 from dvizh_backend.database.services.exceptions import (
     EntityNotFoundError,
     InvalidStateTransitionError,
@@ -130,8 +130,6 @@ class MediaService:
         media = await self.session.get(MediaAsset, media_id)
         if media is None or media.status != MediaStatus.READY or media.deleted_at is not None:
             raise EntityNotFoundError("Media not found")
-        if viewer_id is not None:
-            await UserService(self.session).get_profile(viewer_id)
         allowed = media.uploaded_by_user_id == viewer_id
         if not allowed:
             allowed = bool(
@@ -154,7 +152,7 @@ class MediaService:
                 )
             ).all()
             for event in events:
-                if await can_view_event_media(self.session, event, viewer_id):
+                if await can_view_event_details(self.session, event, viewer_id):
                     allowed = True
                     break
         if not allowed:

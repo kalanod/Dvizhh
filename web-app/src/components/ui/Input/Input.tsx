@@ -1,4 +1,4 @@
-import { useContext, useId, useState, type DOMAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useContext, useId, useState, type DOMAttributes, type InputHTMLAttributes, type InvalidEvent, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import { FieldContext } from "../FormField/context";
@@ -11,6 +11,7 @@ const baseClass = "w-full rounded-lg border-2 px-4 text-body outline-none transi
 type ValidationProps = {
     state?: InputState;
     errorMessage?: string;
+    errorDisplay?: "tooltip" | "inline";
     validate?: (value: string) => string | null;
     validateAsync?: AsyncFieldValidator;
     successMessage?: string;
@@ -35,7 +36,8 @@ type ControlProps = Omit<InputProps, keyof DOMAttributes<HTMLInputElement>> & Om
     rows?: number;
 };
 function TextControl({ state = "default", value, onChange, className = "", errorMessage,
-    type = "text", variant, validate, validateAsync, successMessage, multiline, rows = 4, onFocus, onBlur, ...rest }: ControlProps) {
+    type = "text", variant, validate, validateAsync, successMessage, multiline, rows = 4,
+    onFocus, onBlur, onInvalid, errorDisplay = "tooltip", ...rest }: ControlProps) {
     const field = useContext(FieldContext);
     const context = field && (!field.htmlFor || rest.id === field.htmlFor) ? field : null;
     const floating = (variant ?? (context ? "floating" : "compact")) === "floating";
@@ -51,10 +53,12 @@ function TextControl({ state = "default", value, onChange, className = "", error
     const success = !error && !!value && !remote.pending && !remote.unavailable && state !== "error" && (floating || state === "success");
     const status = error ? "error" : remote.pending ? "pending" : remote.unavailable ? "unavailable" : success ? "success" : "default";
     const message = error || (remote.pending ? "Проверяем…" : remote.unavailable ? "Не удалось проверить. Проверим при сохранении." : successMessage && success ? successMessage : context?.hint);
+    const inlineError = errorDisplay === "inline" ? error : null;
+    const tooltip = inlineError ? null : message;
     const temporal = ["date", "datetime-local", "time", "month", "week"].includes(type);
     const color = error ? "var(--color-bordererror)" : success ? "#25834b" : remote.pending ? "var(--color-borderfocus)" : "var(--color-secondary)";
     const label = context?.label ?? rest["aria-label"] ?? rest.placeholder;
-    return <Tooltip title={message || ""} placement="top-start" arrow open={focused && !!message} onClose={() => setFocused(false)} disableHoverListener disableTouchListener>
+    return <Tooltip title={tooltip || ""} placement="top-start" arrow open={focused && !!tooltip} onClose={() => setFocused(false)} disableHoverListener disableTouchListener>
         <div className={`dvizh-text-control relative w-full ${floating ? "dvizh-floating" : ""} ${className}`} data-validation={status}>
             <TextField
                 id={rest.id} name={rest.name} type={isPassword && revealed ? "text" : type}
@@ -65,11 +69,27 @@ function TextControl({ state = "default", value, onChange, className = "", error
                 variant="filled" fullWidth hiddenLabel={!floating} size={floating ? "medium" : "small"}
                 multiline={multiline} rows={multiline ? rows : undefined} required={required} disabled={rest.disabled}
                 error={!!error}
+                helperText={inlineError}
                 inputRef={(node: HTMLInputElement | HTMLTextAreaElement | null) => node?.setCustomValidity(error || "")}
                 slotProps={{
-                    htmlInput: { ...rest, required, "aria-label": rest["aria-label"] ?? label, "aria-invalid": !!error, "aria-describedby": [rest["aria-describedby"], statusId].filter(Boolean).join(" ") },
+                    htmlInput: {
+                        ...rest, required,
+                        onInvalid: (event: InvalidEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                            if (errorDisplay === "inline") setTouched(true);
+                            onInvalid?.(event);
+                        },
+                        "aria-label": rest["aria-label"] ?? label,
+                        "aria-invalid": !!error,
+                        "aria-describedby": [rest["aria-describedby"], statusId].filter(Boolean).join(" "),
+                    },
                     inputLabel: { shrink: floating && temporal ? true : undefined },
-                    input: { disableUnderline: true },
+                    input: {
+                        disableUnderline: true,
+                        endAdornment: isPassword
+                            ? <PasswordPeek revealed={revealed} onReveal={setRevealed} disabled={rest.disabled} />
+                            : undefined,
+                    },
+                    formHelperText: { id: statusId, role: "status", "aria-live": "polite" },
                 }}
                 sx={{
                     fontFamily: "inherit",
@@ -84,8 +104,7 @@ function TextControl({ state = "default", value, onChange, className = "", error
                     "& .MuiInputBase-input:not(textarea)": { boxSizing: "border-box", height: "100%", padding: floating ? "23px 12px 6px" : "8px 12px" },
                 }}
             />
-            {isPassword && <PasswordPeek revealed={revealed} onReveal={setRevealed} disabled={rest.disabled} />}
-            <span id={statusId} className="sr-only" role="status" aria-live="polite">{message}</span>
+            {!inlineError && <span id={statusId} className="sr-only" role="status" aria-live="polite">{message}</span>}
         </div>
     </Tooltip>;
 }

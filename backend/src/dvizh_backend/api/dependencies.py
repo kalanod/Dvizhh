@@ -1,13 +1,27 @@
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dvizh_backend.api.security import (
+    BearerCredentials,
+    CookieCredentials,
+    authentication_required,
+    check_cookie_write,
+    request_access_token,
+)
 from dvizh_backend.config import Settings, get_settings
 from dvizh_backend.database.database_service import DatabaseService
 from dvizh_backend.services.account_context import AccountRequestContext
-from dvizh_backend.services.account_gateway import AccountGateway
+from dvizh_backend.services.account_gateway import (
+    AccountCommandError,
+    AccountGateway,
+    AdminAccount,
+    fetch_current_account,
+)
 from dvizh_backend.services.event_service import EventService
 from dvizh_backend.services.maps_service import MapsService
 from dvizh_backend.services.media_service import MediaService
@@ -100,28 +114,76 @@ def get_timezone_service():
     return EventTimezoneService()
 
 
-def get_account_context(request: Request) -> AccountRequestContext:
+def get_account_context(
+    request: Request, _bearer: BearerCredentials, _cookie: CookieCredentials,
+) -> AccountRequestContext:
     return AccountRequestContext(
-        token=request.cookies.get("dvizh_access", ""),
+        token=request_access_token(request),
         host=request.headers.get("host", ""),
         origin=request.headers.get("origin"),
         write_header=request.headers.get("x-dvizh-account", ""),
+        bearer=request.headers.get("authorization") is not None,
     )
 
 
 AccountContextDep = Annotated[AccountRequestContext, Depends(get_account_context)]
 
 
-async def get_discovery_viewer(request: Request):
-    """Optional verified identity for personalized public discovery, never a body/query UUID."""
-    token = request.cookies.get("dvizh_access")
+async def get_optional_account(
+    request: Request,
+    settings: SettingsDep,
+    _bearer: BearerCredentials,
+    _cookie: CookieCredentials,
+) -> AdminAccount | None:
+    """Resolve the request's verified account, if credentials were supplied."""
+    token = request_access_token(request)
     if not token:
         return None
-    import asyncio
+    try:
+        return await asyncio.to_thread(fetch_current_account, settings.auth_url, token)
+    except AccountCommandError as error:
+        if error.status_code == 401:
+            raise authentication_required() from None
+        raise HTTPException(error.status_code, str(error)) from None
 
-    from dvizh_backend.services.account_gateway import fetch_current_account
-    account = await asyncio.to_thread(fetch_current_account, get_settings().auth_url, token)
-    return account.id
+
+OptionalAccountDep = Annotated[AdminAccount | None, Depends(get_optional_account)]
+
+
+def require_verified_account(
+    request: Request, response: Response, account: OptionalAccountDep,
+) -> AdminAccount:
+    if account is None:
+        raise authentication_required()
+    check_cookie_write(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return account
+
+
+RequiredAccountDep = Annotated[AdminAccount, Depends(require_verified_account)]
+
+
+async def get_discovery_viewer(account: OptionalAccountDep) -> UUID | None:
+    return account.id if account is not None else None
+
+
+OptionalActorDep = Annotated[UUID | None, Depends(get_discovery_viewer)]
+
+
+def require_actor(request: Request, response: Response, actor: OptionalActorDep) -> UUID:
+    if actor is None:
+        raise authentication_required()
+    check_cookie_write(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return actor
+
+
+RequiredActorDep = Annotated[UUID, Depends(require_actor)]
+
+
+def check_actor(actor: UUID, claimed: UUID | None) -> None:
+    if claimed is not None and actor != claimed:
+        raise HTTPException(403, "Requested user does not match the authenticated account")
 
 
 async def get_discovery_service(session: DatabaseSession, settings: SettingsDep, request: Request):

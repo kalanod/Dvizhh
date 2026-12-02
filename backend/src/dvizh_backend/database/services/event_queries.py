@@ -36,6 +36,7 @@ from ..models.enums import (
     OccurrenceStatus,
     ParticipationStatus,
 )
+from .access import event_audience
 from .event_sorting import SORTINGS, SortContext
 from .exceptions import InvalidTagSelectionError
 from .tags import TagRepository
@@ -194,7 +195,9 @@ class EventQueryService:
         offset: int = 0,
         limit: int = 20,
     ) -> list[EventRow]:
-        statement = self._select_rows()
+        statement = self._select_rows().where(
+            event_audience(user_id, occurrence_id=EventOccurrence.id)
+        )
         if kind == "organized":
             statement = statement.where(Event.organizer_user_id == user_id)
         elif kind in {"participating", "requested"}:
@@ -275,6 +278,7 @@ class EventQueryService:
             self._select_rows()
             .where(
                 is_going,
+                event_audience(user_id, occurrence_id=EventOccurrence.id),
                 Event.status == EventStatus.PUBLISHED,
                 EventOccurrence.status == OccurrenceStatus.SCHEDULED,
             )

@@ -186,15 +186,16 @@ def test_selection_freezes_feed_scope_but_map_follows_current_viewport(monkeypat
 
 
 @pytest.mark.parametrize("field", ["viewer_id", "friends_of"])
-def test_discovery_never_accepts_a_spoofed_actor(field):
+@pytest.mark.parametrize("viewer, status", [(None, 401), (uuid4(), 403)])
+def test_discovery_never_accepts_a_spoofed_actor(field, viewer, status):
     app = FastAPI()
     app.include_router(router)
     service = SimpleNamespace(discover=AsyncMock())
     app.dependency_overrides[get_discovery_service] = lambda: service
-    app.dependency_overrides[get_discovery_viewer] = lambda: None
+    app.dependency_overrides[get_discovery_viewer] = lambda: viewer
     with TestClient(app) as http:
         response = http.post("/api/events/discovery", json={"filters": {field: str(uuid4())}})
-    assert response.status_code == 403
+    assert response.status_code == status
     service.discover.assert_not_awaited()
 
 
@@ -233,7 +234,7 @@ def test_bootstrap_validates_origin_and_actors_without_accepting_a_viewport():
             response = http.post("/api/events/discovery/bootstrap", json={
                 **body, "filters": {field: str(uuid4())},
             })
-            assert response.status_code == 403
+            assert response.status_code == 401
         for invalid in ({}, {**body, "viewport": {}}, {"origin": {"latitude": 91, "longitude": 0}}):
             assert http.post("/api/events/discovery/bootstrap", json=invalid).status_code == 422
         assert service.bootstrap.await_count == 1

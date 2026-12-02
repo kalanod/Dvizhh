@@ -7,3 +7,4 @@ class AccountRequestContext:
     host: str
     origin: str | None
     write_header: str
+    bearer: bool = False

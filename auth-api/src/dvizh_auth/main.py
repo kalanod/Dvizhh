@@ -30,7 +30,14 @@ class Application(FastAPI):
         return RequestLoggingMiddleware(super().build_middleware_stack())
 
 
-app = Application(title=settings.app_name, lifespan=lifespan)
+app = Application(
+    title=settings.app_name,
+    docs_url="/api/auth/docs",
+    redoc_url="/api/auth/redoc",
+    openapi_url="/api/auth/openapi.json",
+    swagger_ui_oauth2_redirect_url="/api/auth/docs/oauth2-redirect",
+    lifespan=lifespan,
+)
 
 app.include_router(system.router)
 app.include_router(auth.router)

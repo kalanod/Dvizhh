@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from pydantic import ValidationError
 from sqlalchemy.engine import make_url
 from starlette.requests import Request
@@ -139,11 +139,13 @@ def test_registration_login_and_authenticated_account_changes() -> None:
             for identifier in (first_username.upper(), email.upper()):
                 async with database.session() as session:
                     response = await login(
-                        LoginRequest(login=identifier, password=password), session
+                        LoginRequest(login=identifier, password=password),
+                        account_request(), session,
                     )
                     assert response.status_code == 204
                     cookie = response.headers["set-cookie"].split(";", 1)[0]
-                    assert (await current_account(account_request(cookie), session)).id == first.id
+                    current = await current_account(account_request(cookie), session, Response())
+                    assert current.id == first.id
             for headers in ({"x-dvizh-account": ""}, {"origin": "https://evil.example"}):
                 async with database.session() as session:
                     with pytest.raises(HTTPException) as error:
@@ -163,7 +165,7 @@ def test_registration_login_and_authenticated_account_changes() -> None:
                             login=second_username,
                             password=password,
                         ),
-                        session,
+                        account_request(), session,
                     )
                     second_cookie = response.headers["set-cookie"].split(";", 1)[0]
                     with pytest.raises(HTTPException) as error:
@@ -182,11 +184,14 @@ def test_registration_login_and_authenticated_account_changes() -> None:
                 assert changed.role == "user"
             async with database.session() as session:
                 assert (
-                    await current_account(account_request(cookie), session)
+                    await current_account(account_request(cookie), session, Response())
                 ).username == new_username
                 for old_login in (first_username, email):
                     with pytest.raises(HTTPException) as error:
-                        await login(LoginRequest(login=old_login, password=password), session)
+                        await login(
+                            LoginRequest(login=old_login, password=password),
+                            account_request(), session,
+                        )
                     assert error.value.status_code == 401
                 assert (
                     await login(
@@ -194,7 +199,7 @@ def test_registration_login_and_authenticated_account_changes() -> None:
                             login=new_username,
                             password=password,
                         ),
-                        session,
+                        account_request(), session,
                     )
                 ).status_code == 204
             async with database.session() as session:
@@ -213,13 +218,18 @@ def test_registration_login_and_authenticated_account_changes() -> None:
                 )).status_code == 204
             async with database.session() as session:
                 with pytest.raises(HTTPException) as error:
-                    await login(LoginRequest(login=new_username, password=password), session)
+                    await login(
+                        LoginRequest(login=new_username, password=password), account_request(),
+                        session,
+                    )
                 assert error.value.status_code == 401
                 assert (await login(
-                    LoginRequest(login=new_username, password=" new-password "), session,
+                    LoginRequest(login=new_username, password=" new-password "),
+                    account_request(), session,
                 )).status_code == 204
-                # Existing cookies retain their documented lifetime.
-                assert (await current_account(account_request(cookie), session)).id == first.id
+                with pytest.raises(HTTPException) as error:
+                    await current_account(account_request(cookie), session, Response())
+                assert error.value.status_code == 401
         finally:
             await database.dispose()
 

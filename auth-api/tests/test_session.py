@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import jwt
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from starlette.requests import Request
 
 from dvizh_auth.api.routers.auth import current_account, logout, settings
@@ -42,21 +42,27 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
                 {"type": "http", "headers": [(b"cookie", f"dvizh_access={token}".encode())]}
             )
             with self.assertRaises(HTTPException) as error:
-                await current_account(request, session)
+                await current_account(request, session, Response())
             self.assertEqual(error.exception.status_code, 401)
         session.get.assert_not_awaited()
         request = Request(
             {"type": "http", "headers": [(b"cookie", f"dvizh_access={valid}".encode())]}
         )
-        self.assertEqual((await current_account(request, session)).id, account.id)
+        self.assertEqual((await current_account(request, session, Response())).id, account.id)
         session.get.return_value = None
         with self.assertRaises(HTTPException):
-            await current_account(request, session)
+            await current_account(request, session, Response())
 
     async def test_logout_expires_cookie(self):
-        response = await logout()
+        request = Request({
+            "type": "http", "path": "/api/auth/logout", "scheme": "https",
+            "headers": [(b"x-dvizh-account", b"1")],
+        })
+        response = await logout(request, SimpleNamespace())
         self.assertEqual(response.status_code, 204)
-        self.assertIn("Max-Age=0", response.headers["set-cookie"])
+        cookies = response.headers.getlist("set-cookie")
+        self.assertEqual(len(cookies), 2)
+        self.assertTrue(all("Max-Age=0" in cookie and "Secure" in cookie for cookie in cookies))
 
 
 if __name__ == "__main__":

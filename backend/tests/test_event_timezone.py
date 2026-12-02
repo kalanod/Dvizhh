@@ -46,7 +46,7 @@ def test_compatibility_endpoint_and_unverified_profile_rejection():
         assert result.json()["timezone"] == "Asia/Tokyo"
         assert (
             http.post("/api/maps/timezone", json={**body, "user_id": str(uuid4())}).status_code
-            == 403
+            == 401
         )
 
 

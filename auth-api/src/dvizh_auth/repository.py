@@ -1,12 +1,13 @@
-"""Account persistence; business rules belong to AccountService."""
+"""Persistence for accounts and sessions."""
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import exists, select
+from sqlalchemy import delete, exists, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import Account
+from .models import Account, AuthSession, ConsumedRefresh
 
 
 class AccountRepository:
@@ -45,3 +46,53 @@ class AccountRepository:
 
     async def flush(self) -> None:
         await self.session.flush()
+
+
+class SessionRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def add(self, auth_session: AuthSession) -> None:
+        self.session.add(auth_session)
+        await self.session.flush()
+
+    async def get(self, session_id: UUID) -> AuthSession | None:
+        return await self.session.get(AuthSession, session_id)
+
+    async def lock(self, session_id: UUID) -> AuthSession | None:
+        return await self.session.scalar(
+            select(AuthSession)
+            .where(AuthSession.id == session_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+    async def was_consumed(self, session_id: UUID, digest: str) -> bool:
+        return await self.session.get(ConsumedRefresh, (session_id, digest)) is not None
+
+    def consume(self, session_id: UUID, digest: str) -> None:
+        self.session.add(ConsumedRefresh(session_id=session_id, digest=digest))
+
+    async def remove(self, auth_session: AuthSession) -> None:
+        await self.session.delete(auth_session)
+
+    async def list_active(self, account_id: UUID, now: datetime) -> list[AuthSession]:
+        return list(await self.session.scalars(
+            select(AuthSession)
+            .where(
+                AuthSession.account_id == account_id,
+                or_(AuthSession.expires_at.is_(None), AuthSession.expires_at > now),
+            )
+            .order_by(AuthSession.refreshed_at.desc(), AuthSession.id)
+        ))
+
+    async def revoke_for_account(self, account_id: UUID, session_id: UUID | None = None) -> None:
+        statement = delete(AuthSession).where(AuthSession.account_id == account_id)
+        if session_id is not None:
+            statement = statement.where(AuthSession.id == session_id)
+        await self.session.execute(statement)
+
+    async def remove_expired(self, account_id: UUID, now: datetime) -> None:
+        await self.session.execute(delete(AuthSession).where(
+            AuthSession.account_id == account_id, AuthSession.expires_at <= now,
+        ))

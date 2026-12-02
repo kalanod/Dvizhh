@@ -5,7 +5,7 @@ from uuid import UUID
 
 import pytest
 from alembic.config import Config
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.engine import make_url
@@ -53,14 +53,20 @@ def test_bootstrap_admin_can_login_and_has_administrator_role() -> None:
                 assert account.password_hash.startswith("$argon2")
                 assert account.password_hash != "admin"
                 assert password_hasher.verify("admin", account.password_hash)
+                login_request = Request({"type": "http", "headers": []})
                 with pytest.raises(HTTPException) as error:
-                    await login(LoginRequest(login="admin", password="wrong-password"), session)
+                    await login(
+                        LoginRequest(login="admin", password="wrong-password"),
+                        login_request, session,
+                    )
                 assert error.value.status_code == 401
-                response = await login(LoginRequest(login=" ADMIN ", password="admin"), session)
+                response = await login(
+                    LoginRequest(login=" ADMIN ", password="admin"), login_request, session,
+                )
                 assert response.status_code == 204
                 cookie = response.headers["set-cookie"].split(";", 1)[0]
                 request = Request({"type": "http", "headers": [(b"cookie", cookie.encode())]})
-                current = await current_account(request, session)
+                current = await current_account(request, session, Response())
                 assert current.id == ADMIN_ID
                 assert current.role == "admin"
         finally:

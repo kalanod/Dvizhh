@@ -1,4 +1,3 @@
-import uuid
 from datetime import datetime
 from uuid import UUID
 
@@ -18,8 +17,7 @@ class UserDTO(BaseModel):
         return value
 
 
-class CreateProfileDTO(UserDTO):
-    id: UUID = Field(description="User ID issued by the auth service")
+class ProfileFields(UserDTO):
     username: str = Field(
         min_length=3,
         max_length=50,
@@ -32,6 +30,10 @@ class CreateProfileDTO(UserDTO):
         default=None, description="Готовый медиафайл пользователя для аватара."
     )
     city: str | None = Field(default=None, min_length=1, max_length=120, description="Город.")
+
+
+class CreateProfileDTO(ProfileFields):
+    id: UUID = Field(description="User ID issued by the auth service")
 
 
 class UpdateProfileDTO(UserDTO):
@@ -89,16 +91,13 @@ class FriendshipRequestDTO(UserDTO):
     user: ProfileDTO
 
 
-class UserCreate(CreateProfileDTO):
+class UserCreate(ProfileFields):
     # Тело запроса приходит из JSON, где UUID передаётся строкой.
     model_config = ConfigDict(strict=False)
 
-    id: uuid.UUID = Field(
-        default_factory=uuid.uuid4,
-        description=(
-            "Идентификатор, выданный auth-сервисом. Пока авторизации нет, "
-            "можно не передавать — он будет сгенерирован."
-        ),
+    id: UUID | None = Field(
+        default=None,
+        description="Идентификатор текущего аккаунта. При отсутствии берётся из сессии.",
     )
 
 

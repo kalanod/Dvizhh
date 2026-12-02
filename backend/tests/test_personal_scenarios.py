@@ -5,14 +5,20 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import httpx
 import pytest
+from api_identities import acting_as, fake_account
+from api_identities import test_actor as fake_actor
 from sqlalchemy import func, select, update
 from sqlalchemy.engine import make_url
 
-from dvizh_backend.api.dependencies import get_database_service, get_discovery_viewer
+from dvizh_backend.api.dependencies import (
+    get_database_service,
+    get_discovery_viewer,
+    get_optional_account,
+)
 from dvizh_backend.database.database_service import DatabaseService
 from dvizh_backend.database.models import (
     EventInteraction,
@@ -36,6 +42,8 @@ async def client() -> AsyncIterator[tuple[httpx.AsyncClient, DatabaseService]]:
     )
     database = DatabaseService(TEST_DATABASE_URL)
     app.dependency_overrides[get_database_service] = lambda: database
+    app.dependency_overrides[get_discovery_viewer] = fake_actor
+    app.dependency_overrides[get_optional_account] = fake_account
     try:
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
@@ -43,19 +51,25 @@ async def client() -> AsyncIterator[tuple[httpx.AsyncClient, DatabaseService]]:
             yield http, database
     finally:
         app.dependency_overrides.pop(get_database_service, None)
+        app.dependency_overrides.pop(get_discovery_viewer, None)
+        app.dependency_overrides.pop(get_optional_account, None)
         await database.dispose()
 
 
 async def user(http: httpx.AsyncClient) -> str:
+    user_id = str(uuid4())
+    username = "u_" + uuid4().hex
     response = await http.post(
         "/api/users",
+        headers=acting_as(user_id, username=username),
         json={
-            "username": "u_" + uuid4().hex,
+            "username": username,
             "display_name": "Test user",
         },
     )
     assert response.status_code == 201, response.text
-    return response.json()["id"]
+    assert response.json()["id"] == user_id
+    return user_id
 
 
 async def event(
@@ -63,6 +77,7 @@ async def event(
 ) -> dict:
     response = await http.post(
         "/api/events/drafts" if draft else "/api/events",
+        headers=acting_as(owner),
         json={
             "organizer_id": owner,
             "title": "Test " + uuid4().hex,
@@ -110,7 +125,9 @@ def test_address_only_location_round_trip(event_format: str) -> None:
             )
             assert card["location"]["latitude"] is None
             assert card["location"]["longitude"] is None
-            response = await http.get(f"/api/events/{card['id']}?viewer_id={owner}")
+            response = await http.get(
+                f"/api/events/{card['id']}?viewer_id={owner}", headers=acting_as(owner),
+            )
             assert response.status_code == 200, response.text
             assert response.json()["location"]["address_line"] == "Main street, 10"
             for location in (
@@ -119,6 +136,7 @@ def test_address_only_location_round_trip(event_format: str) -> None:
             ):
                 response = await http.put(
                     f"/api/events/{card['id']}?actor_id={owner}",
+                    headers=acting_as(owner),
                     json={
                         "title": card["title"], "starts_at": card["starts_at"],
                         "format": event_format, "online_url": online_url, "location": location,
@@ -136,6 +154,7 @@ def test_address_only_location_round_trip(event_format: str) -> None:
 async def invite(http: httpx.AsyncClient, event_id: str, owner: str, recipient: str) -> str:
     response = await http.post(
         f"/api/events/{event_id}/invitations",
+        headers=acting_as(owner),
         json={
             "actor_id": owner,
             "invitee_id": recipient,
@@ -149,8 +168,12 @@ def test_profile_patch_and_friend_request_inboxes() -> None:
     async def scenario() -> None:
         async with client() as (http, _):
             first, second = await user(http), await user(http)
+            first_auth, second_auth = acting_as(first), acting_as(second)
+            first_requests = f"/api/users/{first}/friends/requests"
+            second_requests = f"/api/users/{second}/friends/requests"
             response = await http.patch(
                 f"/api/users/{first}",
+                headers=first_auth,
                 json={
                     "display_name": "Updated",
                     "bio": None,
@@ -162,73 +185,83 @@ def test_profile_patch_and_friend_request_inboxes() -> None:
             assert response.json()["city"] == "Москва"
             assert "latitude" not in response.json() and "longitude" not in response.json()
             for patch in ({}, {"display_name": None}, {"latitude": "1"}, {"unknown": True}):
-                assert (await http.patch(f"/api/users/{first}", json=patch)).status_code == 422
+                assert (await http.patch(
+                    f"/api/users/{first}", json=patch, headers=first_auth,
+                )).status_code == 422
             name = (await http.get(f"/api/users/{second}")).json()["username"]
             assert (
-                await http.patch(f"/api/users/{first}", json={"username": name})
+                await http.patch(
+                    f"/api/users/{first}", json={"username": name}, headers=acting_as(first, name),
+                )
             ).status_code == 409
-            assert (await http.put(f"/api/users/{first}/friends/{second}")).status_code == 200
-            inbox = (await http.get(f"/api/users/{second}/friends/requests")).json()
+            assert (await http.put(
+                f"/api/users/{first}/friends/{second}", headers=first_auth,
+            )).status_code == 200
+            inbox = (await http.get(second_requests, headers=second_auth)).json()
             assert inbox[0]["user"]["id"] == first
-            assert (await http.get(f"/api/users/{first}/friends/requests")).json() == []
+            assert (await http.get(first_requests, headers=first_auth)).json() == []
             sent = (
-                await http.get(f"/api/users/{first}/friends/requests?direction=outgoing")
+                await http.get(
+                    first_requests, params={"direction": "outgoing"}, headers=first_auth,
+                )
             ).json()
             assert sent[0]["user"]["id"] == second
             assert (
                 await http.patch(
                     f"/api/users/{second}/friends/{first}",
+                    headers=second_auth,
                     json={
                         "accept": True,
                     },
                 )
             ).status_code == 200
-            assert (await http.get(f"/api/users/{second}/friends/requests")).json() == []
+            assert (await http.get(second_requests, headers=second_auth)).json() == []
 
     asyncio.run(scenario())
 
 
-def test_favorites_dismissal_personal_cards_and_retry_logs(monkeypatch) -> None:
+def test_favorites_dismissal_personal_cards_and_retry_logs() -> None:
     async def scenario() -> None:
         async with client() as (http, database):
             owner, viewer, other = await user(http), await user(http), await user(http)
-            # This domain scenario uses a verified viewer; cookie verification is tested separately.
-            monkeypatch.setitem(
-                app.dependency_overrides, get_discovery_viewer, lambda: UUID(viewer),
-            )
+            viewer_auth = acting_as(viewer)
             card = await event(http, owner)
             event_id = card["id"]
-            favorite = f"/api/users/{viewer}/favorites/{event_id}"
-            responses = await asyncio.gather(http.put(favorite), http.put(favorite))
+            favorites = f"/api/users/{viewer}/favorites"
+            favorite = f"{favorites}/{event_id}"
+            feed = f"/api/events?viewer_id={viewer}&limit=100"
+            responses = await asyncio.gather(
+                http.put(favorite, headers=viewer_auth), http.put(favorite, headers=viewer_auth),
+            )
             assert all(response.status_code == 200 for response in responses)
             assert responses[0].json()["personal_state"]["is_favorite"]
-            assert event_id in {
-                item["id"] for item in (await http.get(f"/api/users/{viewer}/favorites")).json()
-            }
-            assert (await http.get(f"/api/users/{other}/favorites")).json() == []
+            mine = await http.get(favorites, headers=viewer_auth)
+            assert event_id in {item["id"] for item in mine.json()}
+            other_favorites = await http.get(
+                f"/api/users/{other}/favorites", headers=acting_as(other),
+            )
+            assert other_favorites.json() == []
             dismissal = f"/api/users/{viewer}/dismissed/{event_id}"
             for _ in range(2):
-                assert (await http.put(dismissal)).status_code == 200
-            assert event_id not in {
-                item["id"]
-                for item in (await http.get(f"/api/events?viewer_id={viewer}&limit=100")).json()
-            }
-            state = (await http.get(f"/api/events/{event_id}?viewer_id={viewer}")).json()[
-                "personal_state"
-            ]
+                assert (await http.put(dismissal, headers=viewer_auth)).status_code == 200
+            dismissed_feed = await http.get(feed, headers=viewer_auth)
+            assert event_id not in {item["id"] for item in dismissed_feed.json()}
+            detailed = await http.get(
+                f"/api/events/{event_id}?viewer_id={viewer}", headers=viewer_auth,
+            )
+            state = detailed.json()["personal_state"]
             assert state == {
                 "is_favorite": True,
                 "is_dismissed": True,
                 "participation_status": None,
             }
             assert (await http.get(f"/api/events/{event_id}")).json()["personal_state"] is None
-            assert (await http.delete(dismissal)).json()["personal_state"]["is_dismissed"] is False
-            assert event_id in {
-                item["id"]
-                for item in (await http.get(f"/api/events?viewer_id={viewer}&limit=100")).json()
-            }
+            restored = await http.delete(dismissal, headers=viewer_auth)
+            assert restored.json()["personal_state"]["is_dismissed"] is False
+            restored_feed = await http.get(feed, headers=viewer_auth)
+            assert event_id in {item["id"] for item in restored_feed.json()}
             for _ in range(2):
-                assert (await http.delete(favorite)).status_code == 200
+                assert (await http.delete(favorite, headers=viewer_auth)).status_code == 200
             async with database.session() as session:
                 rows = (
                     await session.execute(
@@ -242,7 +275,8 @@ def test_favorites_dismissal_personal_cards_and_retry_logs(monkeypatch) -> None:
                     InteractionType.FAVORITE_REMOVE: 1,
                     InteractionType.NOT_INTERESTED: 1,
                 }
-            assert (await http.put(f"/api/users/{viewer}/favorites/{uuid4()}")).status_code == 404
+            missing = await http.put(f"{favorites}/{uuid4()}", headers=viewer_auth)
+            assert missing.status_code == 404
 
     asyncio.run(scenario())
 
@@ -251,24 +285,29 @@ def test_my_events_and_participation_states() -> None:
     async def scenario() -> None:
         async with client() as (http, _):
             owner, participant = await user(http), await user(http)
+            owner_auth, participant_auth = acting_as(owner), acting_as(participant)
             card = await event(http, owner, join_policy="REQUEST")
             event_id = card["id"]
-            assert (await http.get(f"/api/users/{participant}/events")).json() == []
-            organized = (await http.get(f"/api/users/{owner}/events")).json()
+            participant_events = f"/api/users/{participant}/events"
+            requested_events = f"{participant_events}?kind=requested"
+            assert (await http.get(participant_events, headers=participant_auth)).json() == []
+            organized = (await http.get(f"/api/users/{owner}/events", headers=owner_auth)).json()
             assert [item["id"] for item in organized] == [event_id]
             assert (
                 await http.post(
                     f"/api/events/{event_id}/participants",
+                    headers=participant_auth,
                     json={
                         "user_id": participant,
                     },
                 )
             ).json()["status"] == "REQUESTED"
-            requests = (await http.get(f"/api/users/{participant}/events?kind=requested")).json()
+            requests = (await http.get(requested_events, headers=participant_auth)).json()
             assert requests[0]["personal_state"]["participation_status"] == "REQUESTED"
             assert (
                 await http.patch(
                     f"/api/events/{event_id}/participants/{participant}",
+                    headers=owner_auth,
                     json={
                         "actor_id": owner,
                         "accept": False,
@@ -276,13 +315,15 @@ def test_my_events_and_participation_states() -> None:
                     },
                 )
             ).json()["status"] == "REJECTED"
-            assert (await http.get(f"/api/events/{event_id}?viewer_id={participant}")).json()[
-                "personal_state"
-            ]["participation_status"] == "REJECTED"
-            assert (await http.get(f"/api/users/{participant}/events?kind=requested")).json() == []
+            rejected_event = await http.get(
+                f"/api/events/{event_id}?viewer_id={participant}", headers=participant_auth,
+            )
+            assert rejected_event.json()["personal_state"]["participation_status"] == "REJECTED"
+            assert (await http.get(requested_events, headers=participant_auth)).json() == []
             assert (
                 await http.post(
                     f"/api/events/{event_id}/participants",
+                    headers=participant_auth,
                     json={
                         "user_id": participant,
                     },
@@ -292,18 +333,23 @@ def test_my_events_and_participation_states() -> None:
             assert (
                 await http.post(
                     f"/api/events/{open_card['id']}/participants",
+                    headers=participant_auth,
                     json={
                         "user_id": participant,
                     },
                 )
             ).json()["status"] == "GOING"
-            going = (await http.get(f"/api/users/{participant}/events?kind=participating")).json()
+            going = (await http.get(
+                participant_events, params={"kind": "participating"}, headers=participant_auth,
+            )).json()
             assert going[0]["personal_state"]["participation_status"] == "GOING"
             assert (
-                await http.get(f"/api/users/{participant}/events?kind=wrong")
+                await http.get(f"{participant_events}?kind=wrong", headers=participant_auth)
             ).status_code == 422
             assert (
-                await http.get(f"/api/users/{participant}/favorites?limit=101")
+                await http.get(
+                    f"/api/users/{participant}/favorites?limit=101", headers=participant_auth,
+                )
             ).status_code == 422
 
     asyncio.run(scenario())
@@ -318,6 +364,7 @@ def test_invitation_permission_capacity_and_idempotent_acceptance() -> None:
             assert (
                 await http.post(
                     f"/api/events/{event_id}/invitations",
+                    headers=acting_as(stranger),
                     json={
                         "actor_id": stranger,
                         "invitee_id": first,
@@ -328,12 +375,14 @@ def test_invitation_permission_capacity_and_idempotent_acceptance() -> None:
                 await invite(http, event_id, owner, recipient) for recipient in (first, second)
             ]
             assert await invite(http, event_id, owner, first) == invitations[0]
-            inbox = (await http.get(f"/api/users/{first}/invitations")).json()
+            received = await http.get(f"/api/users/{first}/invitations", headers=acting_as(first))
+            inbox = received.json()
             assert inbox[0]["event"]["id"] == event_id
             assert inbox[0]["invitation"]["id"] == invitations[0]
             assert (
                 await http.patch(
                     f"/api/invitations/{invitations[0]}",
+                    headers=acting_as(stranger),
                     json={
                         "user_id": stranger,
                         "accept": True,
@@ -344,6 +393,7 @@ def test_invitation_permission_capacity_and_idempotent_acceptance() -> None:
                 *[
                     http.patch(
                         f"/api/invitations/{invitation_id}",
+                        headers=acting_as(recipient),
                         json={
                             "user_id": recipient,
                             "accept": True,
@@ -357,6 +407,7 @@ def test_invitation_permission_capacity_and_idempotent_acceptance() -> None:
             for _ in range(2):
                 retry = await http.patch(
                     f"/api/invitations/{invitations[winner]}",
+                    headers=acting_as((first, second)[winner]),
                     json={
                         "user_id": (first, second)[winner],
                         "accept": True,
@@ -387,6 +438,7 @@ def test_expired_declined_revoked_and_manager_invitations() -> None:
     async def scenario() -> None:
         async with client() as (http, database):
             owner, recipient, manager = [await user(http) for _ in range(3)]
+            recipient_auth, manager_auth = acting_as(recipient), acting_as(manager)
             card = await event(http, owner, join_policy="INVITE_ONLY")
             async with database.session() as session:
                 session.add(
@@ -399,6 +451,7 @@ def test_expired_declined_revoked_and_manager_invitations() -> None:
                 assert (
                     await http.patch(
                         f"/api/invitations/{invitation_id}",
+                        headers=recipient_auth,
                         json={
                             "user_id": recipient,
                             "accept": False,
@@ -412,10 +465,12 @@ def test_expired_declined_revoked_and_manager_invitations() -> None:
                     .where(EventInvitation.id == invitation_id)
                     .values(status="EXPIRED")
                 )
-            assert (await http.get(f"/api/users/{recipient}/invitations")).json() == []
+            inbox = await http.get(f"/api/users/{recipient}/invitations", headers=recipient_auth)
+            assert inbox.json() == []
             assert (
                 await http.patch(
                     f"/api/invitations/{invitation_id}",
+                    headers=recipient_auth,
                     json={
                         "user_id": recipient,
                         "accept": True,
@@ -424,15 +479,22 @@ def test_expired_declined_revoked_and_manager_invitations() -> None:
             ).status_code == 409
             assert await invite(http, card["id"], owner, recipient) == invitation_id
             assert (
-                await http.delete(f"/api/invitations/{invitation_id}?actor_id={recipient}")
+                await http.delete(
+                    f"/api/invitations/{invitation_id}?actor_id={recipient}",
+                    headers=recipient_auth,
+                )
             ).status_code == 403
             for _ in range(2):
                 assert (
-                    await http.delete(f"/api/invitations/{invitation_id}?actor_id={manager}")
+                    await http.delete(
+                        f"/api/invitations/{invitation_id}?actor_id={manager}",
+                        headers=manager_auth,
+                    )
                 ).json()["status"] == "REVOKED"
             assert (
                 await http.patch(
                     f"/api/invitations/{invitation_id}",
+                    headers=recipient_auth,
                     json={
                         "user_id": recipient,
                         "accept": True,
@@ -447,21 +509,28 @@ def test_organizer_can_list_and_revoke_sent_invitations_after_reload() -> None:
     async def scenario() -> None:
         async with client() as (http, _):
             owner, recipient = await user(http), await user(http)
+            owner_auth, recipient_auth = acting_as(owner), acting_as(recipient)
             card = await event(http, owner)
             invitation_id = await invite(http, card["id"], owner, recipient)
             path = f"/api/events/{card['id']}/invitations"
-            denied = await http.get(path, params={"actor_id": recipient})
+            denied = await http.get(path, params={"actor_id": recipient}, headers=recipient_auth)
             assert denied.status_code == 403
-            listed = await http.get(path, params={"actor_id": owner, "limit": 1})
+            listed = await http.get(
+                path, params={"actor_id": owner, "limit": 1}, headers=owner_auth,
+            )
             assert listed.status_code == 200, listed.text
             assert listed.json()[0]["id"] == invitation_id
-            assert (await http.get(path, params={"actor_id": owner, "offset": 1})).json() == []
+            later = await http.get(
+                path, params={"actor_id": owner, "offset": 1}, headers=owner_auth,
+            )
+            assert later.json() == []
             revoked = await http.delete(
-                f"/api/invitations/{invitation_id}", params={"actor_id": owner}
+                f"/api/invitations/{invitation_id}", params={"actor_id": owner}, headers=owner_auth,
             )
             assert revoked.status_code == 200, revoked.text
-            refreshed = await http.get(path, params={"actor_id": owner})
+            refreshed = await http.get(path, params={"actor_id": owner}, headers=owner_auth)
             assert refreshed.json()[0]["status"] == "REVOKED"
-            assert (await http.get(f"/api/users/{recipient}/invitations")).json() == []
+            inbox = await http.get(f"/api/users/{recipient}/invitations", headers=recipient_auth)
+            assert inbox.json() == []
 
     asyncio.run(scenario())
