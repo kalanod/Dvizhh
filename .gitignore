@@ -3,6 +3,7 @@
 !.env.example
 !.env.*.example
 /certs/
+/server/src/certs/
 *.local
 .idea/
 __pycache__/
@@ -17,7 +18,7 @@ htmlcov/
 node_modules/
 dist/
 dist-ssr/
-/web-app/coverage/
+/server/src/web-app/coverage/
 *.tsbuildinfo
 *.log
 *.tmp
@@ -28,7 +29,7 @@ Desktop.ini
 Concept.pdf
 database.md
 .DS_Store
-pgvector/.DS_Store
+server/src/pgvector/.DS_Store
 /pattern_front
 /.dbml-build/
 /.presentation-build/

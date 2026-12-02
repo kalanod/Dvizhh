@@ -1,0 +1,6 @@
+{
+  "API_ORIGIN": "https://dvizzh.space",
+  "MAP_TILE_URL": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "MAP_ATTRIBUTION": "OpenStreetMap contributors",
+  "MAP_ATTRIBUTION_URL": "https://www.openstreetmap.org/copyright"
+}
