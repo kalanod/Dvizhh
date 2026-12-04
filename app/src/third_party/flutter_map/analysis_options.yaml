@@ -1,0 +1,4 @@
+# Upstream 8.3.2 uses Flutter Material, which this SDK deprecates.
+analyzer:
+  errors:
+    deprecated_member_use: ignore

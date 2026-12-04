@@ -2,28 +2,31 @@
 
 [Документация проекта и сервисов](docs/README.md).
 
-Запуск всего проекта из корня:
+Серверный стек и Compose находятся в `server/src`. Инструкции для Flutter находятся в [app/src](app/src/README.md).
+
+Запуск серверного стека из корня репозитория:
 
 ```shell
+cd server/src
 docker compose up --build
 ```
 
 Сайт: **http://localhost:8080**. 
 
-Для карты места события и подсказок адреса заполните ключи Яндекса в `.env`:
-[подключение Яндекс Карт](web-app/docs/yandex-maps.md). Дальше используется та же команда запуска.
+Для карты места события и подсказок адреса заполните ключи Яндекса в `server/src/.env`:
+[подключение Яндекс Карт](server/src/web-app/docs/yandex-maps.md). Дальше используется та же команда запуска.
 
-API изображений, черновиков и уведомлений: [MEDIA_LIFECYCLE_API.md](backend/docs/MEDIA_LIFECYCLE_API.md).
+API изображений, черновиков и уведомлений: [MEDIA_LIFECYCLE_API.md](server/src/backend/docs/MEDIA_LIFECYCLE_API.md).
 
-Основной пользовательский API: [профиль, личные списки и приглашения](backend/docs/PERSONAL_API.md).
+Основной пользовательский API: [профиль, личные списки и приглашения](server/src/backend/docs/PERSONAL_API.md).
 
-[Вход и сессии для веба и Flutter](auth-api/docs/sessions.md).
+[Вход и сессии для веба и Flutter](server/src/auth-api/docs/sessions.md).
 
-[Подключение Flutter и каталог мобильного API](backend/docs/FLUTTER_API.md).
+[Подключение Flutter и каталог мобильного API](server/src/backend/docs/FLUTTER_API.md).
 
-Контракт динамических настроек администратора: [вкладки, карточки и действия v2](backend/docs/SETTINGS_CONTRACT.md).
+Контракт динамических настроек администратора: [вкладки, карточки и действия v2](server/src/backend/docs/SETTINGS_CONTRACT.md).
 
-Создание событий: [единое место и автоматический часовой пояс](backend/docs/EVENT_PLACE_CONTRACT.md).
+Создание событий: [единое место и автоматический часовой пояс](server/src/backend/docs/EVENT_PLACE_CONTRACT.md).
 
 ![img_2.png](docs/img_2.png)
 
@@ -34,7 +37,7 @@ API изображений, черновиков и уведомлений: [MED
   в `auth-api`, а остальные запросы к `/api` в `backend`;
 - `backend` — основной FastAPI API;
 - `auth-api` — внутренний FastAPI-сервис аутентификации;
-- [recommendation-service](recommendation-service/docs/README.md) — отдельный gRPC-сервис рекомендаций;
+- [recommendation-service](server/src/recommendation-service/docs/README.md) — отдельный gRPC-сервис рекомендаций;
 - `postgres` — основная реляционная база;
 - `pgvector` — отдельный PostgreSQL с расширением pgvector;
 - `database-init` — подготовка роли рекомендаций и схемы pgvector перед запуском API;
@@ -130,8 +133,8 @@ backend и хранилища доступны только внутри сет�
 
 ## README отдельных компонентов
 
-- [Сервис рекомендаций](recommendation-service/docs/README.md) — устройство сервиса, gRPC-контракт, запуск и тестирование.
-- [pgvector](pgvector/docs/README.md) — назначение векторной БД, схема хранения и настройка.
-- [Alembic сервиса аутентификации](auth-api/alembic/README) — краткая справка об окружении миграций.
-- [Роли аккаунтов](auth-api/docs/roles.md) — роли `user`/`admin` и начальный аккаунт администратора.
+- [Сервис рекомендаций](server/src/recommendation-service/docs/README.md) — устройство сервиса, gRPC-контракт, запуск и тестирование.
+- [pgvector](server/src/pgvector/docs/README.md) — назначение векторной БД, схема хранения и настройка.
+- [Alembic сервиса аутентификации](server/src/auth-api/alembic/README) — краткая справка об окружении миграций.
+- [Роли аккаунтов](server/src/auth-api/docs/roles.md) — роли `user`/`admin` и начальный аккаунт администратора.
 

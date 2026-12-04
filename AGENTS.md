@@ -15,17 +15,19 @@ MLflow используется для экспериментов и верси�
 
 ## Структура и локальные инструкции
 
-- `web-app/` - frontend и прокси `/api`; см. [AGENTS.md](web-app/AGENTS.md).
-- `backend/` - основной API, доменная логика, миграции; см. [AGENTS.md](backend/AGENTS.md).
-- `auth-api/` - отдельный сервис учётных записей; см. [AGENTS.md](auth-api/AGENTS.md).
-- `recommendation-service/` - gRPC-рекомендации; см. [AGENTS.md](recommendation-service/AGENTS.md).
-- `database-init/` - повторяемая подготовка ролей и векторной схемы; см. [AGENTS.md](database-init/AGENTS.md).
-- `postgres/`, `pgvector/` - образы БД и их инициализация.
-- `minio/`, `minio-init/` - файловое хранилище и подготовка bucket.
-- `nginx/` - публичная точка входа.
-- `mlflow/`, `mlflow-init/` - MLflow, резервное копирование и подготовка хранилищ;
-  см. [AGENTS.md](mlflow/AGENTS.md).
-- `compose.yaml`, `compose.mlflow.prod.yaml` - конфигурации окружений.
+- `server/src/web-app/` - frontend и прокси `/api`; см. [AGENTS.md](server/src/web-app/AGENTS.md).
+- `server/src/backend/` - основной API, доменная логика, миграции; см. [AGENTS.md](server/src/backend/AGENTS.md).
+- `server/src/auth-api/` - отдельный сервис учётных записей; см. [AGENTS.md](server/src/auth-api/AGENTS.md).
+- `server/src/recommendation-service/` - gRPC-рекомендации; см. [AGENTS.md](server/src/recommendation-service/AGENTS.md).
+- `server/src/database-init/` - повторяемая подготовка ролей и векторной схемы; см. [AGENTS.md](server/src/database-init/AGENTS.md).
+- `server/src/postgres/`, `server/src/pgvector/` - образы БД и их инициализация.
+- `server/src/minio/`, `server/src/minio-init/` - файловое хранилище и подготовка bucket.
+- `server/src/nginx/` - публичная точка входа.
+- `server/src/mlflow/`, `server/src/mlflow-init/` - MLflow, резервное копирование и подготовка хранилищ;
+  см. [AGENTS.md](server/src/mlflow/AGENTS.md).
+- `server/src/compose.yaml`, `server/src/compose.mlflow.prod.yaml` - конфигурации окружений.
+
+- `app/src/` - мобильный клиент Flutter. См. [AGENTS.md](app/src/AGENTS.md).
 
 Корневые правила действуют во всём репозитории. Локальные `AGENTS.md` уточняют
 их в пределах своей директории. Перед изменением прочитай применимые инструкции.
@@ -53,6 +55,8 @@ MLflow используется для экспериментов и верси�
 
 ## Общие соглашения
 
+- Если выполнение запроса приведёт к обходному решению, нарушит архитектуру или создаст существенную проблему для сопровождения, объясни конкретный риск, предложи более чистую альтернативу и спроси, какой вариант пользователь хочет. Дождись ответа перед спорной частью реализации.
+
 - Делай изменения в рамках задачи.
 - Следуй стилю соседнего кода и конфигурациям инструментов. Не форматируй посторонние файлы. Текстовые файлы сохраняй в UTF-8.
 - Python: 4 пробела, `snake_case` для функций и переменных, `PascalCase` для классов, аннотации типов; Ruff настроен на Python 3.12 и длину строки 100.
@@ -62,7 +66,7 @@ MLflow используется для экспериментов и верси�
 
 ## Команды и зависимости
 
-Из корня: `docker compose up --build` - сборка и запуск всего приложения,
+Из `server/src`: `docker compose up --build` - сборка и запуск всего приложения,
 
 `docker compose build` - сборка образов, `docker compose ps --all` - состояние,
 
@@ -75,6 +79,8 @@ MLflow используется для экспериментов и верси�
 | --- | --- | --- |
 | `web-app` | `npm ci` | `npm test`, `npm run lint`, `npm run build` |
 | Каждый Python-сервис | `uv sync --locked` | `uv run ruff check .`, `uv run pytest` |
+
+Пути к сервисам в таблице указаны относительно `server/src`.
 
 Локальный frontend: `npm run dev` из `web-app`; запуск Python-сервисов описан
 в локальных инструкциях. Для хоста нужны Node.js 22+ либо Python 3.12 и uv;
@@ -113,8 +119,8 @@ MLflow используется для экспериментов и верси�
 - [about_project.txt](docs/about_project.txt) - продуктовая концепция и планы.
 - Источник схемы БД — модели SQLAlchemy и миграции Alembic соответствующего сервиса.
   [scheme.png](docs/scheme.png) — иллюстрация; актуальность сверяйте с моделями и миграциями.
-- [PERSONAL_API.md](backend/docs/PERSONAL_API.md), [MEDIA_LIFECYCLE_API.md](backend/docs/MEDIA_LIFECYCLE_API.md),
-  [interactions.md](backend/docs/interactions.md) - API и взаимодействия.
-- [README рекомендаций](recommendation-service/docs/README.md), [README pgvector](pgvector/docs/README.md).
+- [PERSONAL_API.md](server/src/backend/docs/PERSONAL_API.md), [MEDIA_LIFECYCLE_API.md](server/src/backend/docs/MEDIA_LIFECYCLE_API.md),
+  [interactions.md](server/src/backend/docs/interactions.md) - API и взаимодействия.
+- [README рекомендаций](server/src/recommendation-service/docs/README.md), [README pgvector](server/src/pgvector/docs/README.md).
 
 При расхождении документации с кодом сообщи об этом и исправь описание в рамках задачи после подтверждения изменения; не выполняй опасные команды из устаревших инструкций автоматически.
