@@ -15,9 +15,8 @@ from ..models import (
     EventOccurrence,
 )
 from ..models.enums import (
-    EventJoinPolicy,
+    EventParticipationType,
     EventStatus,
-    EventVisibility,
     InteractionType,
     InvitationStatus,
     OccurrenceStatus,
@@ -150,12 +149,11 @@ class InvitationService:
             raise EntityNotFoundError("Event not found")
         if event.deleted_at is not None or event.status != EventStatus.PUBLISHED:
             raise InvalidStateTransitionError("Event is not published")
-        if event.join_policy == EventJoinPolicy.EXTERNAL:
-            raise InvalidStateTransitionError("Participation is handled by an external system")
         if not await can_manage_event(self.session, event, inviter_user_id):
             raise PermissionDeniedError("User cannot invite participants to this event")
-        if event.visibility == EventVisibility.FRIENDS and not await can_view_event_details(
-            self.session, event, invitee_user_id,
+        if (
+            event.participation_type == EventParticipationType.FRIENDS
+            and not await can_view_event_details(self.session, event, invitee_user_id)
         ):
             raise PermissionDeniedError("Invitee cannot access this friends-only event")
 
@@ -191,7 +189,11 @@ class InvitationService:
 
     async def decline(self, invitation_id: UUID, user_id: UUID) -> EventInvitation:
         invitation = await self.session.scalar(
-            select(EventInvitation).where(EventInvitation.id == invitation_id).with_for_update()
+            select(EventInvitation)
+            .join(EventOccurrence, EventOccurrence.id == EventInvitation.occurrence_id)
+            .join(Event, Event.id == EventOccurrence.event_id)
+            .where(EventInvitation.id == invitation_id)
+            .with_for_update(of=EventInvitation)
         )
         if invitation is None:
             raise EntityNotFoundError("Invitation not found")

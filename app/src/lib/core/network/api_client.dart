@@ -22,6 +22,7 @@ class ApiClient {
   ApiClient(this._dio, [this._session]);
   final Dio _dio;
   final MobileSession? _session;
+  static const _clientHeaders = {'X-Dvizh-Client': 'flutter'};
 
   Uri resolveMedia(String value) {
     final origin = Uri.parse(_dio.options.baseUrl);
@@ -39,7 +40,10 @@ class ApiClient {
     return _withAccess((headers) async {
       final result = await _dio.get<List<int>>(
         resolveMedia(url).toString(),
-        options: Options(responseType: ResponseType.bytes, headers: headers),
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: {..._clientHeaders, ...headers},
+        ),
       );
       return Uint8List.fromList(result.data!);
     });
@@ -62,7 +66,7 @@ class ApiClient {
           : (Map.of(query)..removeWhere((_, value) => value == null)),
       options: Options(
         method: method,
-        headers: {...?headers, ...authHeaders},
+        headers: {...?headers, ..._clientHeaders, ...authHeaders},
         contentType: contentType,
       ),
     );

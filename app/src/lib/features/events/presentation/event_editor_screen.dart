@@ -8,7 +8,6 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../../core/media/media_upload.dart';
 import '../../../core/platform/device_location.dart';
 import '../../../design_system/app_date.dart';
-import '../../../design_system/app_dropdown_field.dart';
 import '../../../design_system/app_field_frame.dart';
 import '../../../design_system/app_segmented_control.dart';
 import '../../../design_system/app_text_field.dart';
@@ -17,6 +16,7 @@ import '../../auth/presentation/auth_screen.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../domain/event.dart';
 import '../domain/event_editor.dart';
+import '../domain/participation_type.dart';
 import 'event_hero_cover.dart';
 import 'event_tag_category_label.dart';
 import 'event_editor_providers.dart';
@@ -42,7 +42,7 @@ class EventEditorScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(
-      title: Text(id == null ? 'Создать событие' : 'Редактировать событие'),
+      title: Text(id == null ? 'создать движ' : 'Редактировать событие'),
     ),
     body: AsyncContent(
       value: ref.watch(sessionProvider),
@@ -109,9 +109,6 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   );
   late final _place = TextEditingController(text: _resolved?.label);
   late final _online = TextEditingController(text: widget.initial?.onlineUrl);
-  late final _registration = TextEditingController(
-    text: widget.initial?.registrationUrl,
-  );
   late final _price = TextEditingController(
     text: widget.initial?.priceType == 'PAID' ? widget.initial?.price : null,
   );
@@ -133,8 +130,8 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       _formats.containsKey(widget.initial?.format ?? 'OFFLINE')
       ? widget.initial?.format ?? 'OFFLINE'
       : null;
-  late String _visibility = widget.initial?.visibility ?? 'PUBLIC';
-  late String _joinPolicy = widget.initial?.joinPolicy ?? 'OPEN';
+  late ParticipationType _participationType =
+      widget.initial?.participationType ?? ParticipationType.open;
   late final _flow = EventSaveFlow(
     ref.read(eventEditorProvider),
     ref.read(mediaUploadProvider),
@@ -199,7 +196,6 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       _description,
       _place,
       _online,
-      _registration,
       _price,
       _capacity,
     ]) {
@@ -350,8 +346,8 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     }
   }
 
-  String? _url(String? raw, {bool required = false}) {
-    if (raw?.trim().isEmpty ?? true) return required ? 'Укажите ссылку.' : null;
+  String? _url(String? raw) {
+    if (raw?.trim().isEmpty ?? true) return 'Укажите ссылку.';
     final uri = Uri.tryParse(raw!.trim());
     if (uri == null ||
         uri.host.isEmpty ||
@@ -410,11 +406,9 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                   )
             : null,
         onlineUrl: _usesOnline ? _optional(_online) : null,
-        registrationUrl: _optional(_registration),
         price: _optional(_price)?.replaceAll(',', '.') ?? '0',
         capacity: int.tryParse(_capacity.text.trim()),
-        visibility: _visibility,
-        joinPolicy: _visibility == 'UNLISTED' ? 'OPEN' : _joinPolicy,
+        participationType: _participationType,
       );
       final event = await _flow.save(
         actorId: widget.actorId,
@@ -485,21 +479,6 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
         ),
       );
 
-  Widget _choice(
-    String label,
-    String selected,
-    Map<String, String> values,
-    ValueChanged<String> change,
-  ) => AppDropdownField<String>(
-    label: label,
-    initialValue: selected,
-    items: [
-      for (final entry in values.entries)
-        DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-    ],
-    onChanged: _busy ? null : (value) => setState(() => change(value!)),
-  );
-
   Widget _field(
     String label,
     TextEditingController controller, {
@@ -530,7 +509,13 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) => AsyncContent(
+    value: ref.watch(participationTypesProvider),
+    retry: () => ref.invalidate(participationTypesProvider),
+    builder: _editor,
+  );
+
+  Widget _editor(Map<ParticipationType, ParticipationOption> types) => PopScope(
     canPop: !_busy,
     child: Form(
       key: _form,
@@ -642,34 +627,30 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
             ],
             if (_usesOnline)
-              _field(
-                'Ссылка на трансляцию',
-                _online,
-                validate: (v) => _url(v, required: true),
-              ),
-            _choice('Видимость', _visibility, const {
-              'PUBLIC': 'Для всех',
-              'FRIENDS': 'Для друзей',
-              'UNLISTED': 'По приглашению',
-            }, (v) => _visibility = v),
-            if (_visibility == 'UNLISTED')
-              const Text(
-                'Участвовать можно по ссылке или по личному приглашению.',
-              )
-            else
-              _choice('Участие', _joinPolicy, const {
-                'OPEN': 'Открытое',
-                'REQUEST': 'По заявке',
-                'EXTERNAL': 'Внешняя регистрация',
-              }, (v) => _joinPolicy = v),
-            _field(
-              'Ссылка на регистрацию',
-              _registration,
-              validate: (v) => _url(
-                v,
-                required:
-                    _visibility != 'UNLISTED' && _joinPolicy == 'EXTERNAL',
-              ),
+              _field('Ссылка на трансляцию', _online, validate: _url),
+            Column(
+              spacing: 6,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppSegmentedControl<ParticipationType>(
+                  label: 'Тип участия',
+                  value: _participationType,
+                  options: {
+                    for (final entry in types.entries)
+                      entry.key: entry.value.name,
+                  },
+                  onChanged: _busy
+                      ? null
+                      : (value) => setState(() => _participationType = value),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    types[_participationType]!.description,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
             ),
             if (widget.initial != null)
               SwitchListTile(

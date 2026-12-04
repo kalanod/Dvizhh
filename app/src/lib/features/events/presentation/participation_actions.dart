@@ -1,17 +1,15 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../design_system/action_button.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../../calendar/presentation/calendar_screen.dart';
 import '../../my_events/domain/my_events_repository.dart';
 import '../../my_events/presentation/my_events_providers.dart';
-import '../../notifications/presentation/inbox_providers.dart';
 import '../domain/event.dart';
+import '../domain/participation_type.dart';
 import 'event_providers.dart';
 
 class ParticipationActions extends ConsumerWidget {
@@ -22,19 +20,16 @@ class ParticipationActions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(sessionProvider).value;
     final status = event.participationStatus;
-    final byInvitation = event.visibility == 'UNLISTED';
+    final type = event.participationType;
+    final option = ref.watch(participationTypesProvider).asData?.value[type];
     final canLeave = status == 'GOING' || status == 'REQUESTED';
-    final canConfirmRequest = byInvitation && status == 'REQUESTED';
     final label = switch (status) {
       'GOING' => 'Участие подтверждено',
-      'REQUESTED' when !byInvitation => 'Заявка на рассмотрении',
+      'REQUESTED' => 'Заявка на рассмотрении',
       'REJECTED' => 'Заявка отклонена',
       _ => null,
     };
-    final canJoin =
-        status != 'REJECTED' &&
-        (event.joinPolicy == 'OPEN' || event.joinPolicy == 'REQUEST');
-    final registrationUrl = Uri.tryParse(event.registrationUrl ?? '');
+    final canJoin = status != 'REJECTED';
     final onlineUrl = Uri.tryParse(event.onlineUrl ?? '');
     final displayJoin =
         event.status == 'PUBLISHED' && account?.id != event.organizerId;
@@ -54,10 +49,6 @@ class ParticipationActions extends ConsumerWidget {
         await repository.join(event.id, viewer.id);
       }
       if (!context.mounted) return;
-      if (byInvitation) {
-        ref.read(eventFeedProvider.notifier).reload();
-        if (!leave) ref.invalidate(incomingInvitesProvider);
-      }
       ref.invalidate(eventDetailProvider(event.id));
       ref.invalidate(calendarProvider(viewer.id));
       ref.invalidate(
@@ -93,44 +84,20 @@ class ParticipationActions extends ConsumerWidget {
             ),
           ],
         ),
-        if (byInvitation) const Text('По приглашению'),
+        if (option != null) ...[
+          Text(option.name, style: Theme.of(context).textTheme.titleSmall),
+          Text(option.description),
+        ],
         if (label != null) Text(label),
-        if (displayJoin && canConfirmRequest)
-          ActionButton(
-            label: 'Участвовать',
-            action: () => changeParticipation(leave: false),
-          ),
         if (displayJoin && (canLeave || canJoin))
           ActionButton(
             key: const ValueKey('participation'),
             label: canLeave
                 ? (status == 'GOING' ? 'Отменить участие' : 'Отозвать заявку')
-                : (event.joinPolicy == 'REQUEST'
+                : (type == ParticipationType.request
                       ? 'Подать заявку'
                       : 'Участвовать'),
             action: () => changeParticipation(leave: canLeave),
-          ),
-        if (byInvitation && event.status == 'PUBLISHED')
-          ActionButton(
-            label: 'Скопировать ссылку-приглашение',
-            action: () async {
-              final link = ref
-                  .read(appConfigProvider)
-                  .origin
-                  .replace(pathSegments: ['events', event.id]);
-              await Clipboard.setData(ClipboardData(text: link.toString()));
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Ссылка скопирована')),
-              );
-            },
-          ),
-        if (displayJoin &&
-            event.joinPolicy == 'EXTERNAL' &&
-            _canOpen(registrationUrl))
-          ActionButton(
-            label: 'Открыть регистрацию',
-            action: () => _open(registrationUrl!),
           ),
         if (event.status == 'PUBLISHED' && _canOpen(onlineUrl))
           ActionButton(

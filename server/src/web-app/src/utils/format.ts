@@ -1,21 +1,9 @@
-import type { DvizhEvent, EventFormat, EventJoinPolicy, EventLocation, EventStatus, EventVisibility, ParticipationStatus } from "../models";
+import type { DvizhEvent, EventFormat, EventLocation, EventStatus, ParticipationStatus } from "../models";
 
 export const FORMAT_LABELS: Record<EventFormat, string> = {
     OFFLINE: "Офлайн",
     ONLINE: "Онлайн",
     HYBRID: "Офлайн + онлайн",
-};
-
-export const JOIN_POLICY_LABELS: Record<EventJoinPolicy, string> = {
-    OPEN: "Свободный вход",
-    REQUEST: "По заявке",
-    EXTERNAL: "Регистрация на сайте",
-};
-
-export const VISIBILITY_LABELS: Record<EventVisibility, string> = {
-    PUBLIC: "Всем — в общей ленте",
-    FRIENDS: "Только друзьям",
-    UNLISTED: "По приглашению",
 };
 
 export const PARTICIPATION_LABELS: Record<ParticipationStatus, string> = {
@@ -45,12 +33,10 @@ const CHANGED_FIELD_LABELS: Record<string, string> = {
     format: "формат",
     location: "место",
     online_url: "ссылка на трансляцию",
-    registration_url: "ссылка на регистрацию",
     price_type: "стоимость",
     price: "стоимость",
     capacity: "число мест",
-    visibility: "видимость",
-    join_policy: "правила участия",
+    participation_type: "тип участия",
     cover_media_id: "обложка",
     cover_url: "обложка",
 };

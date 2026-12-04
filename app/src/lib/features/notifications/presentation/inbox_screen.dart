@@ -180,10 +180,6 @@ class _InboxState extends ConsumerState<_Inbox> {
                                       accept,
                                     );
                                 if (!mounted) return;
-                                if (accept &&
-                                    item.event.visibility == 'UNLISTED') {
-                                  ref.read(eventFeedProvider.notifier).reload();
-                                }
                                 ref.invalidate(provider);
                                 ref.invalidate(
                                   eventDetailProvider(item.event.id),

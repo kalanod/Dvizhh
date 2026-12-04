@@ -26,8 +26,7 @@ class SendInvitesScreen extends ConsumerWidget {
         final account = ref.watch(sessionProvider).value;
         if (account == null ||
             account.id != event.organizerId ||
-            event.status != 'PUBLISHED' ||
-            event.joinPolicy == 'EXTERNAL') {
+            event.status != 'PUBLISHED') {
           return const Center(
             child: Text('Приглашения для этого события недоступны.'),
           );

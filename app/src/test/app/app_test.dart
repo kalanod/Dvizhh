@@ -4,11 +4,10 @@ import 'package:dio/dio.dart';
 import 'package:dvizzh_app/app/app_router.dart';
 import 'package:dvizzh_app/app/dvizzh_app.dart';
 import 'package:dvizzh_app/core/platform/device_location.dart';
-import 'package:dvizzh_app/design_system/app_dropdown_field.dart';
-import 'package:dvizzh_app/design_system/app_field_frame.dart';
 import 'package:dvizzh_app/design_system/app_segmented_control.dart';
 import 'package:dvizzh_app/design_system/app_text_field.dart';
 import 'package:dvizzh_app/design_system/floating_list_panel.dart';
+import 'package:dvizzh_app/features/events/domain/participation_type.dart';
 import 'package:dvizzh_app/features/events/presentation/discovery_options.dart';
 import 'package:dvizzh_app/features/events/presentation/event_detail_screen.dart';
 import 'package:dvizzh_app/features/events/presentation/event_filters_sheet.dart';
@@ -473,6 +472,42 @@ void main() {
     expect(find.text('Приглашений пока нет.'), findsOneWidget);
   });
 
+  testWidgets('A private event is unavailable by its direct route', (
+    tester,
+  ) async {
+    String? client;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: createApiTestContainer(
+          interceptor: InterceptorsWrapper(
+            onResponse: (response, handler) {
+              if (response.realUri.path == '/api/events/event-1') {
+                client =
+                    response.requestOptions.headers['X-Dvizh-Client']
+                        as String?;
+                response.data = {
+                  ...response.data as Map<String, dynamic>,
+                  'participation_type': 'PRIVATE',
+                };
+              }
+              handler.next(response);
+            },
+          ),
+        ),
+        child: const DvizzhApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(DvizzhApp)),
+    );
+    container.read(appRouterProvider).go('/events/event-1');
+    await tester.pumpAndSettle();
+    expect(client, 'flutter');
+    expect(find.text('Запрашиваемые данные не найдены.'), findsOneWidget);
+    expect(find.text('Городская прогулка по набережным'), findsNothing);
+  });
+
   testWidgets('A draft can be saved, reopened and published', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 1700);
@@ -512,14 +547,12 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
     await tester.tap(find.text('Войти'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Создать событие'));
+    await tester.tap(find.byTooltip('создать движ'));
     await tester.pumpAndSettle();
     final cover = tester.getSize(find.byType(EventHeroCover));
     expect(cover.width, greaterThan(cover.height));
     expect(find.text('Весь день'), findsNothing);
     expect(find.textContaining('Часовой пояс:'), findsNothing);
-    final choices = find.byType(AppDropdownField<String>);
-    expect(choices, findsNWidgets(2));
     final format = find.byType(AppSegmentedControl<String>);
     expect(tester.widget<AppSegmentedControl<String>>(format).options.keys, [
       'OFFLINE',
@@ -539,21 +572,7 @@ void main() {
     );
     await tester.tap(find.text('Очное'));
     await tester.pumpAndSettle();
-    final visibility = tester.getRect(choices.first);
-    final participation = tester.getRect(choices.last);
-    final registration = tester.getRect(
-      find.widgetWithText(AppTextField, 'Ссылка на регистрацию'),
-    );
-    expect(
-      participation.top - visibility.bottom,
-      closeTo(AppFieldFrame.spacing, .01),
-    );
-    expect(
-      registration.top - participation.bottom,
-      closeTo(AppFieldFrame.spacing, .01),
-    );
-    expect(registration.height, closeTo(visibility.height, .01));
-    expect(participation.height, closeTo(visibility.height, .01));
+    expect(find.text('Ссылка на регистрацию'), findsNothing);
     final start = tester.getRect(find.widgetWithText(ListTile, 'с'));
     final endField = find.widgetWithText(ListTile, 'до');
     final end = tester.getRect(endField);
@@ -590,26 +609,23 @@ void main() {
       find.widgetWithText(TextFormField, 'Адрес или заведение'),
       'Дворцовая площадь',
     );
-    final visibilityField = find.widgetWithText(
-      AppDropdownField<String>,
-      'Видимость',
+    final participationControl = find.byType(
+      AppSegmentedControl<ParticipationType>,
     );
-    final visibilityOptions = tester.widget<AppDropdownField<String>>(
-      visibilityField,
-    );
-    expect(visibilityOptions.items.map((item) => item.value), [
-      'PUBLIC',
-      'FRIENDS',
-      'UNLISTED',
+    final participationOptions = tester
+        .widget<AppSegmentedControl<ParticipationType>>(participationControl);
+    expect(participationOptions.options.keys, [
+      ParticipationType.open,
+      ParticipationType.request,
+      ParticipationType.friends,
     ]);
-    await tester.ensureVisible(visibilityField);
+    await tester.ensureVisible(participationControl);
     await tester.pumpAndSettle();
-    await tester.tap(visibilityField);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('По приглашению').last);
+    expect(find.text('Любой может присоединиться сразу.'), findsOneWidget);
+    await tester.tap(find.text('Для друзей'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Участвовать можно по ссылке или по личному приглашению.'),
+      find.text('Друзья организатора могут присоединиться сразу.'),
       findsOneWidget,
     );
     final price = find.widgetWithText(TextFormField, 'Цена');
@@ -635,8 +651,11 @@ void main() {
     expect(draft.endsAt, isNull);
     expect(draft.price, '1250.50');
     expect(draft.priceType, 'PAID');
-    expect(draft.visibility, 'UNLISTED');
-    expect(draft.joinPolicy, 'OPEN');
+    expect(draft.participationType, ParticipationType.friends);
+    expect(
+      find.text('Друзья организатора могут присоединиться сразу.'),
+      findsOneWidget,
+    );
     expect(find.text('1250.50'), findsOneWidget);
     expect(find.textContaining('₽'), findsNothing);
     expect(find.text('Открыть черновик'), findsNothing);
@@ -1739,7 +1758,7 @@ void main() {
     final touch = tester.getTopLeft(map) + local;
     final create = find.text('Создать движ');
     final pin = find.byKey(const ValueKey('map-creation-pin'));
-    final title = find.widgetWithText(AppBar, 'Создать событие');
+    final title = find.widgetWithText(AppBar, 'создать движ');
 
     expect(pin, findsNothing);
     final cancelled = await tester.startGesture(touch);

@@ -139,8 +139,7 @@ extension _MockSocial on MockServer {
     final recipient = data['invitee_id'] as String;
     if (recipient == userId ||
         !_areFriends(recipient, userId) ||
-        events[id]!['status'] != 'PUBLISHED' ||
-        events[id]!['join_policy'] == 'EXTERNAL') {
+        events[id]!['status'] != 'PUBLISHED') {
       return _conflict();
     }
     for (final item in _invitations.values) {

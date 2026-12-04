@@ -36,16 +36,14 @@ class EventStatus(StrEnum):
     ARCHIVED = "ARCHIVED"
 
 
-class EventVisibility(StrEnum):
-    PUBLIC = "PUBLIC"
-    FRIENDS = "FRIENDS"
-    UNLISTED = "UNLISTED"
-
-
-class EventJoinPolicy(StrEnum):
+class EventParticipationType(StrEnum):
     OPEN = "OPEN"
     REQUEST = "REQUEST"
-    EXTERNAL = "EXTERNAL"
+    FRIENDS = "FRIENDS"
+    PRIVATE = "PRIVATE"
+
+
+PUBLIC_PARTICIPATION_TYPES = (EventParticipationType.OPEN, EventParticipationType.REQUEST)
 
 
 class EventFormat(StrEnum):

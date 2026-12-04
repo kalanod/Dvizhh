@@ -11,9 +11,8 @@ from dvizh_backend.database.models import (
     ParticipationStatusHistory,
 )
 from dvizh_backend.database.models.enums import (
-    EventJoinPolicy,
+    EventParticipationType,
     EventStatus,
-    EventVisibility,
     OccurrenceStatus,
     ParticipationStatus,
 )
@@ -36,15 +35,14 @@ PARTICIPATION_ID = UUID("00000000-0000-0000-0000-00000000000c")
 
 def make_event(
     *,
-    join_policy: EventJoinPolicy = EventJoinPolicy.OPEN,
+    participation_type: EventParticipationType = EventParticipationType.OPEN,
     status: EventStatus = EventStatus.PUBLISHED,
     capacity: int | None = None,
 ) -> Event:
     return Event(
         id=EVENT_ID,
         status=status,
-        join_policy=join_policy,
-        visibility=EventVisibility.PUBLIC,
+        participation_type=participation_type,
         capacity=capacity,
         organizer_user_id=ORGANIZER_ID,
         organizer_organization_id=None,
@@ -151,7 +149,7 @@ def test_occurrence_capacity_overrides_event_capacity() -> None:
 
 def test_join_request_event_creates_request_without_capacity_check() -> None:
     async def scenario() -> None:
-        event = make_event(join_policy=EventJoinPolicy.REQUEST, capacity=1)
+        event = make_event(participation_type=EventParticipationType.REQUEST, capacity=1)
         service = make_service(event)
 
         participation = await service.join(OCCURRENCE_ID, USER_ID)
@@ -164,13 +162,20 @@ def test_join_request_event_creates_request_without_capacity_check() -> None:
     asyncio.run(scenario())
 
 
-def test_join_is_unavailable_for_external_events() -> None:
+@pytest.mark.parametrize("can_view", [False, True])
+def test_friends_event_allows_confirmed_friends_without_a_request(can_view: bool) -> None:
     async def scenario() -> None:
-        service = make_service(make_event(join_policy=EventJoinPolicy.EXTERNAL))
+        service = make_service(
+            make_event(participation_type=EventParticipationType.FRIENDS), scalars=[can_view],
+        )
 
-        with pytest.raises(JoinUnavailableError):
-            await service.join(OCCURRENCE_ID, USER_ID)
-        service.session.add.assert_not_called()
+        if can_view:
+            participation = await service.join(OCCURRENCE_ID, USER_ID)
+            assert participation.status == ParticipationStatus.GOING
+        else:
+            with pytest.raises(PermissionDeniedError):
+                await service.join(OCCURRENCE_ID, USER_ID)
+            service.session.add.assert_not_called()
 
     asyncio.run(scenario())
 
@@ -218,7 +223,7 @@ def test_rejected_request_cannot_be_submitted_again() -> None:
     async def scenario() -> None:
         existing = make_participation(ParticipationStatus.REJECTED)
         service = make_service(
-            make_event(join_policy=EventJoinPolicy.REQUEST), participation=existing
+            make_event(participation_type=EventParticipationType.REQUEST), participation=existing
         )
 
         with pytest.raises(InvalidStateTransitionError):
@@ -247,7 +252,7 @@ def test_join_after_cancellation_reuses_the_participation() -> None:
 def test_organizer_approves_request() -> None:
     async def scenario() -> None:
         request = make_participation(ParticipationStatus.REQUESTED)
-        event = make_event(join_policy=EventJoinPolicy.REQUEST, capacity=5)
+        event = make_event(participation_type=EventParticipationType.REQUEST, capacity=5)
         service = make_service(event, participation_by_id=request, scalars=[request, 4])
 
         participation = await service.decide_request(PARTICIPATION_ID, ORGANIZER_ID, approve=True)
@@ -266,7 +271,7 @@ def test_organizer_approves_request() -> None:
 def test_request_cannot_be_approved_when_event_is_full() -> None:
     async def scenario() -> None:
         request = make_participation(ParticipationStatus.REQUESTED)
-        event = make_event(join_policy=EventJoinPolicy.REQUEST, capacity=5)
+        event = make_event(participation_type=EventParticipationType.REQUEST, capacity=5)
         service = make_service(event, participation_by_id=request, scalars=[request, 5])
 
         with pytest.raises(CapacityReachedError):
@@ -279,7 +284,7 @@ def test_request_cannot_be_approved_when_event_is_full() -> None:
 def test_organizer_rejects_request_with_reason_even_when_event_is_full() -> None:
     async def scenario() -> None:
         request = make_participation(ParticipationStatus.REQUESTED)
-        event = make_event(join_policy=EventJoinPolicy.REQUEST, capacity=1)
+        event = make_event(participation_type=EventParticipationType.REQUEST, capacity=1)
         service = make_service(event, participation_by_id=request, scalars=[request])
 
         participation = await service.decide_request(
@@ -300,7 +305,7 @@ def test_organizer_rejects_request_with_reason_even_when_event_is_full() -> None
 def test_only_event_manager_can_decide_request(approve: bool) -> None:
     async def scenario() -> None:
         request = make_participation(ParticipationStatus.REQUESTED)
-        event = make_event(join_policy=EventJoinPolicy.REQUEST)
+        event = make_event(participation_type=EventParticipationType.REQUEST)
         # Второй scalar — проверка, что пользователь не числится менеджером события.
         service = make_service(event, participation_by_id=request, scalars=[request, False])
 

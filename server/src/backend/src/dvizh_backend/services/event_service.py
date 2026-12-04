@@ -24,6 +24,7 @@ from dvizh_backend.config import get_settings
 from dvizh_backend.database.models import Event, EventInvitation, EventOccurrence, Profile
 from dvizh_backend.database.models.enums import (
     EventOrigin,
+    EventParticipationType,
     EventStatus,
     ParticipationStatus,
     ProfileStatus,
@@ -32,6 +33,7 @@ from dvizh_backend.database.services.access import can_manage_event, can_view_ev
 from dvizh_backend.database.services.catalog import LocationService, ProfileService
 from dvizh_backend.database.services.engagement import EngagementService, InvitationService
 from dvizh_backend.database.services.event_queries import EventQueryService, EventRow
+from dvizh_backend.database.services.event_read_scope import private_events_hidden
 from dvizh_backend.database.services.events import EventService as EventCRUDService
 from dvizh_backend.database.services.exceptions import (
     EntityNotFoundError,
@@ -224,7 +226,17 @@ class EventService:
         await self._require_active_profile(actor_id)
         return InvitationDTO.model_validate(await self.invitations.revoke(invitation_id, actor_id))
 
+    def _require_supported_participation_type(
+        self, participation_type: EventParticipationType,
+    ) -> None:
+        if (
+            participation_type == EventParticipationType.PRIVATE
+            and private_events_hidden(self.session)
+        ):
+            raise PermissionDeniedError("Private events are not available in the mobile app")
+
     async def create_event(self, data: CreateEventDTO, *, draft: bool = False) -> EventDTO:
+        self._require_supported_participation_type(data.participation_type)
         await self._require_active_profile(data.organizer_id)
         location_id = await self._save_location(None, data.location)
         event = Event(
@@ -267,6 +279,7 @@ class EventService:
         return await self.get_event(event_id, viewer_id=actor_id)
 
     async def update_event(self, event_id: UUID, data: UpdateEventDTO, actor_id: UUID) -> EventDTO:
+        self._require_supported_participation_type(data.participation_type)
         await self._require_active_profile(actor_id)
         locked = await self.events._get_locked(event_id)
         await self.events._require_manager(locked, actor_id)

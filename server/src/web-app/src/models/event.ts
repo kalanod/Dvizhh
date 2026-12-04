@@ -4,8 +4,13 @@ import type { EventTag } from "./tag";
 export type EventFormat = "OFFLINE" | "ONLINE" | "HYBRID";
 export type EventPriceType = "FREE" | "PAID";
 export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED" | "ARCHIVED";
-export type EventVisibility = "PUBLIC" | "FRIENDS" | "UNLISTED";
-export type EventJoinPolicy = "OPEN" | "REQUEST" | "EXTERNAL";
+export type ParticipationTypeId = "OPEN" | "REQUEST" | "FRIENDS" | "PRIVATE";
+
+export interface ParticipationType {
+    id: ParticipationTypeId;
+    name: string;
+    description: string;
+}
 export type ParticipationStatus = "REQUESTED" | "GOING" | "REJECTED" | "CANCELLED";
 
 export interface EventPersonalState {
@@ -38,15 +43,13 @@ export interface DvizhEvent {
     format: EventFormat;
     location: EventLocation | null;
     online_url: string | null;
-    registration_url: string | null;
     price_type: EventPriceType;
     price: string;
     currency: "RUB";
     capacity: number | null;
     participants_count: number;
     status: EventStatus;
-    visibility: EventVisibility;
-    join_policy: EventJoinPolicy;
+    participation_type: ParticipationTypeId;
     organizer: UserSummary | null;
     published_at: string | null;
     created_at: string;
@@ -75,11 +78,9 @@ export interface EventInput {
     format: EventFormat;
     location: EventLocationInput | null;
     online_url: string | null;
-    registration_url: string | null;
     price: string;
     capacity: number | null;
-    visibility: EventVisibility;
-    join_policy: EventJoinPolicy;
+    participation_type: ParticipationTypeId;
 }
 
 /** Тело POST /api/events (CreateEventDTO). */

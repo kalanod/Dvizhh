@@ -29,12 +29,12 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
         profile_id = uuid4()
 
         cases = [
-            ("valid", "PUBLISHED", "PUBLIC", False, future, "SCHEDULED"),
-            ("unlisted", "PUBLISHED", "UNLISTED", False, future, "SCHEDULED"),
-            ("draft", "DRAFT", "PUBLIC", False, future, "SCHEDULED"),
-            ("deleted", "PUBLISHED", "PUBLIC", True, future, "SCHEDULED"),
-            ("past", "PUBLISHED", "PUBLIC", False, past, "SCHEDULED"),
-            ("cancelled", "PUBLISHED", "PUBLIC", False, future, "CANCELLED"),
+            ("valid", "PUBLISHED", "OPEN", False, future, "SCHEDULED"),
+            ("private", "PUBLISHED", "PRIVATE", False, future, "SCHEDULED"),
+            ("draft", "DRAFT", "OPEN", False, future, "SCHEDULED"),
+            ("deleted", "PUBLISHED", "OPEN", True, future, "SCHEDULED"),
+            ("past", "PUBLISHED", "OPEN", False, past, "SCHEDULED"),
+            ("cancelled", "PUBLISHED", "OPEN", False, future, "CANCELLED"),
         ]
 
         ids = {}
@@ -56,7 +56,7 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
                 "Test organizer",
             )
 
-            for name, status, visibility, deleted, start, occ_status in cases:
+            for name, status, participation_type, deleted, start, occ_status in cases:
                 event_id = uuid4()
                 ids[name] = event_id
 
@@ -64,7 +64,7 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
                     """
                     INSERT INTO events (
                         id, slug, title, description,
-                        origin, status, visibility,
+                        origin, status, participation_type,
                         format, online_url,
                         organizer_user_id,
                         published_at, deleted_at
@@ -81,7 +81,7 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
                     f"Test {name}",
                     f"Description for {name}",
                     status,
-                    visibility,
+                    participation_type,
                     "https://example.invalid/test",
                     profile_id,
                     now,
@@ -127,7 +127,7 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
             assert ids["valid"] in result_ids
 
             for name in (
-                "unlisted",
+                "private",
                 "draft",
                 "deleted",
                 "past",
@@ -149,12 +149,12 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
             await connection.executemany(
                 """
                 INSERT INTO events (
-                    id, slug, title, description, origin, status, visibility,
+                    id, slug, title, description, origin, status, participation_type,
                     format, online_url, organizer_user_id, published_at
                 )
                 VALUES (
                     $1, $2, 'Test event', 'Test description', 'USER', 'PUBLISHED',
-                    'PUBLIC', 'ONLINE', 'https://example.invalid/test', $3, $4
+                    'OPEN', 'ONLINE', 'https://example.invalid/test', $3, $4
                 )
                 """,
                 [

@@ -17,10 +17,9 @@ from pydantic import (
 from dvizh_backend.api.schemas.tag import EventTagDTO
 from dvizh_backend.database.models.enums import (
     EventFormat,
-    EventJoinPolicy,
+    EventParticipationType,
     EventPriceType,
     EventStatus,
-    EventVisibility,
     ParticipationStatus,
 )
 
@@ -86,9 +85,6 @@ class UpdateEventDTO(BaseModel):
     )
     location: LocationDTO | None = Field(None, description="Место проведения.")
     online_url: str | None = Field(None, description="Ссылка на трансляцию.")
-    registration_url: str | None = Field(
-        None, description="Ссылка на внешнюю регистрацию или покупку билетов."
-    )
 
     price: Decimal = Field(
         Decimal("0"),
@@ -101,19 +97,9 @@ class UpdateEventDTO(BaseModel):
         None, ge=1, description="Максимальное количество участников; не указано — без лимита."
     )
 
-    visibility: EventVisibility = Field(
-        EventVisibility.PUBLIC,
-        description=(
-            "Видимость: PUBLIC — в общей ленте, FRIENDS — друзьям организатора, "
-            "UNLISTED — по приглашению или ссылке."
-        ),
-    )
-    join_policy: EventJoinPolicy = Field(
-        EventJoinPolicy.OPEN,
-        description=(
-            "Способ вступления: OPEN — сразу участник, REQUEST — заявка организатору, "
-            "EXTERNAL — во внешней системе. Для UNLISTED применяется OPEN."
-        ),
+    participation_type: EventParticipationType = Field(
+        EventParticipationType.OPEN,
+        description="Единый тип доступа к событию и записи на него.",
     )
 
     @field_validator("title")
@@ -157,21 +143,15 @@ class UpdateEventDTO(BaseModel):
         return self
 
     def event_columns(self) -> dict[str, Any]:
-        join_policy = (
-            EventJoinPolicy.OPEN if self.visibility == EventVisibility.UNLISTED
-            else self.join_policy
-        )
         return {
             "title": self.title,
             "description": self.description,
             "format": self.format,
             "online_url": self.online_url,
-            "registration_url": self.registration_url,
             "price_type": EventPriceType.PAID if self.price > 0 else EventPriceType.FREE,
             "price": self.price,
             "capacity": self.capacity,
-            "visibility": self.visibility,
-            "join_policy": join_policy,
+            "participation_type": self.participation_type,
         }
 
     def occurrence_columns(self) -> dict[str, Any]:
@@ -187,6 +167,12 @@ class CreateEventDTO(UpdateEventDTO):
     organizer_id: UUID = Field(
         description="Идентификатор организатора (пока нет авторизации, передаётся явно)."
     )
+
+
+class ParticipationTypeDTO(BaseModel):
+    id: EventParticipationType
+    name: str
+    description: str
 
 
 class EventPersonalStateDTO(BaseModel):
@@ -209,15 +195,13 @@ class EventDTO(BaseModel):
     format: EventFormat
     location: LocationDTO | None
     online_url: str | None
-    registration_url: str | None
     price_type: EventPriceType
     price: Decimal
     currency: Literal["RUB"]
     capacity: int | None
     participants_count: int = Field(description="Сколько пользователей идёт на событие.")
     status: EventStatus
-    visibility: EventVisibility
-    join_policy: EventJoinPolicy
+    participation_type: EventParticipationType
     organizer: UserSummaryDTO | None
     published_at: datetime | None
     created_at: datetime

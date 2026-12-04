@@ -18,6 +18,10 @@ final eventTagCatalogProvider = FutureProvider.autoDispose((ref) {
   return ref.watch(eventRepositoryProvider).tagCatalog();
 });
 
+final participationTypesProvider = FutureProvider((ref) {
+  return ref.watch(eventRepositoryProvider).participationTypes();
+});
+
 final eventDetailProvider = FutureProvider.autoDispose.family((ref, String id) {
   return ref
       .watch(eventRepositoryProvider)

@@ -28,16 +28,18 @@ from ..models import (
     TagCategory,
 )
 from ..models.enums import (
+    PUBLIC_PARTICIPATION_TYPES,
     EventMediaRole,
+    EventParticipationType,
     EventPriceType,
     EventStatus,
-    EventVisibility,
     FriendshipStatus,
     MediaStatus,
     OccurrenceStatus,
     ParticipationStatus,
 )
 from .access import event_audience
+from .event_read_scope import private_events_hidden
 from .event_sorting import SORTINGS, SortContext
 from .exceptions import InvalidTagSelectionError
 from .tags import TagRepository
@@ -97,11 +99,12 @@ class EventQueryService:
         free_only: bool = False, available_only: bool = False, viewer_id: UUID | None = None,
     ) -> Select:
         """Shared access/eligibility predicate for map and legacy feed; no limits or ranking."""
-        audience: ColumnElement[bool] = Event.visibility == EventVisibility.PUBLIC
-        if viewer_id is not None:
+        audience: ColumnElement[bool] = Event.participation_type.in_(PUBLIC_PARTICIPATION_TYPES)
+        if viewer_id is not None and not private_events_hidden(self.session):
             audience = or_(
                 audience,
-                (Event.visibility == EventVisibility.UNLISTED) & going_in_occurrence(viewer_id),
+                (Event.participation_type == EventParticipationType.PRIVATE)
+                & going_in_occurrence(viewer_id),
             )
         statement = self._select_rows().where(
             Event.status == EventStatus.PUBLISHED,

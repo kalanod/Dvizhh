@@ -23,15 +23,14 @@ class EventOrganizer extends ConsumerWidget {
     return Wrap(
       spacing: 8,
       children: [
-        if (event.joinPolicy != 'EXTERNAL')
-          TextButton.icon(
-            onPressed: () => context.pushNamed(
-              'sendInvites',
-              pathParameters: {'id': event.id},
-            ),
-            icon: const Icon(Icons.mail_outline_rounded),
-            label: const Text('Приглашения на событие'),
+        TextButton.icon(
+          onPressed: () => context.pushNamed(
+            'sendInvites',
+            pathParameters: {'id': event.id},
           ),
+          icon: const Icon(Icons.mail_outline_rounded),
+          label: const Text('Приглашения на событие'),
+        ),
         TextButton.icon(
           onPressed: () => context.pushNamed(
             'eventRequests',

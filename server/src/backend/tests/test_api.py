@@ -20,10 +20,9 @@ from dvizh_backend.api.schemas.user import UserCreate
 from dvizh_backend.database.models import Event, EventOccurrence, Profile
 from dvizh_backend.database.models.enums import (
     EventFormat,
-    EventJoinPolicy,
+    EventParticipationType,
     EventPriceType,
     EventStatus,
-    EventVisibility,
     ParticipationStatus,
     ProfileStatus,
 )
@@ -44,6 +43,7 @@ def test_openapi_lists_endpoints() -> None:
     paths = app.openapi()["paths"]
 
     assert "/api/events" in paths
+    assert "/api/events/participation-types" in paths
     assert "/api/events/{event_id}/participants" in paths
     assert "/api/users/{user_id}/friends/{friend_id}" in paths
     assert "/api/users/{user_id}/calendar" in paths
@@ -134,8 +134,17 @@ def test_event_rejects_invalid_price_and_legacy_fields(fields: dict) -> None:
         UpdateEventDTO(title="Концерт", starts_at=STARTS_AT, location=LOCATION, **fields)
 
 
-@pytest.mark.parametrize("fields", [{"visibility": "PRIVATE"}, {"join_policy": "INVITE_ONLY"}])
-def test_event_rejects_removed_invitation_modes(fields: dict) -> None:
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"visibility": "PUBLIC"},
+        {"join_policy": "OPEN"},
+        {"registration_url": "https://example.org/register"},
+        {"participation_type": "EXTERNAL"},
+        {"participation_type": "UNLISTED"},
+    ],
+)
+def test_event_rejects_legacy_participation_fields_and_modes(fields: dict) -> None:
     with pytest.raises(ValidationError):
         UpdateEventDTO(title="Концерт", starts_at=STARTS_AT, location=LOCATION, **fields)
 
@@ -180,7 +189,9 @@ def test_hashtag_feed_search_uses_boundaries_in_title_and_keeps_visibility(hasht
     assert f"(^|[^[:alnum:]_#]){hashtag}($|[^[:alnum:]_])" in compiled.params.values()
     assert "events.deleted_at IS NULL" in sql
     assert EventStatus.PUBLISHED in compiled.params.values()
-    assert EventVisibility.PUBLIC in compiled.params.values()
+    assert (EventParticipationType.OPEN, EventParticipationType.REQUEST) in (
+        tuple(value) for value in compiled.params.values() if isinstance(value, (list, tuple))
+    )
 
 
 def make_event_service() -> EventService:
@@ -199,8 +210,7 @@ def make_event_service() -> EventService:
         price_type=EventPriceType.FREE,
         price=Decimal("0"),
         status=EventStatus.PUBLISHED,
-        visibility=EventVisibility.PUBLIC,
-        join_policy=EventJoinPolicy.OPEN,
+        participation_type=EventParticipationType.OPEN,
         organizer_user_id=USER_ID,
         published_at=now,
         created_at=now,

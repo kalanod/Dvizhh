@@ -52,6 +52,13 @@ class MockServer {
     final path = uri.pathSegments.skip(1).toList();
     final data = jsonBody(body);
     final userId = _accounts.userId(headers);
+    final isFlutter = headers['X-Dvizh-Client'] == 'flutter';
+    if (isFlutter &&
+        path.length >= 2 &&
+        path.first == 'events' &&
+        events[path[1]]?['participation_type'] == 'PRIVATE') {
+      return missing();
+    }
     if (headers.containsKey('authorization') && userId == null) {
       return reply({'detail': 'Сессия истекла.'}, 401);
     }
@@ -64,23 +71,42 @@ class MockServer {
     final socialResponse = _handleSocial(method, path, data, uri, userId);
     if (socialResponse != null) return socialResponse;
     switch ((method, path)) {
+      case ('GET', ['events', 'participation-types']):
+        return reply([
+          {
+            'id': 'OPEN',
+            'name': 'Открытое',
+            'description': 'Любой может присоединиться сразу.',
+          },
+          {
+            'id': 'REQUEST',
+            'name': 'По заявке',
+            'description': 'Заявку рассматривает организатор.',
+          },
+          {
+            'id': 'FRIENDS',
+            'name': 'Для друзей',
+            'description': 'Друзья организатора могут присоединиться сразу.',
+          },
+          if (!isFlutter)
+            {
+              'id': 'PRIVATE',
+              'name': 'Частное',
+              'description': 'Вход по ссылке.',
+            },
+        ]);
       case ('POST', ['events', final id, 'participants'])
           when userId != null &&
               data['user_id'] == userId &&
               events.containsKey(id):
-        final policy = events[id]!['join_policy'];
-        if (policy != 'OPEN' && policy != 'REQUEST') {
-          return reply({
-            'detail': 'Присоединиться к этому событию нельзя.',
-          }, 409);
-        }
+        final requiresApproval = events[id]!['participation_type'] == 'REQUEST';
         final people = _participation.putIfAbsent(id, () => {});
         final previous = people[userId];
         final capacity = events[id]!['capacity'] as int?;
         if (events[id]!['status'] != 'PUBLISHED' ||
             _isOrganizer(id, userId) ||
             previous == 'REJECTED' ||
-            (policy == 'OPEN' &&
+            (!requiresApproval &&
                 previous != 'GOING' &&
                 capacity != null &&
                 people.values.where((status) => status == 'GOING').length >=
@@ -88,7 +114,7 @@ class MockServer {
           return _conflict();
         }
         if (previous != 'REQUESTED' && previous != 'GOING') {
-          people[userId] = policy == 'OPEN' ? 'GOING' : 'REQUESTED';
+          people[userId] = requiresApproval ? 'REQUESTED' : 'GOING';
         }
         return reply(participant(userId, people[userId]!));
       case ('DELETE', ['events', final id, 'participants', final uid])
@@ -101,6 +127,9 @@ class MockServer {
         final kind = uri.queryParameters['kind'];
         final ids = events.keys.where((id) {
           final event = events[id]!;
+          if (isFlutter && event['participation_type'] == 'PRIVATE') {
+            return false;
+          }
           final status = _participation[id]?[uid];
           final organizer = (event['organizer'] as Json?)?['id'];
           return switch ((resource, kind)) {
@@ -116,7 +145,12 @@ class MockServer {
         return reply(resource == 'calendar' ? items : offsetPage(items, uri));
       case ('GET', ['users', final uid, 'favorites']) when uid == userId:
         final items = (_favorites[uid] ?? <String>{})
-            .where(events.containsKey)
+            .where(
+              (id) =>
+                  events.containsKey(id) &&
+                  (!isFlutter ||
+                      events[id]!['participation_type'] != 'PRIVATE'),
+            )
             .map((id) => eventFor(id, uid))
             .toList();
         return reply(offsetPage(items, uri));
@@ -156,12 +190,12 @@ class MockServer {
             .where((id) {
               if (_dismissed[userId]?.contains(id) == true) return false;
               final event = events[id]!;
-              final organizer = (event['organizer'] as Json?)?['id'] as String?;
-              return event['visibility'] == 'PUBLIC' ||
-                  (userId != null &&
-                      organizer != null &&
-                      event['visibility'] == 'FRIENDS' &&
-                      (organizer == userId || _areFriends(organizer, userId)));
+              return switch (event['participation_type']) {
+                'OPEN' || 'REQUEST' => true,
+                'PRIVATE' =>
+                  !isFlutter && _participation[id]?[userId] == 'GOING',
+                _ => false,
+              };
             })
             .map((id) {
               final event = eventFor(id, userId);
@@ -282,8 +316,7 @@ Json _event(int index, String title) {
     'price': '0.00',
     'currency': 'RUB',
     'status': 'PUBLISHED',
-    'visibility': 'PUBLIC',
-    'join_policy': index.isEven ? 'OPEN' : 'REQUEST',
+    'participation_type': index.isEven ? 'OPEN' : 'REQUEST',
     'participants_count': 0,
     'organizer': {'id': 'friend', 'name': 'Мария'},
     'personal_state': null,

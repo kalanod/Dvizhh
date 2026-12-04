@@ -6,9 +6,9 @@ from sqlalchemy import Select, func, or_, select, update
 
 from ..models import Event, EventOccurrence, EventParticipation, EventTag
 from ..models.enums import (
+    PUBLIC_PARTICIPATION_TYPES,
     EventPriceType,
     EventStatus,
-    EventVisibility,
     OccurrenceStatus,
     ParticipationStatus,
 )
@@ -113,7 +113,7 @@ class EventService(BaseCRUDService[Event]):
             .join(EventOccurrence, EventOccurrence.event_id == Event.id)
             .where(
                 Event.status == EventStatus.PUBLISHED,
-                Event.visibility == EventVisibility.PUBLIC,
+                Event.participation_type.in_(PUBLIC_PARTICIPATION_TYPES),
                 Event.deleted_at.is_(None),
                 EventOccurrence.status == OccurrenceStatus.SCHEDULED,
                 EventOccurrence.starts_at >= starts_from,
@@ -167,7 +167,7 @@ class EventService(BaseCRUDService[Event]):
             .join(EventOccurrence, EventOccurrence.event_id == Event.id)
             .where(
                 Event.status == EventStatus.PUBLISHED,
-                Event.visibility == EventVisibility.PUBLIC,
+                Event.participation_type.in_(PUBLIC_PARTICIPATION_TYPES),
                 Event.deleted_at.is_(None),
                 EventOccurrence.status == OccurrenceStatus.SCHEDULED,
                 EventOccurrence.starts_at >= starts_from,
