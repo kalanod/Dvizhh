@@ -89,7 +89,7 @@ const EditEventForm = ({ event, userId }: { event: DvizhEvent; userId: string })
                 try {
                     await save(input, cover);
                 } finally {
-                    if (input.visibility !== event.visibility) discoveryCache.clear();
+                    if (input.participation_type !== event.participation_type) discoveryCache.clear();
                 }
                 navigate(`/events/${event.id}`, { replace: true });
             }}

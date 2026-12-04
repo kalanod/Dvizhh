@@ -8,7 +8,7 @@ AVAILABLE_ITEMS_QUERY = """
 SELECT e.id
 FROM events AS e
 WHERE e.status = 'PUBLISHED'
-    AND e.visibility = 'PUBLIC'
+    AND e.participation_type IN ('OPEN', 'REQUEST')
     AND e.deleted_at IS NULL
     AND EXISTS (
         SELECT 1

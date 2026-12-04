@@ -46,6 +46,13 @@ def test_flutter_contract_through_public_proxy() -> None:
         assert {"DvizhBearer": []} in event_create["security"]
         assert {"DvizhBearer": []} in api_schema["paths"]["/api/settings"]["get"]["security"]
         assert http.get("/api/tags").status_code == 200
+        mobile_headers = {"X-Dvizh-Client": "flutter"}
+        web_types = http.get("/api/events/participation-types")
+        mobile_types = http.get("/api/events/participation-types", headers=mobile_headers)
+        assert web_types.status_code == mobile_types.status_code == 200
+        assert [row["id"] for row in web_types.json()] == ["OPEN", "REQUEST", "FRIENDS", "PRIVATE"]
+        assert [row["id"] for row in mobile_types.json()] == ["OPEN", "REQUEST", "FRIENDS"]
+        assert all(row["name"] and row["description"] for row in web_types.json())
         discovery = http.post("/api/events/discovery", json={"include_map": False})
         assert discovery.status_code == 200 and "items" in discovery.json()["feed"]
 
@@ -98,7 +105,7 @@ def test_flutter_contract_through_public_proxy() -> None:
         edit_params = {"actor_id": owner["id"]}
         friends_event = http.put(
             event_path, params=edit_params, headers=owner_headers,
-            json={**edit_body, "visibility": "FRIENDS"},
+            json={**edit_body, "participation_type": "FRIENDS"},
         )
         assert friends_event.status_code == 200
         assert http.get(event_path, headers=member_headers).status_code in {403, 404}
@@ -124,6 +131,15 @@ def test_flutter_contract_through_public_proxy() -> None:
         assert own_calendar.status_code == 200
         assert "no-store" in own_calendar.headers["cache-control"]
         assert [event["id"] for event in own_calendar.json()] == [draft["id"]]
+        private = http.put(
+            event_path, params=edit_params, headers=owner_headers,
+            json={**edit_body, "participation_type": "PRIVATE"},
+        )
+        assert private.status_code == 200, private.text
+        assert http.get(event_path).status_code == 200
+        mobile_member = {**member_headers, **mobile_headers}
+        assert http.get(event_path, headers=mobile_member).status_code == 404
+        assert http.get(calendar, headers=mobile_member).json() == []
         assert http.delete(event_path, params=edit_params, headers=owner_headers).status_code == 204
         notices = http.get(member_notifications, headers=member_headers).json()
         assert [item["kind"] for item in notices] == ["EVENT_CANCELLED"]

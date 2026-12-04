@@ -212,7 +212,7 @@ class Catalog:
             description="Test",
             origin="USER",
             status="PUBLISHED",
-            visibility="PUBLIC",
+            participation_type="OPEN",
             format="OFFLINE" if point else "ONLINE",
             online_url=None if point else "https://example.invalid/test",
             location_id=location_id,

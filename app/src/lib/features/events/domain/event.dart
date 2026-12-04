@@ -1,3 +1,5 @@
+import 'participation_type.dart';
+
 class Event {
   const Event({
     required this.id,
@@ -14,14 +16,12 @@ class Event {
     required this.coverUrl,
     required this.coverMediaId,
     required this.status,
-    required this.visibility,
-    required this.joinPolicy,
+    required this.participationType,
     required this.organizerId,
     required this.isFavorite,
     required this.participationStatus,
     required this.participantsCount,
     required this.onlineUrl,
-    required this.registrationUrl,
     required this.priceType,
     required this.price,
     required this.capacity,
@@ -31,11 +31,12 @@ class Event {
   final DateTime startsAt;
   final DateTime? endsAt;
   final bool allDay, isFavorite;
-  final String format, status, visibility, joinPolicy;
+  final String format, status;
+  final ParticipationType participationType;
   final EventPlace? place;
   final List<EventTag> tags;
   final String? coverUrl, coverMediaId, organizerId, participationStatus;
-  final String? onlineUrl, registrationUrl;
+  final String? onlineUrl;
   final String priceType, price;
   final int participantsCount;
   final int? capacity;

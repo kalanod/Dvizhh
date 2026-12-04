@@ -24,7 +24,7 @@ class MyEventsScreen extends ConsumerWidget {
         ? null
         : TabSwipeBoundary(
             child: FloatingActionButton(
-              tooltip: 'Создать событие',
+              tooltip: 'создать движ',
               onPressed: () => context.pushNamed('createEvent'),
               child: const Icon(Icons.add),
             ),

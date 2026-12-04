@@ -1,4 +1,5 @@
 import 'event.dart';
+import 'participation_type.dart';
 
 typedef EventPage = ({
   List<Event> events,
@@ -64,6 +65,7 @@ abstract interface class EventRepository {
 
   Future<Event> get(String id, {String? viewerId});
   Future<List<EventTagGroup>> tagCatalog();
+  Future<Map<ParticipationType, ParticipationOption>> participationTypes();
   Future<void> join(String eventId, String userId);
   Future<void> leave(String eventId, String userId);
 }

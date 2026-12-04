@@ -1,4 +1,5 @@
 import 'event.dart';
+import 'participation_type.dart';
 
 typedef EventInput = ({
   String title,
@@ -11,11 +12,9 @@ typedef EventInput = ({
   String format,
   EventPlace? place,
   String? onlineUrl,
-  String? registrationUrl,
   String price,
   int? capacity,
-  String visibility,
-  String joinPolicy,
+  ParticipationType participationType,
 });
 
 typedef PlaceSuggestion = ({

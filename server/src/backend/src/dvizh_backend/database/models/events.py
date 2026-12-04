@@ -27,12 +27,11 @@ from ..geo import GeoPoint
 from .common import SoftDeleteMixin, TimestampMixin
 from .enums import (
     EventFormat,
-    EventJoinPolicy,
     EventManagerRole,
     EventOrigin,
+    EventParticipationType,
     EventPriceType,
     EventStatus,
-    EventVisibility,
     OccurrenceStatus,
 )
 
@@ -123,7 +122,7 @@ class Event(Base, TimestampMixin, SoftDeleteMixin):
             "(price_type = 'PAID' AND price > 0 AND price <> 'NaN'::numeric)",
             name="price_matches_type",
         ),
-        Index("ix_events_discovery", "status", "visibility", "published_at"),
+        Index("ix_events_discovery", "status", "participation_type", "published_at"),
         Index("ix_events_organizer_user_status", "organizer_user_id", "status"),
         Index(
             "ix_events_organizer_organization_status", "organizer_organization_id", "status"
@@ -157,15 +156,10 @@ class Event(Base, TimestampMixin, SoftDeleteMixin):
         nullable=False,
         server_default=EventStatus.DRAFT.value,
     )
-    visibility: Mapped[EventVisibility] = mapped_column(
-        Enum(EventVisibility, name="event_visibility"),
+    participation_type: Mapped[EventParticipationType] = mapped_column(
+        Enum(EventParticipationType, name="event_participation_type"),
         nullable=False,
-        server_default=EventVisibility.PUBLIC.value,
-    )
-    join_policy: Mapped[EventJoinPolicy] = mapped_column(
-        Enum(EventJoinPolicy, name="event_join_policy"),
-        nullable=False,
-        server_default=EventJoinPolicy.OPEN.value,
+        server_default=EventParticipationType.OPEN.value,
     )
     format: Mapped[EventFormat] = mapped_column(
         Enum(EventFormat, name="event_format"), nullable=False
@@ -181,7 +175,6 @@ class Event(Base, TimestampMixin, SoftDeleteMixin):
         PGUUID(as_uuid=True), ForeignKey("locations.id", ondelete="SET NULL")
     )
     online_url: Mapped[str | None] = mapped_column(Text)
-    registration_url: Mapped[str | None] = mapped_column(Text)
     organizer_user_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("profiles.id", ondelete="RESTRICT")
     )

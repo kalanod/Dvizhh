@@ -406,11 +406,28 @@ test("venue selection preserves latitude and longitude across API, form and map"
     assert.equal(locationCoordinates("0", "0")[0], 0);
 });
 
-test("the invitation access option sends an unlisted event with direct participation", () => {
-    const form = { ...emptyForm(), joinPolicy: "REQUEST", visibility: "UNLISTED" };
-    assert.equal(formToInput(form).visibility, "UNLISTED");
-    assert.equal(formToInput(form).join_policy, "OPEN");
-    assert.equal(formToInput({ ...form, visibility: "FRIENDS" }).join_policy, "REQUEST");
+test("the web loads the participation catalog with names and descriptions", async (t) => {
+    const types = [
+        { id: "OPEN", name: "Open", description: "Anyone can join." },
+        { id: "PRIVATE", name: "Private", description: "Access by link." },
+    ];
+    const calls = recordFetch(t, () => Response.json(types));
+    const { signal } = new AbortController();
+    assert.deepEqual(await api.listParticipationTypes(signal), types);
+    assert.equal(calls[0].url.pathname, "/api/events/participation-types");
+    assert.equal(calls[0].options.signal, signal);
+});
+
+test("the event form round-trips the participation type as one field", () => {
+    assert.equal(emptyForm().participationType, "OPEN");
+    for (const participationType of ["OPEN", "REQUEST", "FRIENDS", "PRIVATE"]) {
+        const input = formToInput({ ...emptyForm(), participationType });
+        assert.equal(input.participation_type, participationType);
+        assert.equal(formFromEvent(input).participationType, participationType);
+        assert.equal("visibility" in input, false);
+        assert.equal("join_policy" in input, false);
+        assert.equal("registration_url" in input, false);
+    }
 });
 
 test("manual addresses remain valid without keys or when Yandex requests fail", async (t) => {

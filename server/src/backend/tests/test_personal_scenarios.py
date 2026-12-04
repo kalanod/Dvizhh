@@ -133,7 +133,7 @@ def test_feed_searches_whole_title_hashtags_case_insensitively() -> None:
                 f"{hashtag}_летом", f"слово{hashtag}", f"#{hashtag}", "Другой движ",
             ):
                 await event(http, owner, title=title, description=hashtag)
-            await event(http, owner, title=hashtag, visibility="UNLISTED")
+            await event(http, owner, title=hashtag, participation_type="PRIVATE")
             await event(http, owner, title=hashtag, draft=True)
             response = await http.get("/api/events", params={"q": hashtag})
             assert response.status_code == 200, response.text
@@ -315,7 +315,7 @@ def test_my_events_and_participation_states() -> None:
         async with client() as (http, _):
             owner, participant = await user(http), await user(http)
             owner_auth, participant_auth = acting_as(owner), acting_as(participant)
-            card = await event(http, owner, join_policy="REQUEST")
+            card = await event(http, owner, participation_type="REQUEST")
             event_id = card["id"]
             participant_events = f"/api/users/{participant}/events"
             requested_events = f"{participant_events}?kind=requested"
@@ -388,7 +388,7 @@ def test_invitation_permission_capacity_and_idempotent_acceptance() -> None:
     async def scenario() -> None:
         async with client() as (http, database):
             owner, first, second, stranger = [await user(http) for _ in range(4)]
-            card = await event(http, owner, visibility="UNLISTED", capacity=1)
+            card = await event(http, owner, participation_type="PRIVATE", capacity=1)
             event_id = card["id"]
             assert (
                 await http.post(
@@ -463,26 +463,70 @@ def test_invitation_permission_capacity_and_idempotent_acceptance() -> None:
     asyncio.run(scenario())
 
 
+def test_flutter_cannot_create_or_convert_an_event_to_private() -> None:
+    async def scenario() -> None:
+        async with client() as (http, _database):
+            owner = await user(http)
+            headers = {**acting_as(owner), "X-Dvizh-Client": "flutter"}
+            fields = {
+                "title": "Private test",
+                "starts_at": (datetime.now(UTC) + timedelta(days=7)).isoformat(),
+                "format": "ONLINE",
+                "online_url": "https://example.com/live",
+                "participation_type": "PRIVATE",
+            }
+            for path in ("/api/events", "/api/events/drafts"):
+                created = await http.post(path, headers=headers, json={
+                    **fields, "organizer_id": owner,
+                })
+                assert created.status_code == 403, created.text
+
+            card = await event(http, owner)
+            path = f"/api/events/{card['id']}"
+            edited = await http.put(path, params={"actor_id": owner}, headers=headers, json=fields)
+            assert edited.status_code == 403, edited.text
+            stored = await http.get(path, headers=headers)
+            assert stored.status_code == 200, stored.text
+            assert stored.json()["participation_type"] == "OPEN"
+
+    asyncio.run(scenario())
+
+
 def test_link_and_personal_invitation_share_enrollment_and_discovery() -> None:
     async def scenario() -> None:
         async with client() as (http, database):
             owner, by_link, by_invitation, other = [await user(http) for _ in range(4)]
             hashtag = "#закрытое_" + uuid4().hex
             card = await event(
-                http, owner, title=hashtag, visibility="UNLISTED", join_policy="REQUEST",
+                http, owner, title=hashtag, participation_type="PRIVATE",
                 format="OFFLINE", online_url=None,
                 location={"address_line": "Test point", "latitude": "60", "longitude": "30"},
             )
-            assert (card["visibility"], card["join_policy"]) == ("UNLISTED", "OPEN")
+            assert card["participation_type"] == "PRIVATE"
             event_url = f"/api/events/{card['id']}"
             assert (await http.get(event_url)).status_code == 200
+            mobile = {"X-Dvizh-Client": "flutter"}
+            assert (await http.get(event_url, headers=mobile)).status_code == 404
+            web_catalog = await http.get("/api/events/participation-types")
+            assert web_catalog.status_code == 200, web_catalog.text
+            assert [kind["id"] for kind in web_catalog.json()] == [
+                "OPEN", "REQUEST", "FRIENDS", "PRIVATE",
+            ]
+            catalog = await http.get("/api/events/participation-types", headers=mobile)
+            assert catalog.status_code == 200, catalog.text
+            assert [kind["id"] for kind in catalog.json()] == ["OPEN", "REQUEST", "FRIENDS"]
+            assert all(kind["name"] and kind["description"] for kind in catalog.json())
             invitations = [
                 await invite(http, card["id"], owner, recipient)
                 for recipient in (by_link, by_invitation)
             ]
 
-            async def check_discovery(viewer: str | None, *, visible: bool) -> None:
+            async def check_discovery(
+                viewer: str | None, *, visible: bool, use_flutter: bool = False,
+            ) -> None:
                 headers = acting_as(viewer) if viewer is not None else {}
+                if use_flutter:
+                    headers = {**headers, **mobile}
                 expected = [card["id"]] if visible else []
                 listing = await http.get("/api/events", params={"q": hashtag}, headers=headers)
                 assert listing.status_code == 200, listing.text
@@ -502,7 +546,7 @@ def test_link_and_personal_invitation_share_enrollment_and_discovery() -> None:
 
             await check_discovery(by_invitation, visible=False)
             async with database.session() as session:
-                # A pending RSVP created under the old UNLISTED + REQUEST mode.
+                # Simulate a pending RSVP preserved by the participation type migration.
                 session.add(EventParticipation(
                     occurrence_id=card["occurrence_id"], user_id=by_link, status="REQUESTED",
                 ))
@@ -523,6 +567,15 @@ def test_link_and_personal_invitation_share_enrollment_and_discovery() -> None:
                 assert accepted.status_code == 200, accepted.text
                 assert accepted.json()["status"] == "ACCEPTED"
                 await check_discovery(recipient, visible=True)
+                await check_discovery(recipient, visible=False, use_flutter=True)
+                mobile_actor = {**acting_as(recipient), **mobile}
+                mobile_detail = await http.get(event_url, headers=mobile_actor)
+                assert mobile_detail.status_code == 404, mobile_detail.text
+                mobile_calendar = await http.get(
+                    f"/api/users/{recipient}/calendar", headers=mobile_actor,
+                )
+                assert mobile_calendar.status_code == 200, mobile_calendar.text
+                assert mobile_calendar.json() == []
             for viewer in (None, owner, other):
                 await check_discovery(viewer, visible=False)
             cancelled = await http.delete(
@@ -539,7 +592,7 @@ def test_expired_declined_revoked_and_manager_invitations() -> None:
         async with client() as (http, database):
             owner, recipient, manager = [await user(http) for _ in range(3)]
             recipient_auth, manager_auth = acting_as(recipient), acting_as(manager)
-            card = await event(http, owner, visibility="UNLISTED")
+            card = await event(http, owner, participation_type="PRIVATE")
             async with database.session() as session:
                 session.add(
                     EventManager(

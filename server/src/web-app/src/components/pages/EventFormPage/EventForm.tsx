@@ -1,16 +1,15 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { errorText } from "../../../api";
-import type { EventFormat, EventInput, EventJoinPolicy, EventVisibility } from "../../../models";
-import { Button, FormField, Input, Notice, Select, Textarea, Toggle } from "../../ui";
-import { FORMAT_LABELS, JOIN_POLICY_LABELS, VISIBILITY_LABELS } from "../../../utils/format";
+import type { EventFormat, EventInput, ParticipationTypeId } from "../../../models";
+import { Button, FormField, Input, Loader, Notice, Select, Textarea, Toggle } from "../../ui";
+import { browserTimeZone, FORMAT_LABELS } from "../../../utils/format";
 import { emptyForm, formToInput, updateEventSchedule, validateForm, type EventFormState } from "./formState";
 import type { EventCoverChange } from "../../../utils/media";
 import { EventCoverField } from "./EventCoverField";
 import { EventLocationField } from "./EventLocationField";
 import { EventTagField } from "./EventTagField";
-import { browserTimeZone } from "../../../utils/format";
-import { useCurrentUser } from "../../../hooks";
+import { useCurrentUser, useParticipationTypes } from "../../../hooks";
 
 
 interface EventFormProps {
@@ -40,6 +39,8 @@ export const EventForm = ({ title, submitLabel, initial, allowDraft, userId, ini
     const [locationPending, setLocationPending] = useState(false);
     const [deviceTimezone] = useState(browserTimeZone);
     const { user } = useCurrentUser();
+    const participation = useParticipationTypes();
+    const selectedType = participation.types?.find(({ id }) => id === form.participationType);
     const timezone = initial?.timezone ?? deviceTimezone;
     const timezoneHint = initial
         ? "Время в часовом поясе сохранённого события."
@@ -52,7 +53,7 @@ export const EventForm = ({ title, submitLabel, initial, allowDraft, userId, ini
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (submitting || coverError) return;
+        if (submitting || coverError || !selectedType) return;
         if (locationPending) { setError("Дождитесь определения места."); return; }
         const problem = validateForm(form, timezone);
         if (problem) {
@@ -160,26 +161,21 @@ export const EventForm = ({ title, submitLabel, initial, allowDraft, userId, ini
                         <Input id="capacity" type="number" min={1} inputMode="numeric" value={form.capacity} onChange={set("capacity")} />
                     </FormField>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField label="Кто видит" htmlFor="visibility" hint={form.visibility === "UNLISTED" ? "Участвовать можно по ссылке или по личному приглашению." : undefined}>
-                        <Select<EventVisibility>
-                            id="visibility"
-                            value={form.visibility}
-                            options={VISIBILITY_LABELS}
-                            onChange={set("visibility")}
+                {participation.loading ? <Loader /> : participation.types?.length ? (
+                    <FormField label="Тип участия" htmlFor="participation-type" hint={selectedType?.description}>
+                        <Select<ParticipationTypeId>
+                            id="participation-type"
+                            value={form.participationType}
+                            options={Object.fromEntries(participation.types.map(({ id, name }) => [id, name]))}
+                            onChange={set("participationType")}
                         />
                     </FormField>
-                    {form.visibility !== "UNLISTED" && (
-                        <FormField label="Как попасть" htmlFor="join-policy">
-                            <Select<EventJoinPolicy>
-                                id="join-policy"
-                                value={form.joinPolicy}
-                                options={JOIN_POLICY_LABELS}
-                                onChange={set("joinPolicy")}
-                            />
-                        </FormField>
-                    )}
-                </div>
+                ) : (
+                    <>
+                        <Notice tone="error">Не удалось загрузить типы участия.</Notice>
+                        <Button state="hover1" onClick={participation.reload}>Повторить</Button>
+                    </>
+                )}
             </Section>
 
             {error && <Notice tone="error">{error}</Notice>}
@@ -188,8 +184,8 @@ export const EventForm = ({ title, submitLabel, initial, allowDraft, userId, ini
                 <Button state="hover1" onClick={onCancel}>
                     Отмена
                 </Button>
-                {allowDraft && <Button type="submit" action="draft" state="hover2" disabled={submitting || Boolean(coverError)}>Сохранить черновик</Button>}
-                <Button type="submit" state="fixed1" disabled={submitting || Boolean(coverError)}>
+                {allowDraft && <Button type="submit" action="draft" state="hover2" disabled={submitting || Boolean(coverError) || !selectedType}>Сохранить черновик</Button>}
+                <Button type="submit" state="fixed1" disabled={submitting || Boolean(coverError) || !selectedType}>
                     {submitting ? "Сохраняем событие и обложку…" : submitLabel}
                 </Button>
             </div>

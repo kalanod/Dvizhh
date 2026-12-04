@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { errorText, getEvent, listParticipants } from "../../../api";
-import { useAsync, useCurrentUser } from "../../../hooks";
+import { useAsync, useCurrentUser, useParticipationTypes } from "../../../hooks";
 import { MainLayout } from "../../layouts";
 import { Button, EventTitle, Loader, Notice, Tag } from "../../ui";
 import { EventCoverMain, PersonalToggles } from "../../widgets";
@@ -13,8 +13,6 @@ import {
     formatPlace,
     formatPrice,
     FORMAT_LABELS,
-    JOIN_POLICY_LABELS,
-    VISIBILITY_LABELS,
 } from "../../../utils/format";
 import { InvitePanel } from "./InvitePanel";
 import { OrganizerPanel } from "./OrganizerPanel";
@@ -39,9 +37,11 @@ export const EventPage = () => {
     const eventState = useAsync((signal) => getEvent(id, userId, signal), `${id}:${userId}`);
     const participantsState = useAsync((signal) => listParticipants(id, signal, userId), `${id}:${userId}`);
     const event = eventState.data;
+    const { types } = useParticipationTypes();
+    const participationType = types?.find(({ id: typeId }) => typeId === event?.participation_type);
 
     const reloadAll = () => {
-        if (event?.visibility === "UNLISTED") discoveryCache.clear();
+        if (event?.participation_type === "PRIVATE") discoveryCache.clear();
         eventState.reload();
         participantsState.reload();
     };
@@ -60,7 +60,7 @@ export const EventPage = () => {
 
     const isOrganizer = Boolean(userId && event.organizer?.id === userId);
     const isFree = event.price_type === "FREE";
-    const canInvite = isOrganizer && event.status === "PUBLISHED" && event.join_policy !== "EXTERNAL";
+    const canInvite = isOrganizer && event.status === "PUBLISHED";
 
     return (
         <MainLayout>
@@ -105,15 +105,12 @@ export const EventPage = () => {
                             <Row label="Формат">
                                 <Tag label={FORMAT_LABELS[event.format]} variant="format" />
                             </Row>
-                            {event.visibility !== "UNLISTED" && (
-                                <Row label="Вход">
-                                    <Tag label={JOIN_POLICY_LABELS[event.join_policy]} variant="policy" />
+                            {participationType && (
+                                <Row label="Тип участия">
+                                    <Tag label={participationType.name} variant="policy" />
                                 </Row>
                             )}
-                            <Row label="Видимость">
-                                <span className="text-body text-textprimary">{VISIBILITY_LABELS[event.visibility]}</span>
-                            </Row>
-                            {event.visibility === "UNLISTED" && event.status === "PUBLISHED" && (
+                            {event.participation_type === "PRIVATE" && event.status === "PUBLISHED" && (
                                 <>
                                     <Button state="hover1" onClick={async () => {
                                         try {
@@ -144,18 +141,6 @@ export const EventPage = () => {
                                 <Row label="Трансляция">
                                     <a href={event.online_url} target="_blank" rel="noreferrer" className="text-body break-all text-textghost hover:opacity-80">
                                         {event.online_url}
-                                    </a>
-                                </Row>
-                            )}
-                            {event.registration_url && (
-                                <Row label="Регистрация">
-                                    <a
-                                        href={event.registration_url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="text-body break-all text-textghost hover:opacity-80"
-                                    >
-                                        {event.registration_url}
                                     </a>
                                 </Row>
                             )}

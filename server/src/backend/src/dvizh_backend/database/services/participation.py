@@ -12,9 +12,8 @@ from ..models import (
     ParticipationStatusHistory,
 )
 from ..models.enums import (
-    EventJoinPolicy,
+    EventParticipationType,
     EventStatus,
-    EventVisibility,
     InvitationStatus,
     OccurrenceStatus,
     ParticipationStatus,
@@ -37,10 +36,7 @@ class ParticipationService:
         occurrence, event = await self._lock_occurrence_and_event(occurrence_id)
         await self._require_entry(occurrence, event, user_id)
 
-        by_link = (
-            event.visibility == EventVisibility.UNLISTED
-            and event.join_policy == EventJoinPolicy.OPEN
-        )
+        by_link = event.participation_type == EventParticipationType.PRIVATE
         # Match the order used for direct invitation acceptance to avoid deadlocks.
         invitation = (
             await self._lock_pending_invitation(occurrence.id, user_id) if by_link else None
@@ -52,13 +48,11 @@ class ParticipationService:
         }:
             return participation
 
-        if event.join_policy == EventJoinPolicy.EXTERNAL:
-            raise JoinUnavailableError("Participation is handled by an external system")
 
         target_status = (
-            ParticipationStatus.GOING
-            if event.join_policy == EventJoinPolicy.OPEN
-            else ParticipationStatus.REQUESTED
+            ParticipationStatus.REQUESTED
+            if event.participation_type == EventParticipationType.REQUEST
+            else ParticipationStatus.GOING
         )
         participation = await self._enter(
             occurrence, event, participation, user_id, target_status,
@@ -150,8 +144,6 @@ class ParticipationService:
             raise InvalidStateTransitionError("Invitation is no longer pending")
 
         await self._require_entry(occurrence, event, user_id)
-        if event.join_policy == EventJoinPolicy.EXTERNAL:
-            raise JoinUnavailableError("Participation is handled by an external system")
 
         participation = await self._get_participation(occurrence.id, user_id, lock=True)
         participation = await self._enter(

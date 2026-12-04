@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 
 from dvizh_backend.api.dependencies import (
     EventServiceDep,
+    FlutterClientDep,
     OptionalActorDep,
     RequiredActorDep,
     check_actor,
@@ -17,10 +18,13 @@ from dvizh_backend.api.schemas.event import (
     EventSort,
     JoinEventDTO,
     ParticipantDTO,
+    ParticipationTypeDTO,
     ReviewParticipationDTO,
     UpdateEventDTO,
 )
 from dvizh_backend.api.security import check_viewer_filters
+from dvizh_backend.database.models.enums import EventParticipationType
+from dvizh_backend.services.participation_types import PARTICIPATION_TYPES
 
 router = APIRouter(prefix="/api/events")
 
@@ -31,8 +35,8 @@ router = APIRouter(prefix="/api/events")
     openapi_extra={"security": [{}]},
     summary="Лента событий.",
     description=(
-        "Возвращает опубликованные PUBLIC и события UNLISTED, если текущий пользователь "
-        "участвует в проведении. Сортировка задаётся параметром sort, по умолчанию «По новизне». "
+        "Возвращает открытые события и события по заявке. В вебе также доступны частные "
+        "события, в которых пользователь участвует. Сортировка по умолчанию — «По новизне». "
         "Все фильтры необязательны и комбинируются "
         "между собой и с сортировкой. Если указан friends_of, среди подходящих под фильтры "
         "событий первыми идут те, на которые идёт больше друзей пользователя; внутри этих "
@@ -138,11 +142,28 @@ async def create_event(
 
 
 @router.get(
+    "/participation-types",
+    tags=["events"],
+    openapi_extra={"security": [{}]},
+    summary="Получить типы участия, доступные в текущем клиенте.",
+)
+async def list_participation_types(
+    response: Response, flutter_client: FlutterClientDep,
+) -> list[ParticipationTypeDTO]:
+    response.headers["Vary"] = "X-Dvizh-Client"
+    return [
+        ParticipationTypeDTO(id=kind, name=name, description=description)
+        for kind, (name, description) in PARTICIPATION_TYPES.items()
+        if not flutter_client or kind != EventParticipationType.PRIVATE
+    ]
+
+
+@router.get(
     "/{event_id}",
     tags=["events"],
     openapi_extra={"security": [{}]},
     summary="Получить событие по идентификатору.",
-    description="Доступ к карточке зависит от видимости события и сессии зрителя.",
+    description="Доступ к карточке зависит от типа участия и сессии зрителя.",
 )
 async def get_event(
     event_id: uuid.UUID,
@@ -208,10 +229,9 @@ async def list_participants(
     tags=["participation"],
     summary="«Иду»: присоединиться к событию.",
     description=(
-        "Для событий OPEN пользователь сразу становится участником, если есть свободные места. "
-        "В события «По приглашению» (UNLISTED + OPEN) можно вступить по ссылке или приглашению. "
         "Для REQUEST создаётся заявка, которую рассматривает организатор. "
-        "Регистрация EXTERNAL проходит во внешней системе. Повтор запроса сохраняет участие; "
+        "Для остальных доступных типов запись происходит сразу при наличии мест. "
+        "Повтор запроса сохраняет участие; "
         "после отклонения заявки повторная запись недоступна."
     ),
 )

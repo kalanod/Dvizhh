@@ -8,6 +8,7 @@ import type {
     EventInput,
     Invitation,
     Participant,
+    ParticipationType,
 } from "../models";
 
 export const listEvents = (filters: EventFilters = {}, signal?: AbortSignal) =>
@@ -29,6 +30,9 @@ export const listEvents = (filters: EventFilters = {}, signal?: AbortSignal) =>
             viewer_id: filters.viewerId,
         },
     }), filters.limit, filters.offset);
+
+export const listParticipationTypes = (signal?: AbortSignal) =>
+    request<ParticipationType[]>("/events/participation-types", { signal });
 
 export const getEvent = (eventId: string, viewerId?: string | null, signal?: AbortSignal) =>
     request<DvizhEvent>(`/events/${eventId}`, { query: { viewer_id: viewerId }, signal });

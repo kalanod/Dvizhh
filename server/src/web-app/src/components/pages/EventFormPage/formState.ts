@@ -1,4 +1,4 @@
-import type { DvizhEvent, EventFormat, EventInput, EventJoinPolicy, EventTag, EventVisibility } from "../../../models";
+import type { DvizhEvent, EventFormat, EventInput, EventTag, ParticipationTypeId } from "../../../models";
 import { MAX_EVENT_TAGS } from "../../../utils/tags";
 import { browserTimeZone, fromDateTimeLocal, toDateTimeLocal } from "../../../utils/format";
 import { placeCoordinates, placeFromLocation, placeToLocation, textPlace, type EventPlaceValue } from "./eventPlace";
@@ -15,11 +15,9 @@ export interface EventFormState {
     format: EventFormat;
     place: EventPlaceValue;
     onlineUrl: string;
-    registrationUrl: string;
     price: string;
     capacity: string;
-    visibility: EventVisibility;
-    joinPolicy: EventJoinPolicy;
+    participationType: ParticipationTypeId;
 }
 
 export const emptyForm = (): EventFormState => ({
@@ -33,11 +31,9 @@ export const emptyForm = (): EventFormState => ({
     format: "OFFLINE",
     place: textPlace(),
     onlineUrl: "",
-    registrationUrl: "",
     price: "0",
     capacity: "12",
-    visibility: "PUBLIC",
-    joinPolicy: "OPEN",
+    participationType: "OPEN",
 });
 
 type ScheduleChange = { field: "startsAt" | "endsAt"; value: string }
@@ -76,11 +72,9 @@ export const formFromEvent = (event: DvizhEvent): EventFormState => ({
     format: event.format,
     place: placeFromLocation(event.location),
     onlineUrl: event.online_url ?? "",
-    registrationUrl: event.registration_url ?? "",
     price: Number(event.price) === 0 ? "" : event.price,
     capacity: event.capacity?.toString() ?? "",
-    visibility: event.visibility,
-    joinPolicy: event.join_policy,
+    participationType: event.participation_type,
 });
 
 const orNull = (value: string) => value.trim() || null;
@@ -129,10 +123,8 @@ export const formToInput = (form: EventFormState, timezone = form.timezone): Eve
                 ? null
                 : placeToLocation(form.place),
         online_url: form.format === "OFFLINE" ? null : orNull(form.onlineUrl),
-        registration_url: orNull(form.registrationUrl),
         price: money(form.price),
         capacity: capacity !== null && Number.isFinite(capacity) ? capacity : null,
-        visibility: form.visibility,
-        join_policy: form.visibility === "UNLISTED" ? "OPEN" : form.joinPolicy,
+        participation_type: form.participationType,
     };
 };

@@ -15,6 +15,7 @@ from dvizh_backend.api.security import (
 )
 from dvizh_backend.config import Settings, get_settings
 from dvizh_backend.database.database_service import DatabaseService
+from dvizh_backend.database.services.event_read_scope import hide_private_events
 from dvizh_backend.services.account_context import AccountRequestContext
 from dvizh_backend.services.account_gateway import (
     AccountCommandError,
@@ -36,10 +37,20 @@ def get_database_service(request: Request) -> DatabaseService:
     return request.app.state.database_service
 
 
+def is_flutter_client(request: Request) -> bool:
+    return request.headers.get("X-Dvizh-Client") == "flutter"
+
+
+FlutterClientDep = Annotated[bool, Depends(is_flutter_client)]
+
+
 async def get_db_session(
     database_service: Annotated[DatabaseService, Depends(get_database_service)],
+    flutter_client: FlutterClientDep,
 ) -> AsyncIterator[AsyncSession]:
     async with database_service.session() as session:
+        if flutter_client:
+            hide_private_events(session)
         yield session
 
 

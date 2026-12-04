@@ -59,7 +59,7 @@ export const ParticipationPanel = ({
 
     const join = async (participantId: string) => {
         await joinEvent(event.id, participantId);
-        if (event.visibility === "UNLISTED") {
+        if (event.participation_type === "PRIVATE") {
             invitationsState.reload();
             notifyInboxChanged();
         }
@@ -89,7 +89,7 @@ export const ParticipationPanel = ({
         if (myStatus === "REQUESTED") {
             return (
                 <>
-                    {event.visibility === "UNLISTED" ? (
+                    {event.participation_type === "PRIVATE" ? (
                         <Button state="hover2" disabled={busy || seats === 0} onClick={() => run(() => join(userId), "Готово, вы в списке участников!")}>
                             {seats === 0 ? "Мест нет" : "Иду"}
                         </Button>
@@ -126,41 +126,26 @@ export const ParticipationPanel = ({
                 </>
             );
         }
-        switch (event.join_policy) {
-            case "OPEN":
-                return (
-                    <Button
-                        state="hover2"
-                        disabled={busy || seats === 0}
-                        onClick={() => run(() => join(userId), "Готово, вы в списке участников!")}
-                    >
-                        {seats === 0 ? "Мест нет" : "Иду"}
-                    </Button>
-                );
-            case "REQUEST":
-                return (
-                    <Button
-                        state="hover2"
-                        disabled={busy}
-                        onClick={() => run(() => joinEvent(event.id, userId), "Заявка отправлена организатору.")}
-                    >
-                        Подать заявку
-                    </Button>
-                );
-            case "EXTERNAL":
-                return event.registration_url ? (
-                    <a
-                        href={event.registration_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex h-[41px] w-fit items-center justify-center rounded-lg border-2 border-borderlight bg-bordermain px-[23px] text-buttons text-textthird transition-all hover:shadow-hover"
-                    >
-                        Регистрация на сайте ↗
-                    </a>
-                ) : (
-                    <span className="text-h3 text-textprimary">Регистрация проходит у организатора.</span>
-                );
+        if (event.participation_type === "REQUEST") {
+            return (
+                <Button
+                    state="hover2"
+                    disabled={busy}
+                    onClick={() => run(() => joinEvent(event.id, userId), "Заявка отправлена организатору.")}
+                >
+                    Подать заявку
+                </Button>
+            );
         }
+        return (
+            <Button
+                state="hover2"
+                disabled={busy || seats === 0}
+                onClick={() => run(() => join(userId), "Готово, вы в списке участников!")}
+            >
+                {seats === 0 ? "Мест нет" : "Иду"}
+            </Button>
+        );
     };
 
     return (

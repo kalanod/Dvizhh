@@ -91,7 +91,7 @@ SET hnsw.ef_search = 100;
 | `event_id` (PK, uuid) | `events.id` | связь с основной БД |
 | `embedding` | считается из текста события | поиск по смыслу |
 | `model_name`, `content_hash` | служебные | пересчитывать вектор только при изменении текста или модели |
-| `is_candidate` | `status = PUBLISHED`, `visibility = PUBLIC`, не удалено | попадает ли событие в поиск |
+| `is_candidate` | `status = PUBLISHED`, `participation_type` — `OPEN` или `REQUEST`, не удалено | попадает ли событие в поиск |
 | `next_starts_at`, `last_ends_at` | `event_occurrences` | фильтр по времени |
 | `price_type`, `format` | `events` | фильтры |
 | `city`, `latitude`, `longitude` | `locations` | география |

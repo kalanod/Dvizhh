@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS event_embeddings (
     embedding         vector(384) NOT NULL,              -- вектор события, по нему ищет HNSW
     model_name        text NOT NULL,                     -- чем и как посчитан вектор (не смешивать модели)
     content_hash      text NOT NULL,                     -- хэш текста события, если не изменился - не пересчитываем
-    is_candidate      boolean NOT NULL,                  -- участвует в выдаче: PUBLISHED + PUBLIC + не удалено + не прошло
+    is_candidate      boolean NOT NULL,                  -- участвует в выдаче: PUBLISHED + OPEN/REQUEST + не удалено + не прошло
     source_updated_at timestamptz NOT NULL,              -- updated_at события в Backend, чтобы понять, что оно изменилось
     last_ends_at      timestamptz,                       -- конец последнего будущего occurrence (фильтр "ещё не закончилось")
     next_starts_at    timestamptz,                       -- начало ближайшего occurrence (фильтр по дате)

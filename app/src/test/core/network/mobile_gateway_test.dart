@@ -8,6 +8,7 @@ import 'package:dvizzh_app/core/network/mobile_session.dart';
 import 'package:dvizzh_app/features/auth/data/api_auth_repository.dart';
 import 'package:dvizzh_app/features/events/data/api_event_editor_repository.dart';
 import 'package:dvizzh_app/features/events/data/api_event_repository.dart';
+import 'package:dvizzh_app/features/events/domain/participation_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/memory_refresh_token_store.dart';
@@ -59,11 +60,9 @@ void main() {
         format: 'ONLINE',
         place: null,
         onlineUrl: 'https://example.org/mobile-test',
-        registrationUrl: null,
         price: '0',
         capacity: null,
-        visibility: 'PUBLIC',
-        joinPolicy: 'OPEN',
+        participationType: ParticipationType.open,
       ));
       expect(event.status, 'DRAFT');
       final png = base64Decode(

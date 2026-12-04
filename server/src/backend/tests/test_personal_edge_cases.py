@@ -128,7 +128,7 @@ def test_invitation_validation_and_request_review_race() -> None:
         async with client() as (http, _):
             owner, recipient = await user(http), await user(http)
             owner_auth, recipient_auth = acting_as(owner), acting_as(recipient)
-            card = await event(http, owner, join_policy="REQUEST")
+            card = await event(http, owner, participation_type="REQUEST")
             path = f"/api/events/{card['id']}/invitations"
             for body in (
                 {"actor_id": owner, "invitee_id": owner},

@@ -11,13 +11,14 @@ from ..models import (
     OrganizationMember,
 )
 from ..models.enums import (
+    PUBLIC_PARTICIPATION_TYPES,
+    EventParticipationType,
     EventStatus,
-    EventVisibility,
     FriendshipStatus,
     OrganizationRole,
 )
 
-GUEST_VISIBILITY = (EventVisibility.PUBLIC, EventVisibility.UNLISTED)
+LINK_ACCESS_TYPES = (*PUBLIC_PARTICIPATION_TYPES, EventParticipationType.PRIVATE)
 
 
 def event_audience(
@@ -26,7 +27,7 @@ def event_audience(
     include_deleted: bool = False,
 ) -> ColumnElement[bool]:
     """Visibility predicate for a query whose outer event is Event."""
-    published_to_guests = Event.visibility.in_(GUEST_VISIBILITY)
+    published_to_guests = Event.participation_type.in_(LINK_ACCESS_TYPES)
     not_draft = Event.status != EventStatus.DRAFT
     available = true() if include_deleted else Event.deleted_at.is_(None)
     if user_id is None:
@@ -46,7 +47,7 @@ def event_audience(
             event_management(user_id),
             and_(not_draft, or_(
                 published_to_guests,
-                and_(Event.visibility == EventVisibility.FRIENDS, friend),
+                and_(Event.participation_type == EventParticipationType.FRIENDS, friend),
             )),
         ),
     )
@@ -59,7 +60,7 @@ async def can_view_event_details(
 ) -> bool:
     if event.deleted_at is not None:
         return False
-    if event.status != EventStatus.DRAFT and event.visibility in GUEST_VISIBILITY:
+    if event.status != EventStatus.DRAFT and event.participation_type in LINK_ACCESS_TYPES:
         return True
     if user_id is None:
         return False

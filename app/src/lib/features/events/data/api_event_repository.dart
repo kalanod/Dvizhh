@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../domain/event.dart';
 import '../domain/event_repository.dart';
+import '../domain/participation_type.dart';
 import 'discovery_dto.dart';
 import 'event_dto.dart';
 import 'event_tag_dto.dart';
@@ -24,6 +25,30 @@ class ApiEventRepository implements EventRepository {
       '/events/$eventId/participants/$userId',
       method: 'DELETE',
     );
+  }
+
+  @override
+  Future<Map<ParticipationType, ParticipationOption>>
+  participationTypes() async {
+    final options = decodeList(
+      await _api.request('/events/participation-types', authenticated: false),
+      (data) => (
+        type: ParticipationType.fromId(data['id'] as String),
+        name: data['name'] as String,
+        description: data['description'] as String,
+      ),
+    );
+    final catalog = {
+      for (final option in options)
+        if (option.type.isAvailableInApp)
+          option.type: (name: option.name, description: option.description),
+    };
+    if (ParticipationType.values.any(
+      (type) => type.isAvailableInApp && !catalog.containsKey(type),
+    )) {
+      throw const FormatException('Не удалось загрузить типы участия.');
+    }
+    return Map.unmodifiable(catalog);
   }
 
   @override
@@ -80,12 +105,18 @@ class ApiEventRepository implements EventRepository {
   }
 
   @override
-  Future<Event> get(String id, {String? viewerId}) async => decodeEvent(
-    await _api.request(
-      '/events/${Uri.encodeComponent(id)}',
-      query: {'viewer_id': viewerId},
-    ) as Json,
-  );
+  Future<Event> get(String id, {String? viewerId}) async {
+    final event = decodeEvent(
+      await _api.request(
+        '/events/${Uri.encodeComponent(id)}',
+        query: {'viewer_id': viewerId},
+      ) as Json,
+    );
+    if (!event.participationType.isAvailableInApp) {
+      throw const ApiFailure('Запрашиваемые данные не найдены.', status: 404);
+    }
+    return event;
+  }
 }
 
 EventMapBounds? _decodeBounds(Json? bounds) {

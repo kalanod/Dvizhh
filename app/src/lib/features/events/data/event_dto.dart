@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../domain/event.dart';
+import '../domain/participation_type.dart';
 import 'event_tag_dto.dart';
 
 class EventDto {
@@ -25,14 +26,14 @@ class EventDto {
       coverUrl: json['cover_url'] as String?,
       coverMediaId: json['cover_media_id'] as String?,
       status: json['status'] as String,
-      visibility: json['visibility'] as String,
-      joinPolicy: json['join_policy'] as String,
+      participationType: ParticipationType.fromId(
+        json['participation_type'] as String,
+      ),
       organizerId: organizer?['id'] as String?,
       isFavorite: personal?['is_favorite'] as bool? ?? false,
       participationStatus: personal?['participation_status'] as String?,
       participantsCount: json['participants_count'] as int,
       onlineUrl: json['online_url'] as String?,
-      registrationUrl: json['registration_url'] as String?,
       priceType: json['price_type'] as String,
       price: json['price'] as String,
       capacity: json['capacity'] as int?,

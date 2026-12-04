@@ -372,8 +372,7 @@ def test_draft_publish_update_cancel_and_transactional_notifications() -> None:
                     "format",
                     "online_url",
                     "location",
-                    "visibility",
-                    "join_policy",
+                    "participation_type",
                 )
             }
             updated["tag_ids"] = [tag["id"] for tag in card["tags"]]
@@ -529,7 +528,7 @@ def test_friends_and_unlisted_event_and_cover_access() -> None:
             response = await http.post(
                 "/api/events",
                 headers=acting_as(owner),
-                json=event_body(owner, visibility="FRIENDS"),
+                json=event_body(owner, participation_type="FRIENDS"),
             )
             card = response.json()
             assert (
@@ -566,7 +565,7 @@ def test_friends_and_unlisted_event_and_cover_access() -> None:
             response = await http.post(
                 "/api/events",
                 headers=acting_as(owner),
-                json=event_body(owner, visibility="UNLISTED"),
+                json=event_body(owner, participation_type="PRIVATE"),
             )
             assert response.status_code == 201, response.text
             card = response.json()
@@ -591,7 +590,7 @@ def test_pending_participant_is_visible_only_to_managers_and_author() -> None:
             created = await http.post(
                 "/api/events",
                 headers=acting_as(owner),
-                json=event_body(owner, join_policy="REQUEST"),
+                json=event_body(owner, participation_type="REQUEST"),
             )
             assert created.status_code == 201, created.text
             path = f"/api/events/{created.json()['id']}/participants"

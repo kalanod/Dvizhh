@@ -96,7 +96,7 @@ const InvitationsBlock = ({ userId }: { userId: string }) => {
                     busy={busy}
                     onRespond={(accept) => run(async () => {
                         await respondToInvitation(card.invitation.id, userId, accept);
-                        if (accept && card.event.visibility === "UNLISTED") discoveryCache.clear();
+                        if (accept && card.event.participation_type === "PRIVATE") discoveryCache.clear();
                     })}
                 />
             ))}
