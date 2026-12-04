@@ -155,7 +155,7 @@ class InvitationService:
         if not await can_manage_event(self.session, event, inviter_user_id):
             raise PermissionDeniedError("User cannot invite participants to this event")
         if event.visibility == EventVisibility.FRIENDS and not await can_view_event_details(
-            self.session, event, invitee_user_id, occurrence_id=occurrence_id,
+            self.session, event, invitee_user_id,
         ):
             raise PermissionDeniedError("Invitee cannot access this friends-only event")
 
@@ -218,7 +218,7 @@ class InvitationService:
             .where(
                 EventInvitation.invitee_user_id == user_id,
                 EventInvitation.status == InvitationStatus.PENDING,
-                event_audience(user_id, occurrence_id=EventOccurrence.id),
+                event_audience(user_id),
                 Event.status == EventStatus.PUBLISHED,
                 EventOccurrence.status == OccurrenceStatus.SCHEDULED,
             )

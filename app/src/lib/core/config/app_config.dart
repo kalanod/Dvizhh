@@ -7,35 +7,14 @@ final appConfigProvider = Provider<AppConfig>((ref) {
       'API_ORIGIN',
       defaultValue: 'https://dvizzh.space',
     ),
-    tileUrl: String.fromEnvironment(
-      'MAP_TILE_URL',
-      defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    ),
-    tileAttribution: String.fromEnvironment(
-      'MAP_ATTRIBUTION',
-      defaultValue: 'OpenStreetMap contributors',
-    ),
-    tileAttributionUrl: String.fromEnvironment(
-      'MAP_ATTRIBUTION_URL',
-      defaultValue: 'https://www.openstreetmap.org/copyright',
-    ),
     mapkitApiKey: String.fromEnvironment('MAPKIT_API_KEY'),
   );
 });
 
 class AppConfig {
-  const AppConfig({
-    required this.apiOrigin,
-    this.tileUrl = '',
-    this.tileAttribution = '',
-    this.tileAttributionUrl = '',
-    this.mapkitApiKey = '',
-  });
+  const AppConfig({required this.apiOrigin, this.mapkitApiKey = ''});
 
   final String apiOrigin;
-  final String tileUrl;
-  final String tileAttribution;
-  final String tileAttributionUrl;
   final String mapkitApiKey;
 
   Uri get origin {

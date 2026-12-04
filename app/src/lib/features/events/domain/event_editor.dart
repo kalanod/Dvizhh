@@ -12,9 +12,7 @@ typedef EventInput = ({
   EventPlace? place,
   String? onlineUrl,
   String? registrationUrl,
-  String? priceMin,
-  String? priceMax,
-  String currency,
+  String price,
   int? capacity,
   String visibility,
   String joinPolicy,
@@ -38,4 +36,20 @@ abstract interface class EventEditorRepository {
   Future<EventPlace> resolvePlace(String query, {String uri = ''});
   Future<List<EventParticipant>> participants(String id);
   Future<void> review(String id, String userId, String actorId, bool accept);
+}
+
+extension EventEditorPlaceLookup on EventEditorRepository {
+  Future<EventPlace> resolvePlaceAt({
+    required double latitude,
+    required double longitude,
+  }) async {
+    final place = await resolvePlace('$longitude,$latitude');
+    return EventPlace(
+      name: place.name,
+      city: place.city,
+      address: place.address,
+      latitude: latitude,
+      longitude: longitude,
+    );
+  }
 }

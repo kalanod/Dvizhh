@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/api_providers.dart';
+import '../../../design_system/app_date.dart';
 import '../../../design_system/async_content.dart';
+import '../../../design_system/tab_swipe.dart';
 import '../../auth/presentation/auth_screen.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../../events/presentation/event_card.dart';
@@ -69,14 +71,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(12),
                 children: [
-                  CalendarDatePicker(
-                    initialDate: _day,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
-                    onDateChanged: (value) => setState(() => _day = value),
+                  TabSwipeBoundary(
+                    child: CalendarDatePicker(
+                      initialDate: _day,
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2100),
+                      onDateChanged: (value) => setState(() => _day = value),
+                    ),
                   ),
                   Text(
-                    MaterialLocalizations.of(context).formatFullDate(_day),
+                    appReadableDate(context, _day),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   if (forDay.isEmpty) const Text('На этот день событий нет.'),

@@ -77,7 +77,7 @@ export const formFromEvent = (event: DvizhEvent): EventFormState => ({
     place: placeFromLocation(event.location),
     onlineUrl: event.online_url ?? "",
     registrationUrl: event.registration_url ?? "",
-    price: event.price_min ?? "",
+    price: Number(event.price) === 0 ? "" : event.price,
     capacity: event.capacity?.toString() ?? "",
     visibility: event.visibility,
     joinPolicy: event.join_policy,
@@ -85,10 +85,7 @@ export const formFromEvent = (event: DvizhEvent): EventFormState => ({
 
 const orNull = (value: string) => value.trim() || null;
 
-const money = (value: string) => {
-    const trimmed = value.trim().replace(",", ".");
-    return trimmed === "" ? null : trimmed;
-};
+const money = (value: string) => value.trim().replace(",", ".") || "0";
 
 /** Проверки, которые удобнее показать до отправки; остальное валидирует backend. */
 export const validateForm = (form: EventFormState, timezone = form.timezone): string | null => {
@@ -108,12 +105,15 @@ export const validateForm = (form: EventFormState, timezone = form.timezone): st
     if (form.format !== "ONLINE" && form.place.kind === "text" && form.place.text.trim().length > 500) return "Описание места должно быть не длиннее 500 символов.";
     if (form.format !== "ONLINE" && form.place.kind === "resolved" && (form.place.location.latitude || form.place.location.longitude) && !placeCoordinates(form.place)) return "Проверьте точку места события на карте.";
     if (form.format !== "OFFLINE" && !form.onlineUrl.trim()) return "Добавьте ссылку на трансляцию.";
+    const price = money(form.price);
+    if (!/^\d+(\.\d{1,2})?$/.test(price) || Number(price) > 100_000_000) {
+        return "Укажите цену от 0 до 100 000 000 ₽ с точностью до двух знаков.";
+    }
     return null;
 };
 
 export const formToInput = (form: EventFormState, timezone = form.timezone): EventInput => {
     const capacity = form.capacity.trim() === "" ? null : Number(form.capacity);
-    const price = money(form.price);
 
     return {
         title: form.title.trim(),
@@ -130,11 +130,9 @@ export const formToInput = (form: EventFormState, timezone = form.timezone): Eve
                 : placeToLocation(form.place),
         online_url: form.format === "OFFLINE" ? null : orNull(form.onlineUrl),
         registration_url: orNull(form.registrationUrl),
-        price_min: price,
-        price_max: null,
-        currency: "RUB",
+        price: money(form.price),
         capacity: capacity !== null && Number.isFinite(capacity) ? capacity : null,
         visibility: form.visibility,
-        join_policy: form.joinPolicy,
+        join_policy: form.visibility === "UNLISTED" ? "OPEN" : form.joinPolicy,
     };
 };

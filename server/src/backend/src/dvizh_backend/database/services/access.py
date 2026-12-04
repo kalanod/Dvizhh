@@ -6,10 +6,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from ..models import (
     Event,
-    EventInvitation,
     EventManager,
-    EventOccurrence,
-    EventParticipation,
     Friendship,
     OrganizationMember,
 )
@@ -17,9 +14,7 @@ from ..models.enums import (
     EventStatus,
     EventVisibility,
     FriendshipStatus,
-    InvitationStatus,
     OrganizationRole,
-    ParticipationStatus,
 )
 
 GUEST_VISIBILITY = (EventVisibility.PUBLIC, EventVisibility.UNLISTED)
@@ -28,7 +23,6 @@ GUEST_VISIBILITY = (EventVisibility.PUBLIC, EventVisibility.UNLISTED)
 def event_audience(
     user_id: UUID | None,
     *,
-    occurrence_id: UUID | ColumnElement[UUID] | None = None,
     include_deleted: bool = False,
 ) -> ColumnElement[bool]:
     """Visibility predicate for a query whose outer event is Event."""
@@ -46,26 +40,6 @@ def event_audience(
                  Friendship.user_low_id == Event.organizer_user_id),
         ),
     ).correlate(Event)
-    occurrences = select(EventOccurrence.id).where(EventOccurrence.event_id == Event.id)
-    occurrences = occurrences.correlate(Event)
-    invitation_scope = (
-        EventInvitation.occurrence_id.in_(occurrences)
-        if occurrence_id is None else EventInvitation.occurrence_id == occurrence_id
-    )
-    participation_scope = (
-        EventParticipation.occurrence_id.in_(occurrences)
-        if occurrence_id is None else EventParticipation.occurrence_id == occurrence_id
-    )
-    invited = exists().where(
-        EventInvitation.invitee_user_id == user_id,
-        invitation_scope,
-        EventInvitation.status.in_([InvitationStatus.ACCEPTED, InvitationStatus.PENDING]),
-    ).correlate(Event, EventOccurrence)
-    attending = exists().where(
-        EventParticipation.user_id == user_id,
-        participation_scope,
-        EventParticipation.status == ParticipationStatus.GOING,
-    ).correlate(Event, EventOccurrence)
     return and_(
         available,
         or_(
@@ -73,7 +47,6 @@ def event_audience(
             and_(not_draft, or_(
                 published_to_guests,
                 and_(Event.visibility == EventVisibility.FRIENDS, friend),
-                and_(Event.visibility == EventVisibility.PRIVATE, or_(invited, attending)),
             )),
         ),
     )
@@ -83,8 +56,6 @@ async def can_view_event_details(
     session: AsyncSession,
     event: Event,
     user_id: UUID | None,
-    *,
-    occurrence_id: UUID | None = None,
 ) -> bool:
     if event.deleted_at is not None:
         return False
@@ -95,7 +66,7 @@ async def can_view_event_details(
     if event.organizer_user_id == user_id:
         return True
     return bool(await session.scalar(select(exists().where(
-        Event.id == event.id, event_audience(user_id, occurrence_id=occurrence_id),
+        Event.id == event.id, event_audience(user_id),
     ))))
 
 

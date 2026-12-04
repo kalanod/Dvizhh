@@ -9,20 +9,19 @@
 ```sh
 flutter pub get
 flutter devices
-flutter run -d <device-id> --dart-define-from-file=config/live.json
+flutter run -d <device-id> --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json
 ```
 
-Для проверки кода используйте `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` и `flutter test`. Команда `flutter build apk --debug --dart-define-from-file=config/live.json` собирает отладочный APK с публичным API и картой.
+Для проверки кода используйте `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` и `flutter test`. Команда `flutter build apk --debug --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json` собирает отладочный APK с публичным API и картой.
 
 ## Конфигурация API
 
-По умолчанию приложение обращается к `https://dvizzh.space`. Файл `config/live.json` также задаёт источник тайлов карты.
+По умолчанию приложение обращается к `https://dvizzh.space`. Файл `config/live.json` задаёт адрес API для публичной сборки.
 
 Передайте выбранный файл через `--dart-define-from-file`. Для своего стенда скопируйте `config/live.json` в `config/dev.local.json` и замените `API_ORIGIN` адресом сервиса без `/api`. Релизная сборка требует HTTPS.
 
 ```sh
-flutter run -d <device-id> --dart-define-from-file=config/live.json
-flutter build apk --release --dart-define-from-file=config/live.json
+flutter build apk --release --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json
 ```
 
 Для интеграционного теста укажите адрес отдельного локального Compose-стенда в `DVIZZH_TEST_GATEWAY` и выполните `flutter test test/core/network/mobile_gateway_test.dart`. Тест создаёт тестовый аккаунт и событие. Он принимает только loopback-адрес. Контракт маршрутов описан в [документе FLUTTER_API.md](../../server/src/backend/docs/FLUTTER_API.md).
@@ -33,7 +32,7 @@ flutter build apk --release --dart-define-from-file=config/live.json
 
 ## Яндекс MapKit
 
-На Android и iOS карта использует нативный MapKit Lite, если при сборке передан ключ MapKit Mobile SDK. Для Android эта версия SDK требует Android 8.0 (API 26). В панели можно выбрать события в видимой области карты или все события по текущим фильтрам. При обычном `flutter run` без ключа используется подложка OpenStreetMap. [Подключение MapKit к Flutter](https://yandex.com/maps-api/docs/mapkit/flutter/generated/getting_started.html)
+На Android и iOS карта использует Яндекс MapKit Lite как единственную подложку. Передайте ключ MapKit Mobile SDK при сборке. Для Android эта версия SDK требует Android 8.0 (API 26). Панель показывает события в видимой области карты с учётом текущих фильтров. Без ключа или при сбое запуска MapKit приложение показывает ошибку загрузки карты. [Подключение MapKit к Flutter](https://yandex.com/maps-api/docs/mapkit/flutter/generated/getting_started.html)
 
 Для разработки сохраните ключ как `MAPKIT_API_KEY` в `config/mapkit.local.json`. Git игнорирует файлы `config/*.local.json`. Для релиза создавайте этот файл во время сборки из переменной CI.
 

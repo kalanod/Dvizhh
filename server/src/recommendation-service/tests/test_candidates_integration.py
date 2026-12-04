@@ -30,7 +30,7 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
 
         cases = [
             ("valid", "PUBLISHED", "PUBLIC", False, future, "SCHEDULED"),
-            ("private", "PUBLISHED", "PRIVATE", False, future, "SCHEDULED"),
+            ("unlisted", "PUBLISHED", "UNLISTED", False, future, "SCHEDULED"),
             ("draft", "DRAFT", "PUBLIC", False, future, "SCHEDULED"),
             ("deleted", "PUBLISHED", "PUBLIC", True, future, "SCHEDULED"),
             ("past", "PUBLISHED", "PUBLIC", False, past, "SCHEDULED"),
@@ -127,7 +127,7 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
             assert ids["valid"] in result_ids
 
             for name in (
-                "private",
+                "unlisted",
                 "draft",
                 "deleted",
                 "past",

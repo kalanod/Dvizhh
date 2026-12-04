@@ -14,6 +14,7 @@ from ..models import (
 from ..models.enums import (
     EventJoinPolicy,
     EventStatus,
+    EventVisibility,
     InvitationStatus,
     OccurrenceStatus,
     ParticipationStatus,
@@ -34,41 +35,37 @@ class ParticipationService:
 
     async def join(self, occurrence_id: UUID, user_id: UUID) -> EventParticipation:
         occurrence, event = await self._lock_occurrence_and_event(occurrence_id)
-        self._require_joinable(occurrence, event)
-        if not await can_view_event_details(
-            self.session, event, user_id, occurrence_id=occurrence.id,
-        ):
-            raise PermissionDeniedError("User cannot access this event")
+        await self._require_entry(occurrence, event, user_id)
 
+        by_link = (
+            event.visibility == EventVisibility.UNLISTED
+            and event.join_policy == EventJoinPolicy.OPEN
+        )
+        # Match the order used for direct invitation acceptance to avoid deadlocks.
+        invitation = (
+            await self._lock_pending_invitation(occurrence.id, user_id) if by_link else None
+        )
         participation = await self._get_participation(occurrence.id, user_id, lock=True)
-        if participation is not None and participation.status in {
+        if not by_link and participation is not None and participation.status in {
             ParticipationStatus.GOING,
             ParticipationStatus.REQUESTED,
         }:
             return participation
-        if participation is not None and participation.status == ParticipationStatus.REJECTED:
-            raise InvalidStateTransitionError("A rejected request cannot be submitted again")
 
         if event.join_policy == EventJoinPolicy.EXTERNAL:
             raise JoinUnavailableError("Participation is handled by an external system")
-        if event.join_policy == EventJoinPolicy.INVITE_ONLY:
-            raise JoinUnavailableError("This event requires an invitation")
 
         target_status = (
             ParticipationStatus.GOING
             if event.join_policy == EventJoinPolicy.OPEN
             else ParticipationStatus.REQUESTED
         )
-        if target_status == ParticipationStatus.GOING:
-            await self._require_capacity(occurrence, event)
-
-        return await self._set_status(
-            participation,
-            occurrence_id=occurrence.id,
-            user_id=user_id,
-            target_status=target_status,
-            actor_user_id=user_id,
+        participation = await self._enter(
+            occurrence, event, participation, user_id, target_status,
         )
+        if invitation is not None:
+            await self._mark_invitation_accepted(invitation)
+        return participation
 
     async def decide_request(
         self,
@@ -152,49 +149,91 @@ class ParticipationService:
         if invitation.status != InvitationStatus.PENDING:
             raise InvalidStateTransitionError("Invitation is no longer pending")
 
-        now = datetime.now(UTC)
-
-        self._require_joinable(occurrence, event)
-        if not await can_view_event_details(
-            self.session, event, user_id, occurrence_id=occurrence.id,
-        ):
-            raise PermissionDeniedError("User cannot access this event")
+        await self._require_entry(occurrence, event, user_id)
         if event.join_policy == EventJoinPolicy.EXTERNAL:
             raise JoinUnavailableError("Participation is handled by an external system")
 
         participation = await self._get_participation(occurrence.id, user_id, lock=True)
-        if participation is not None and participation.status == ParticipationStatus.REJECTED:
-            raise InvalidStateTransitionError("Rejected participation cannot be restored")
+        participation = await self._enter(
+            occurrence, event, participation, user_id, ParticipationStatus.GOING,
+        )
+        await self._mark_invitation_accepted(invitation)
+        return participation
 
-        if participation is None or participation.status != ParticipationStatus.GOING:
-            await self._require_capacity(occurrence, event)
-            participation = await self._set_status(
-                participation,
-                occurrence_id=occurrence.id,
-                user_id=user_id,
-                target_status=ParticipationStatus.GOING,
-                actor_user_id=user_id,
+    async def _lock_pending_invitation(
+        self, occurrence_id: UUID, user_id: UUID
+    ) -> EventInvitation | None:
+        return await self.session.scalar(
+            select(EventInvitation)
+            .where(
+                EventInvitation.occurrence_id == occurrence_id,
+                EventInvitation.invitee_user_id == user_id,
+                EventInvitation.status == InvitationStatus.PENDING,
             )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+    async def _mark_invitation_accepted(self, invitation: EventInvitation) -> None:
         invitation.status = InvitationStatus.ACCEPTED
-        invitation.responded_at = now
+        invitation.responded_at = datetime.now(UTC)
         await self.session.flush()
         await self.session.refresh(invitation)
-        return participation
+
+    async def _enter(
+        self,
+        occurrence: EventOccurrence,
+        event: Event,
+        participation: EventParticipation | None,
+        user_id: UUID,
+        target_status: ParticipationStatus,
+    ) -> EventParticipation:
+        if participation is not None:
+            if participation.status == target_status:
+                return participation
+            if participation.status == ParticipationStatus.REJECTED:
+                raise InvalidStateTransitionError("Rejected participation cannot be restored")
+        if target_status == ParticipationStatus.GOING:
+            await self._require_capacity(occurrence, event)
+        return await self._set_status(
+            participation,
+            occurrence_id=occurrence.id,
+            user_id=user_id,
+            target_status=target_status,
+            actor_user_id=user_id,
+        )
+
+    async def _require_entry(
+        self, occurrence: EventOccurrence, event: Event, user_id: UUID
+    ) -> None:
+        self._require_joinable(occurrence, event)
+        if not await can_view_event_details(
+            self.session, event, user_id,
+        ):
+            raise PermissionDeniedError("User cannot access this event")
 
     async def _lock_occurrence_and_event(
         self, occurrence_id: UUID
     ) -> tuple[EventOccurrence, Event]:
-        row = (
-            await self.session.execute(
-                select(EventOccurrence, Event)
-                .join(Event, Event.id == EventOccurrence.event_id)
-                .where(EventOccurrence.id == occurrence_id)
-                .with_for_update(of=EventOccurrence)
-            )
-        ).one_or_none()
-        if row is None:
+        # Event edits lock the event before updating its occurrences.
+        event = await self.session.scalar(
+            select(Event)
+            .join(EventOccurrence, EventOccurrence.event_id == Event.id)
+            .where(EventOccurrence.id == occurrence_id)
+            .with_for_update(read=True, of=Event)
+            .execution_options(populate_existing=True)
+        )
+        if event is None:
             raise EntityNotFoundError("Event occurrence not found")
-        return row.EventOccurrence, row.Event
+        occurrence = await self.session.scalar(
+            select(EventOccurrence)
+            .where(EventOccurrence.id == occurrence_id, EventOccurrence.event_id == event.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if occurrence is None:
+            raise EntityNotFoundError("Event occurrence not found")
+        return occurrence, event
 
     @staticmethod
     def _require_joinable(occurrence: EventOccurrence, event: Event) -> None:

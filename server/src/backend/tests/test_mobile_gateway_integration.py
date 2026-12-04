@@ -96,21 +96,17 @@ def test_flutter_contract_through_public_proxy() -> None:
         assert http.put(mark, headers=member_headers).status_code == 200
         edit_body = {key: val for key, val in event_body.items() if key != "organizer_id"}
         edit_params = {"actor_id": owner["id"]}
-        private_event = http.put(
+        friends_event = http.put(
             event_path, params=edit_params, headers=owner_headers,
-            json={**edit_body, "visibility": "PRIVATE"},
+            json={**edit_body, "visibility": "FRIENDS"},
         )
-        assert private_event.status_code == 200
+        assert friends_event.status_code == 200
         assert http.get(event_path, headers=member_headers).status_code in {403, 404}
         assert http.put(mark, headers=member_headers).status_code in {403, 404}
         assert http.get(favorites, headers=member_headers).json() == []
         assert http.get(media["content_url"]).status_code in {403, 404}
         member_notifications = f"/api/users/{member['id']}/notifications"
         assert http.get(member_notifications, headers=member_headers).json() == []
-        assert http.put(
-            event_path, params=edit_params, headers=owner_headers,
-            json={**edit_body, "visibility": "FRIENDS"},
-        ).status_code == 200
         assert http.post(f"{event_path}/invitations", headers=owner_headers, json={
             "actor_id": owner["id"], "invitee_id": member["id"],
         }).status_code == 403

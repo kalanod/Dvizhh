@@ -3,11 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_providers.dart';
 import '../../events/domain/event.dart';
 import '../data/api_my_events_repository.dart';
+import '../data/personal_tab_preference_store.dart';
 import '../domain/my_events_repository.dart';
 
 final myEventsRepositoryProvider = Provider<MyEventsRepository>((ref) {
   return ApiMyEventsRepository(ref.watch(apiClientProvider));
 });
+
+final personalTabPreferenceStoreProvider = Provider(
+  (ref) => const PersonalTabPreferenceStore(),
+);
+
+final defaultPersonalTabProvider = FutureProvider.autoDispose
+    .family<PersonalEventList, String>(
+      (ref, userId) =>
+          ref.watch(personalTabPreferenceStoreProvider).read(userId),
+      retry: (_, _) => null,
+    );
 
 typedef PersonalListKey = ({String userId, PersonalEventList list});
 

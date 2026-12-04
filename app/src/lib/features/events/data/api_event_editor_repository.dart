@@ -125,9 +125,7 @@ class ApiEventEditorRepository implements EventEditorRepository {
     'capacity': input.capacity,
     'online_url': input.onlineUrl,
     'registration_url': input.registrationUrl,
-    'price_min': input.priceMin,
-    'price_max': input.priceMax,
-    'currency': input.currency,
+    'price': input.price,
     'visibility': input.visibility,
     'join_policy': input.joinPolicy,
   };

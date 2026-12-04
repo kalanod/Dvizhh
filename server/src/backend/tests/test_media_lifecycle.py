@@ -27,7 +27,6 @@ from dvizh_backend.config import Settings, get_settings
 from dvizh_backend.database.database_service import DatabaseService
 from dvizh_backend.database.models import (
     EventFavorite,
-    EventInvitation,
     EventManager,
     Friendship,
     MediaAsset,
@@ -522,7 +521,7 @@ def test_manager_draft_access_cover_and_cancel_permissions() -> None:
     asyncio.run(scenario())
 
 
-def test_friends_and_private_event_and_cover_access() -> None:
+def test_friends_and_unlisted_event_and_cover_access() -> None:
     async def scenario() -> None:
         async with client() as (http, database, _):
             owner, friend, stranger = [await user(http) for _ in range(3)]
@@ -563,49 +562,24 @@ def test_friends_and_private_event_and_cover_access() -> None:
             friends_event = f"/api/events/{card['id']}"
             assert (await http.get(friends_event, headers=acting_as(friend))).status_code == 200
             assert (await http.get(friends_event, headers=acting_as(stranger))).status_code == 403
-            private_asset = await upload(http, owner)
+            unlisted_asset = await upload(http, owner)
             response = await http.post(
                 "/api/events",
                 headers=acting_as(owner),
-                json=event_body(owner, visibility="PRIVATE"),
+                json=event_body(owner, visibility="UNLISTED"),
             )
+            assert response.status_code == 201, response.text
             card = response.json()
-            private_event = f"/api/events/{card['id']}"
-            assert (await http.get(private_event)).status_code == 403
-            assert (await http.get(private_event, headers=acting_as(friend))).status_code == 403
-            assert (
-                await http.post(
-                    private_event + "/participants",
-                    headers=acting_as(friend),
-                    json={"user_id": friend},
-                )
-            ).status_code == 403
+            unlisted_event = f"/api/events/{card['id']}"
+            assert (await http.get(unlisted_event)).status_code == 200
             assert (
                 await http.put(
-                    f"/api/events/{card['id']}/cover?actor_id={owner}",
+                    unlisted_event + f"/cover?actor_id={owner}",
                     headers=acting_as(owner),
-                    json={"media_id": private_asset["id"]},
+                    json={"media_id": unlisted_asset["id"]},
                 )
             ).status_code == 200
-            assert (
-                await http.get(
-                    f"{private_asset['content_url']}?viewer_id={friend}", headers=acting_as(friend)
-                )
-            ).status_code == 403
-            async with database.session() as session:
-                session.add(
-                    EventInvitation(
-                        occurrence_id=UUID(card["occurrence_id"]),
-                        inviter_user_id=UUID(owner),
-                        invitee_user_id=UUID(friend),
-                    )
-                )
-            assert (
-                await http.get(
-                    f"{private_asset['content_url']}?viewer_id={friend}", headers=acting_as(friend)
-                )
-            ).status_code == 200
-            assert (await http.get(private_event, headers=acting_as(friend))).status_code == 200
+            assert (await http.get(unlisted_asset["content_url"])).status_code == 200
 
     asyncio.run(scenario())
 

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../design_system/action_button.dart';
 import '../../../design_system/async_content.dart';
+import '../../../design_system/tab_swipe.dart';
 import '../../auth/presentation/auth_screen.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../data/api_profile_repository.dart';
@@ -27,7 +28,19 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Профиль')),
+      appBar: AppBar(
+        title: const Text('Профиль'),
+        actions: [
+          if (id == null)
+            TabSwipeBoundary(
+              child: IconButton(
+                tooltip: 'Уведомления',
+                onPressed: () => context.pushNamed('inbox'),
+                icon: const Icon(Icons.notifications_none),
+              ),
+            ),
+        ],
+      ),
       body: AsyncContent(
         value: session,
         retry: () => ref.invalidate(sessionProvider),
@@ -52,20 +65,27 @@ class ProfileScreen extends ConsumerWidget {
                 Text('@${profile.username}'),
                 if (profile.city case final city?) Text(city),
                 if (profile.bio case final bio?) Text(bio),
-                if (profileId == account?.id) ...[
-                  TextButton(
-                    onPressed: () => context.pushNamed('editProfile'),
-                    child: const Text('Редактировать профиль'),
-                  ),
-                  TextButton(
-                    onPressed: () => context.pushNamed('friends'),
-                    child: const Text('Друзья'),
-                  ),
-                  ActionButton(
-                    label: 'Выйти',
-                    action: ref.read(sessionProvider.notifier).logout,
-                  ),
-                ] else if (account != null)
+                if (profileId == account?.id)
+                  TabSwipeBoundary(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextButton(
+                          onPressed: () => context.pushNamed('editProfile'),
+                          child: const Text('Редактировать профиль'),
+                        ),
+                        TextButton(
+                          onPressed: () => context.pushNamed('friends'),
+                          child: const Text('Друзья'),
+                        ),
+                        ActionButton(
+                          label: 'Выйти',
+                          action: ref.read(sessionProvider.notifier).logout,
+                        ),
+                      ],
+                    ),
+                  )
+                else if (account != null)
                   FriendshipActions(viewer: account.id, other: profileId),
               ],
             ),

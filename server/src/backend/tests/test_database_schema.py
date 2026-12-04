@@ -65,7 +65,7 @@ def test_critical_event_constraints_are_present() -> None:
         "ck_events_location_matches_format",
         "ck_events_organizer_matches_origin",
         "ck_events_positive_capacity",
-        "ck_events_price_fields_match_type",
+        "ck_events_price_matches_type",
     } <= constraint_names
 
 

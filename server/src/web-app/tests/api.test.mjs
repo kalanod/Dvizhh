@@ -406,6 +406,13 @@ test("venue selection preserves latitude and longitude across API, form and map"
     assert.equal(locationCoordinates("0", "0")[0], 0);
 });
 
+test("the invitation access option sends an unlisted event with direct participation", () => {
+    const form = { ...emptyForm(), joinPolicy: "REQUEST", visibility: "UNLISTED" };
+    assert.equal(formToInput(form).visibility, "UNLISTED");
+    assert.equal(formToInput(form).join_policy, "OPEN");
+    assert.equal(formToInput({ ...form, visibility: "FRIENDS" }).join_policy, "REQUEST");
+});
+
 test("manual addresses remain valid without keys or when Yandex requests fail", async (t) => {
     const form = {
         ...emptyForm(), title: "Meeting", startsAt: "2026-12-01T18:00",
@@ -964,20 +971,18 @@ test("event wall times use the selected zone and reject DST gaps", () => {
 });
 
 
-test("event edits use rubles and preserve local time in a different zone", () => {
+test("event edits send one price and preserve local time in a different zone", () => {
     const { emptyForm, formToInput, formFromEvent, validateForm } = require(join(output, "components/pages/EventFormPage/formState.js"));
-    const original = { ...formToInput({ ...emptyForm(), title: "Tokyo", place: places.textPlace("Tokyo, Shibuya"), startsAt: "2030-01-01T12:00", timezone: "Asia/Tokyo", price: "500" }), price_type: "PAID" };
+    const original = { ...formToInput({ ...emptyForm(), title: "Tokyo", place: places.textPlace("Tokyo, Shibuya"), startsAt: "2030-01-01T12:00", timezone: "Asia/Tokyo", price: "500,25" }), price_type: "PAID", currency: "RUB" };
     const form = formFromEvent(original);
     assert.equal(form.startsAt, "2030-01-01T12:00");
     assert.equal(validateForm(form), null);
-    assert.equal(formToInput(form).currency, "RUB");
-    assert.equal(formToInput(emptyForm()).currency, "RUB");
-    assert.equal(form.price, "500");
-    assert.equal(formToInput(form).price_min, "500");
-    assert.equal(formToInput(form).price_max, null);
-    const legacyRange = formFromEvent({ ...original, price_max: "900" });
-    assert.equal(formToInput(legacyRange).price_min, "500");
-    assert.equal(formToInput(legacyRange).price_max, null);
+    assert.equal(form.price, "500.25");
+    const input = formToInput(form);
+    assert.equal(input.price, "500.25");
+    assert.equal("currency" in input, false);
+    assert.equal(formToInput(emptyForm()).price, "0");
+    assert.match(validateForm({ ...form, price: "12.345" }), /Укажите цену/);
     assert.equal(formToInput(form).starts_at, original.starts_at);
     assert.notEqual(validateForm({ ...form, timezone: "Invalid/Zone" }), null);
 });

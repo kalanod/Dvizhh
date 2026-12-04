@@ -26,6 +26,7 @@ class MockServer {
   final bool clusterEvents;
   final _accounts = MockAccounts();
   final _favorites = <String, Set<String>>{};
+  final _dismissed = <String, Set<String>>{};
   final _participation = <String, Map<String, String>>{};
   final _media = <String, Uint8List>{};
   final _notifications = <String, List<Json>>{};
@@ -128,6 +129,15 @@ class MockServer {
           favorites.remove(id);
         }
         return reply(eventFor(id, uid));
+      case ('PUT' || 'DELETE', ['users', final uid, 'dismissed', final id])
+          when uid == userId && events.containsKey(id):
+        final dismissed = _dismissed.putIfAbsent(uid, () => {});
+        if (method == 'PUT') {
+          dismissed.add(id);
+        } else {
+          dismissed.remove(id);
+        }
+        return reply(eventFor(id, uid));
       default:
         break;
     }
@@ -138,11 +148,13 @@ class MockServer {
       }
       return reply(eventFor(id, userId));
     }
-    if (method == 'POST' && uri.path == '/api/events/discovery') {
+    final points = uri.path == '/api/events/discovery/cell';
+    if (method == 'POST' && (uri.path == '/api/events/discovery' || points)) {
       return mockDiscovery(
         data,
         events.keys
             .where((id) {
+              if (_dismissed[userId]?.contains(id) == true) return false;
               final event = events[id]!;
               final organizer = (event['organizer'] as Json?)?['id'] as String?;
               return event['visibility'] == 'PUBLIC' ||
@@ -151,13 +163,36 @@ class MockServer {
                       event['visibility'] == 'FRIENDS' &&
                       (organizer == userId || _areFriends(organizer, userId)));
             })
-            .map((id) => eventFor(id, userId)),
+            .map((id) {
+              final event = eventFor(id, userId);
+              if (points && id == 'event-2') {
+                event['cover_url'] = '/api/media/demo/content';
+              }
+              if (points && clusterEvents && id == 'event-3') {
+                return {
+                  ...event,
+                  'location': {
+                    ...event['location'] as Json,
+                    'longitude': '30.34',
+                  },
+                };
+              }
+              return event;
+            }),
         clusterEvents: clusterEvents,
+        points: points,
       );
     }
     if (method == 'GET' && uri.path == '/api/tags') {
       return reply([
-        {'id': 'category', 'name': 'Тематики', 'tags': mockTags},
+        {
+          ...mockCulture,
+          'tags': [mockTags[0]],
+        },
+        {
+          ...mockMeetings,
+          'tags': [mockTags[1]],
+        },
       ]);
     }
     if (path case ['media', 'demo', 'content'] when method == 'GET') {
@@ -177,7 +212,7 @@ class MockServer {
         ? null
         : {
             'is_favorite': _favorites[userId]?.contains(id) ?? false,
-            'is_dismissed': false,
+            'is_dismissed': _dismissed[userId]?.contains(id) ?? false,
             'participation_status': _participation[id]?[userId],
           },
   };
@@ -242,13 +277,10 @@ Json _event(int index, String title) {
       'latitude': '${59.94 - index * 0.003}',
       'longitude': '${30.31 + index * 0.006}',
     },
-    'tags': [
-      {
-        'id': index.isEven ? 'culture' : 'meetings',
-        'name': index.isEven ? 'Культура' : 'Встречи',
-      },
-    ],
+    'tags': [mockTags[index.isEven ? 0 : 1]],
     'price_type': 'FREE',
+    'price': '0.00',
+    'currency': 'RUB',
     'status': 'PUBLISHED',
     'visibility': 'PUBLIC',
     'join_policy': index.isEven ? 'OPEN' : 'REQUEST',
@@ -259,4 +291,4 @@ Json _event(int index, String title) {
 }
 
 const _demoImage =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=';
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPwCFgDAAIoAUXRYJs5AAAAAElFTkSuQmCC';

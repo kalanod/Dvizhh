@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/action_button.dart';
 import '../../../design_system/app_segmented_control.dart';
+import '../../../design_system/app_field_frame.dart';
 import '../../../design_system/app_text_field.dart';
 import '../../../design_system/async_content.dart';
 import '../../../design_system/page_controls.dart';
@@ -80,7 +81,7 @@ class _InviteFormState extends ConsumerState<_InviteForm> {
       ),
       if (!_sent)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, AppFieldFrame.spacing),
           child: AppTextField(
             controller: _search,
             maxLength: 120,

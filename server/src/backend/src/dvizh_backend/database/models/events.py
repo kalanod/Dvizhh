@@ -119,11 +119,9 @@ class Event(Base, TimestampMixin, SoftDeleteMixin):
             name="location_matches_format",
         ),
         CheckConstraint(
-            "(price_type = 'FREE' AND price_min IS NULL AND price_max IS NULL "
-            "AND currency IS NULL) OR "
-            "(price_type = 'PAID' AND price_min IS NOT NULL AND price_min >= 0 "
-            "AND (price_max IS NULL OR price_max >= price_min) AND currency IS NOT NULL)",
-            name="price_fields_match_type",
+            "(price_type = 'FREE' AND price = 0) OR "
+            "(price_type = 'PAID' AND price > 0 AND price <> 'NaN'::numeric)",
+            name="price_matches_type",
         ),
         Index("ix_events_discovery", "status", "visibility", "published_at"),
         Index("ix_events_organizer_user_status", "organizer_user_id", "status"),
@@ -131,7 +129,7 @@ class Event(Base, TimestampMixin, SoftDeleteMixin):
             "ix_events_organizer_organization_status", "organizer_organization_id", "status"
         ),
         Index("ix_events_location_status", "location_id", "status"),
-        Index("ix_events_price", "price_type", "price_min", "price_max"),
+        Index("ix_events_price", "price_type", "price"),
         Index("ix_events_search_document", "search_document", postgresql_using="gin"),
     )
 
@@ -177,9 +175,7 @@ class Event(Base, TimestampMixin, SoftDeleteMixin):
         nullable=False,
         server_default=EventPriceType.FREE.value,
     )
-    price_min: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    price_max: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    currency: Mapped[str | None] = mapped_column(String(3))
+    price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, server_default=text("0"))
     capacity: Mapped[int | None] = mapped_column(Integer)
     location_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("locations.id", ondelete="SET NULL")

@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { errorText, getEvent, listParticipants } from "../../../api";
 import { useAsync, useCurrentUser } from "../../../hooks";
 import { MainLayout } from "../../layouts";
-import { EventTitle, Loader, Notice, Tag } from "../../ui";
+import { Button, EventTitle, Loader, Notice, Tag } from "../../ui";
 import { EventCoverMain, PersonalToggles } from "../../widgets";
+import { discoveryCache } from "../../../utils/discovery";
 import {
     EVENT_STATUS_LABELS,
     formatEventDate,
@@ -30,6 +32,7 @@ export const EventPage = () => {
     const { id = "" } = useParams();
     const navigate = useNavigate();
     const { userId } = useCurrentUser();
+    const [linkCopy, setLinkCopy] = useState<{ eventId: string; success: boolean }>();
     // Предупреждение от формы: событие сохранено, а обложка — нет.
     const formNotice = (useLocation().state as { notice?: string } | null)?.notice;
 
@@ -38,6 +41,7 @@ export const EventPage = () => {
     const event = eventState.data;
 
     const reloadAll = () => {
+        if (event?.visibility === "UNLISTED") discoveryCache.clear();
         eventState.reload();
         participantsState.reload();
     };
@@ -55,7 +59,7 @@ export const EventPage = () => {
     }
 
     const isOrganizer = Boolean(userId && event.organizer?.id === userId);
-    const isFree = event.price_type === "FREE" || !event.price_min;
+    const isFree = event.price_type === "FREE";
     const canInvite = isOrganizer && event.status === "PUBLISHED" && event.join_policy !== "EXTERNAL";
 
     return (
@@ -101,12 +105,32 @@ export const EventPage = () => {
                             <Row label="Формат">
                                 <Tag label={FORMAT_LABELS[event.format]} variant="format" />
                             </Row>
-                            <Row label="Вход">
-                                <Tag label={JOIN_POLICY_LABELS[event.join_policy]} variant="policy" />
-                            </Row>
+                            {event.visibility !== "UNLISTED" && (
+                                <Row label="Вход">
+                                    <Tag label={JOIN_POLICY_LABELS[event.join_policy]} variant="policy" />
+                                </Row>
+                            )}
                             <Row label="Видимость">
                                 <span className="text-body text-textprimary">{VISIBILITY_LABELS[event.visibility]}</span>
                             </Row>
+                            {event.visibility === "UNLISTED" && event.status === "PUBLISHED" && (
+                                <>
+                                    <Button state="hover1" onClick={async () => {
+                                        try {
+                                            const url = new URL(`/events/${event.id}`, window.location.origin);
+                                            await navigator.clipboard.writeText(url.href);
+                                            setLinkCopy({ eventId: event.id, success: true });
+                                        } catch {
+                                            setLinkCopy({ eventId: event.id, success: false });
+                                        }
+                                    }}>
+                                        Скопировать ссылку-приглашение
+                                    </Button>
+                                    {linkCopy?.eventId === event.id && (linkCopy.success
+                                        ? <span role="status">Ссылка скопирована</span>
+                                        : <Notice tone="error">Скопируйте адрес события из адресной строки.</Notice>)}
+                                </>
+                            )}
                             {event.tags.length > 0 && (
                                 <Row label="Тематики">
                                     <div className="flex flex-wrap gap-2">

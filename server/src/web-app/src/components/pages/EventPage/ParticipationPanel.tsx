@@ -57,6 +57,14 @@ export const ParticipationPanel = ({
         }
     };
 
+    const join = async (participantId: string) => {
+        await joinEvent(event.id, participantId);
+        if (event.visibility === "UNLISTED") {
+            invitationsState.reload();
+            notifyInboxChanged();
+        }
+    };
+
     const renderAction = () => {
         if (event.status !== "PUBLISHED") {
             return <span className="text-h3 text-textsecondary">Запись на это событие закрыта.</span>;
@@ -81,7 +89,13 @@ export const ParticipationPanel = ({
         if (myStatus === "REQUESTED") {
             return (
                 <>
-                    <span className="text-h3 text-textprimary">Заявка отправлена — ждём решения организатора.</span>
+                    {event.visibility === "UNLISTED" ? (
+                        <Button state="hover2" disabled={busy || seats === 0} onClick={() => run(() => join(userId), "Готово, вы в списке участников!")}>
+                            {seats === 0 ? "Мест нет" : "Иду"}
+                        </Button>
+                    ) : (
+                        <span className="text-h3 text-textprimary">Заявка отправлена — ждём решения организатора.</span>
+                    )}
                     <Button state="hover1" disabled={busy} onClick={() => run(() => leaveEvent(event.id, userId), "Заявка отозвана.")}>
                         Отозвать заявку
                     </Button>
@@ -118,7 +132,7 @@ export const ParticipationPanel = ({
                     <Button
                         state="hover2"
                         disabled={busy || seats === 0}
-                        onClick={() => run(() => joinEvent(event.id, userId), "Готово, вы в списке участников!")}
+                        onClick={() => run(() => join(userId), "Готово, вы в списке участников!")}
                     >
                         {seats === 0 ? "Мест нет" : "Иду"}
                     </Button>
@@ -133,8 +147,6 @@ export const ParticipationPanel = ({
                         Подать заявку
                     </Button>
                 );
-            case "INVITE_ONLY":
-                return <span className="text-h3 text-textprimary">Попасть можно только по приглашению организатора.</span>;
             case "EXTERNAL":
                 return event.registration_url ? (
                     <a

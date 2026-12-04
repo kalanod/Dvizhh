@@ -164,12 +164,9 @@ def test_join_request_event_creates_request_without_capacity_check() -> None:
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("join_policy", [EventJoinPolicy.INVITE_ONLY, EventJoinPolicy.EXTERNAL])
-def test_join_is_unavailable_for_invite_only_and_external_events(
-    join_policy: EventJoinPolicy,
-) -> None:
+def test_join_is_unavailable_for_external_events() -> None:
     async def scenario() -> None:
-        service = make_service(make_event(join_policy=join_policy))
+        service = make_service(make_event(join_policy=EventJoinPolicy.EXTERNAL))
 
         with pytest.raises(JoinUnavailableError):
             await service.join(OCCURRENCE_ID, USER_ID)

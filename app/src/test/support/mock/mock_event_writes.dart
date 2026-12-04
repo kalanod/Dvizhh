@@ -77,8 +77,14 @@ extension _MockEventWrites on MockServer {
             },
         ]);
       case ('GET', ['maps', 'geocode']):
+        final query = uri.queryParameters['query'] ?? '';
+        final coordinates = query.split(',').map(double.tryParse).toList();
         return reply({
-          'address_line': uri.queryParameters['query'],
+          'address_line':
+              coordinates.length == 2 &&
+                  coordinates.every((part) => part != null)
+              ? 'Санкт-Петербург, Невский проспект, 28'
+              : query,
           'city': 'Санкт-Петербург',
           'latitude': '59.94',
           'longitude': '30.31',
@@ -90,6 +96,7 @@ extension _MockEventWrites on MockServer {
 
   Json _fields(Json input) {
     final tagIds = input['tag_ids'] as List? ?? const [];
+    final price = input['price']?.toString() ?? '0';
     return {
       for (final entry in input.entries)
         if (entry.key != 'organizer_id' && entry.key != 'tag_ids')
@@ -98,9 +105,9 @@ extension _MockEventWrites on MockServer {
         for (final tag in mockTags)
           if (tagIds.contains(tag['id'])) tag,
       ],
-      'price_type': (double.tryParse(input['price_min'].toString()) ?? 0) > 0
-          ? 'PAID'
-          : 'FREE',
+      'price': price,
+      'price_type': num.parse(price) > 0 ? 'PAID' : 'FREE',
+      'currency': 'RUB',
     };
   }
 }

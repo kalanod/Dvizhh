@@ -216,14 +216,17 @@ class DiscoveryRepository:
         )
         return (await self.session.execute(statement)).mappings().first()
 
-    async def feed(self, sort: str, center, limit: int, after=None, cell=None, *, ranking=None):
+    async def feed(
+        self, sort: str, center, limit: int, after=None, cell=None, *, ranking=None,
+        include_total: bool = True, include_map_rank: bool = False,
+    ):
         c = self.candidates.c
         context = SortContext(
             self.session,
             self.filters.viewer_id,
             center.latitude if center else None,
             center.longitude if center else None,
-            as_of=self.as_of,
+            as_of=self.as_of.replace(second=0, microsecond=0) if include_map_rank else self.as_of,
             columns=c,
         )
         self.ranking = ranking or {}
@@ -247,6 +250,8 @@ class DiscoveryRepository:
             SortKey(c.starts_at, "datetime"),
             SortKey(c.event_id, "uuid"),
         ]
+        if include_map_rank:
+            keys = [key.for_map_rank() for key in keys]
         statement = select(
             c.occurrence_id,
             c.event_id,
@@ -254,10 +259,8 @@ class DiscoveryRepository:
             *(key.expression.label(f"sort_{index}") for index, key in enumerate(keys)),
         )
         where = self.cell_predicate(cell) if cell is not None else None
-        count_query = select(func.count()).select_from(self.candidates)
         if where is not None:
             statement = statement.where(where)
-            count_query = count_query.where(where)
         if after is not None:
             try:
                 if len(after) != len(keys):
@@ -283,5 +286,14 @@ class DiscoveryRepository:
         rows = [dict(row) for row in (await self.session.execute(statement)).mappings()]
         for row in rows:
             row["after"] = [key.encode(row[f"sort_{index}"]) for index, key in enumerate(keys)]
-        total = await self.session.scalar(count_query)
-        return rows[:limit], int(total or 0), len(rows) > limit
+            if include_map_rank:
+                row["rank"] = [
+                    key.map_rank(row[f"sort_{index}"]) for index, key in enumerate(keys)
+                ]
+        total = None
+        if include_total:
+            count_query = select(func.count()).select_from(self.candidates)
+            if where is not None:
+                count_query = count_query.where(where)
+            total = int(await self.session.scalar(count_query) or 0)
+        return rows[:limit], total, len(rows) > limit

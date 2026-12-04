@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/media/media_upload.dart';
+import '../../../design_system/app_field_frame.dart';
 import '../../../design_system/app_text_field.dart';
 import '../../../design_system/async_content.dart';
 import '../../auth/presentation/auth_screen.dart';
@@ -126,6 +127,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
+          spacing: AppFieldFrame.spacing,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppTextField(
@@ -159,6 +161,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               ),
             Wrap(
               spacing: 8,
+              runSpacing: 4,
               children: [
                 TextButton(
                   onPressed: _busy ? null : _select,

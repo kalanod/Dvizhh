@@ -105,7 +105,6 @@ def test_event_columns_are_normalized() -> None:
         title="  Настолки ",
         starts_at=STARTS_AT,
         tag_ids=[EVENT_ID],
-        price_min=0,
         location=LOCATION,
     )
 
@@ -114,15 +113,31 @@ def test_event_columns_are_normalized() -> None:
     assert columns["title"] == "Настолки"
     assert event.tag_ids == [EVENT_ID]
     assert columns["price_type"] == EventPriceType.FREE
-    assert columns["price_min"] is None
-    assert columns["currency"] is None
+    assert columns["price"] == Decimal("0")
 
     paid = UpdateEventDTO(
-        title="Концерт", starts_at=STARTS_AT, price_min="500.00", location=LOCATION
+        title="Концерт", starts_at=STARTS_AT, price="500.50", location=LOCATION
     ).event_columns()
     assert paid["price_type"] == EventPriceType.PAID
-    assert paid["price_min"] == Decimal("500.00")
-    assert paid["currency"] == "RUB"
+    assert paid["price"] == Decimal("500.50")
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"price": None}, {"price": "-0.01"}, {"price": "1.001"}, {"price": "100000000.01"},
+        {"price_min": 1}, {"price_max": 1}, {"currency": "RUB"},
+    ],
+)
+def test_event_rejects_invalid_price_and_legacy_fields(fields: dict) -> None:
+    with pytest.raises(ValidationError):
+        UpdateEventDTO(title="Концерт", starts_at=STARTS_AT, location=LOCATION, **fields)
+
+
+@pytest.mark.parametrize("fields", [{"visibility": "PRIVATE"}, {"join_policy": "INVITE_ONLY"}])
+def test_event_rejects_removed_invitation_modes(fields: dict) -> None:
+    with pytest.raises(ValidationError):
+        UpdateEventDTO(title="Концерт", starts_at=STARTS_AT, location=LOCATION, **fields)
 
 
 def test_feed_query_compiles_for_postgres_with_all_filters() -> None:
@@ -182,6 +197,7 @@ def make_event_service() -> EventService:
         format=EventFormat.ONLINE,
         online_url="https://example.com",
         price_type=EventPriceType.FREE,
+        price=Decimal("0"),
         status=EventStatus.PUBLISHED,
         visibility=EventVisibility.PUBLIC,
         join_policy=EventJoinPolicy.OPEN,
@@ -229,6 +245,8 @@ def test_event_is_assembled_from_event_occurrence_and_lookups() -> None:
         assert event.organizer is not None
         assert event.organizer.username == "first"
         assert event.location is None
+        assert event.price == Decimal("0")
+        assert event.currency == "RUB"
 
     asyncio.run(scenario())
 

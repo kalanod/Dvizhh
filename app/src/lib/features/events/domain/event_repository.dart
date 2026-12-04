@@ -63,7 +63,7 @@ abstract interface class EventRepository {
   });
 
   Future<Event> get(String id, {String? viewerId});
-  Future<List<EventTag>> tags();
+  Future<List<EventTagGroup>> tagCatalog();
   Future<void> join(String eventId, String userId);
   Future<void> leave(String eventId, String userId);
 }

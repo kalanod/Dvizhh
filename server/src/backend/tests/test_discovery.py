@@ -17,13 +17,19 @@ from pydantic import ValidationError
 from dvizh_backend.api.dependencies import get_discovery_service, get_discovery_viewer
 from dvizh_backend.api.routers.discovery import router
 from dvizh_backend.api.schemas.discovery import (
+    MAP_POINT_LIMIT,
     DiscoveryBootstrapResponse,
+    DiscoveryCellRequest,
     DiscoveryFeed,
+    DiscoveryPoint,
+    DiscoveryPointsRequest,
     DiscoveryRequest,
     DiscoveryResponse,
     MapViewport,
 )
+from dvizh_backend.api.schemas.event import EventDTO, LocationDTO
 from dvizh_backend.config import Settings
+from dvizh_backend.database.services.event_sorting import SortKey
 from dvizh_backend.services import discovery_service, discovery_tokens
 from dvizh_backend.services.discovery_service import EventDiscoveryService
 from dvizh_backend.services.discovery_tokens import DiscoveryContextError, DiscoveryTokens
@@ -130,6 +136,130 @@ def viewport(longitude=30, latitude=60):
         west=longitude - 1, east=longitude + 1, south=latitude - 1, north=latitude + 1,
         zoom=12, center={"longitude": longitude, "latitude": latitude},
     )
+
+
+def test_local_map_points_share_rank_and_only_present_complete_areas(monkeypatch):
+    first, second = uuid4(), uuid4()
+    ordered_rows = [{"occurrence_id": first}, {"occurrence_id": second}]
+    feed = AsyncMock(side_effect=[(ordered_rows, 2, False), ([], 201, True)])
+    repository = SimpleNamespace(feed=feed)
+    monkeypatch.setattr(discovery_service, "DiscoveryRepository", lambda *_: repository)
+    settings = Settings(_env_file=None, discovery_token_secret="discovery-unit-test-" * 3)
+    service = EventDiscoveryService(AsyncMock(), settings)
+    events = [
+        EventDTO.model_construct(
+            occurrence_id=first,
+            location=LocationDTO(latitude=60, longitude=30),
+            tags=[
+                SimpleNamespace(is_active=False, category=SimpleNamespace(color="#AAAAAA")),
+                SimpleNamespace(is_active=True, category=SimpleNamespace(color="#3366FF")),
+            ],
+        ),
+        EventDTO.model_construct(
+            occurrence_id=second,
+            location=LocationDTO(latitude=60, longitude=31),
+            tags=[],
+        ),
+    ]
+    present = AsyncMock(return_value=events)
+    monkeypatch.setattr(service, "_events", present)
+    request = DiscoveryPointsRequest(
+        viewport=viewport(), sort="distance", origin={"latitude": 61, "longitude": 31}
+    )
+
+    async def scenario():
+        complete = await service.points(request, None)
+        assert complete.complete
+        assert [point.event.occurrence_id for point in complete.items] == [first, second]
+        assert [point.border_color for point in complete.items] == ["#AAAAAA", None]
+        assert all(point.shape == "circle" for point in complete.items)
+        feed.assert_awaited_once_with(
+            "distance", request.origin, MAP_POINT_LIMIT, include_total=False,
+        )
+        present.assert_awaited_once_with([first, second], None)
+        dense = await service.points(request, None)
+        assert not dense.complete
+        assert dense.items == []
+        present.assert_awaited_once()
+
+    asyncio.run(scenario())
+
+
+def test_cell_pages_validate_independently_and_keep_cursor_context(monkeypatch):
+    first, second = uuid4(), uuid4()
+    ranked_first = {"occurrence_id": first, "rank": [-2, first.hex], "after": [2, str(first)]}
+    ranked_second = {"occurrence_id": second, "rank": [-1, second.hex], "after": [1, str(second)]}
+    repository = SimpleNamespace(
+        ranking={"origin": [60, 30]},
+        feed=AsyncMock(side_effect=[
+            ([ranked_first], None, True),
+            ([ranked_second], None, False),
+            ([ranked_first], None, True),
+            ([ranked_second], None, False),
+            ([ranked_second], None, False),
+        ]),
+    )
+    monkeypatch.setattr(discovery_service, "DiscoveryRepository", lambda *_: repository)
+    settings = Settings(_env_file=None, discovery_token_secret="discovery-unit-test-" * 3)
+    service = EventDiscoveryService(AsyncMock(), settings)
+
+    async def points(ids, _viewer):
+        return [
+            DiscoveryPoint(
+                longitude=30,
+                latitude=60,
+                event=EventDTO.model_construct(id=key, occurrence_id=key, title="Event"),
+            )
+            for key in ids
+        ]
+
+    monkeypatch.setattr(service, "_points", points)
+
+    async def scenario():
+        body = DiscoveryCellRequest(viewport=viewport(), sort="distance")
+        page1 = await service.cell(body, None)
+        assert not page1.unchanged
+        assert page1.items[0].rank == ranked_first["rank"]
+        assert page1.next_cursor is not None
+        page2 = await service.cell(body.model_copy(update={"cursor": page1.next_cursor}), None)
+        assert page2.next_cursor is None
+        assert page2.revision != page1.revision
+
+        recheck1 = await service.cell(body.model_copy(update={"revision": page1.revision}), None)
+        assert recheck1.unchanged and recheck1.items == []
+        assert recheck1.next_cursor is not None
+        page2_request = body.model_copy(update={
+            "cursor": recheck1.next_cursor, "revision": page2.revision,
+        })
+        recheck2 = await service.cell(page2_request, None)
+        assert recheck2.unchanged and recheck2.items == []
+        assert recheck2.next_cursor is None
+        (_, _, _, after), options = repository.feed.await_args
+        assert after == ranked_first["after"]
+        assert options == {
+            "ranking": repository.ranking, "include_total": False, "include_map_rank": True,
+        }
+        with pytest.raises(DiscoveryContextError):
+            await service.cell(page2_request.model_copy(update={"viewport": viewport(31)}), None)
+
+        ranked_second["rank"] = [-1.5, second.hex]
+        changed = await service.cell(page2_request, None)
+        assert not changed.unchanged
+        assert changed.revision != page2.revision
+        assert changed.items[0].event.id == second
+
+    asyncio.run(scenario())
+
+
+def test_rank_wire_keys_preserve_type_order_and_descending_timestamps():
+    ascending = SortKey(None, "text")
+    descending = SortKey(None, "datetime", descending=True)
+    assert ascending.map_rank("a") < ascending.map_rank("aя")
+    assert ascending.map_rank("я") < ascending.map_rank("😀")
+    assert descending.map_rank(datetime(2026, 12, 3, 12, tzinfo=UTC)) < descending.map_rank(
+        datetime(2026, 12, 3, 11, tzinfo=UTC)
+    )
+    assert descending.map_rank(None) is None
 
 
 def test_selection_freezes_feed_scope_but_map_follows_current_viewport(monkeypatch):

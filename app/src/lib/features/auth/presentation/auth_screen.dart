@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../design_system/app_field_frame.dart';
 import '../../../design_system/app_text_field.dart';
 import '../../../design_system/async_content.dart';
+import '../../../design_system/tab_swipe.dart';
 import 'session_provider.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -95,6 +97,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     return null;
                   },
                 ),
+                const SizedBox(height: AppFieldFrame.spacing),
                 if (register) ...[
                   AppTextField(
                     controller: _displayName,
@@ -104,12 +107,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     validator: (value) =>
                         value?.trim().isEmpty ?? true ? 'Укажите имя.' : null,
                   ),
+                  const SizedBox(height: AppFieldFrame.spacing),
                   AppTextField(
                     controller: _email,
                     enabled: !_busy,
                     keyboardType: TextInputType.emailAddress,
                     label: 'Почта (необязательно)',
                   ),
+                  const SizedBox(height: AppFieldFrame.spacing),
                 ],
                 AppTextField(
                   controller: _password,
@@ -126,7 +131,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   },
                   onSubmitted: (_) => _submit(),
                 ),
-                if (_error case final error?) Text(error),
+                const SizedBox(height: AppFieldFrame.spacing),
+                if (_error case final error?) ...[
+                  Text(error),
+                  const SizedBox(height: AppFieldFrame.spacing),
+                ],
                 FilledButton(
                   onPressed: _busy ? null : _submit,
                   child: Text(
@@ -169,9 +178,11 @@ class LoginPrompt extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(message, textAlign: TextAlign.center),
-          FilledButton(
-            onPressed: () => context.pushNamed('login'),
-            child: const Text('Войти'),
+          TabSwipeBoundary(
+            child: FilledButton(
+              onPressed: () => context.pushNamed('login'),
+              child: const Text('Войти'),
+            ),
           ),
         ],
       ),

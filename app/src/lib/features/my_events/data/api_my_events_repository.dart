@@ -43,4 +43,16 @@ class ApiMyEventsRepository implements MyEventsRepository {
       method: enabled ? 'PUT' : 'DELETE',
     ) as Json,
   );
+
+  @override
+  Future<Event> setDismissed(
+    String userId,
+    String eventId,
+    bool enabled,
+  ) async => decodeEvent(
+    await _api.request(
+      '/users/$userId/dismissed/$eventId',
+      method: enabled ? 'PUT' : 'DELETE',
+    ) as Json,
+  );
 }

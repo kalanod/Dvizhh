@@ -126,8 +126,8 @@ def test_bootstrap_nearest_uses_shared_visibility_filters_and_personal_exclusion
         for status in ("DRAFT", "CANCELLED"):
             hidden, _ = await catalog.event(organizer, (topic,), title="#поход", point=(60, 30))
             (await catalog.session.get(Event, hidden)).status = status
-        private, _ = await catalog.event(organizer, (topic,), title="#поход", point=(60, 30))
-        (await catalog.session.get(Event, private)).visibility = "PRIVATE"
+        unlisted, _ = await catalog.event(organizer, (topic,), title="#поход", point=(60, 30))
+        (await catalog.session.get(Event, unlisted)).visibility = "UNLISTED"
         expired, occurrence_id = await catalog.event(
             organizer, (topic,), title="#поход", point=(60, 30),
         )
@@ -259,15 +259,14 @@ def test_discovery_postgis_counts_clusters_filters_recurrence_and_keyset(sort):
                         location_id=location.id,
                         published_at=now if index % 3 else None,
                     )
-                    # Four exclusions: draft, private, expired, unknown coordinates.
+                    # Four exclusions: draft, unlisted, expired, unknown coordinates.
                     if index == 160:
                         event.status = "DRAFT"
                     if index == 1:
                         event.price_type = "PAID"
-                        event.price_min = 10
-                        event.currency = "RUB"
+                        event.price = 10
                     if index == 161:
-                        event.visibility = "PRIVATE"
+                        event.visibility = "UNLISTED"
                     if index == 163:
                         location.latitude = None
                         location.longitude = None

@@ -19,67 +19,54 @@ class EventOrganizer extends ConsumerWidget {
     if (account == null || account.id != event.organizerId) {
       return const SizedBox.shrink();
     }
-    final changesAllowed =
-        event.status == 'DRAFT' || event.status == 'PUBLISHED';
+    if (event.status != 'PUBLISHED') return const SizedBox.shrink();
     return Wrap(
       spacing: 8,
       children: [
-        if (changesAllowed)
-          TextButton(
+        if (event.joinPolicy != 'EXTERNAL')
+          TextButton.icon(
             onPressed: () => context.pushNamed(
-              'editEvent',
+              'sendInvites',
               pathParameters: {'id': event.id},
             ),
-            child: Text(
-              event.status == 'DRAFT' ? 'Открыть черновик' : 'Редактировать',
-            ),
+            icon: const Icon(Icons.mail_outline_rounded),
+            label: const Text('Приглашения на событие'),
           ),
-        if (event.status == 'PUBLISHED') ...[
-          if (event.joinPolicy != 'EXTERNAL')
-            TextButton(
-              onPressed: () => context.pushNamed(
-                'sendInvites',
-                pathParameters: {'id': event.id},
-              ),
-              child: const Text('Приглашения на событие'),
-            ),
-          TextButton(
-            onPressed: () => context.pushNamed(
-              'eventRequests',
-              pathParameters: {'id': event.id},
-            ),
-            child: const Text('Участники и заявки'),
+        TextButton.icon(
+          onPressed: () => context.pushNamed(
+            'eventRequests',
+            pathParameters: {'id': event.id},
           ),
-          ActionButton(
-            label: 'Отменить событие',
-            action: () async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Отменить событие?'),
-                  content: const Text(
-                    'Участники получат уведомление об отмене.',
+          icon: const Icon(Icons.people_outline_rounded),
+          label: const Text('Участники и заявки'),
+        ),
+        ActionButton(
+          label: 'Отменить событие',
+          action: () async {
+            final confirmed = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Отменить событие?'),
+                content: const Text('Участники получат уведомление об отмене.'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Назад'),
                   ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Назад'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Отменить событие'),
-                    ),
-                  ],
-                ),
-              );
-              if (!context.mounted || confirmed != true) return;
-              await ref.read(eventEditorProvider).cancel(event.id, account.id);
-              if (context.mounted) {
-                refreshEventEditorData(ref, event.id, account.id);
-              }
-            },
-          ),
-        ],
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Отменить событие'),
+                  ),
+                ],
+              ),
+            );
+            if (!context.mounted || confirmed != true) return;
+            await ref.read(eventEditorProvider).cancel(event.id, account.id);
+            if (context.mounted) {
+              refreshEventEditorData(ref, event.id, account.id);
+            }
+          },
+        ),
       ],
     );
   }

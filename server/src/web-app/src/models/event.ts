@@ -4,8 +4,8 @@ import type { EventTag } from "./tag";
 export type EventFormat = "OFFLINE" | "ONLINE" | "HYBRID";
 export type EventPriceType = "FREE" | "PAID";
 export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED" | "ARCHIVED";
-export type EventVisibility = "PUBLIC" | "FRIENDS" | "UNLISTED" | "PRIVATE";
-export type EventJoinPolicy = "OPEN" | "REQUEST" | "INVITE_ONLY" | "EXTERNAL";
+export type EventVisibility = "PUBLIC" | "FRIENDS" | "UNLISTED";
+export type EventJoinPolicy = "OPEN" | "REQUEST" | "EXTERNAL";
 export type ParticipationStatus = "REQUESTED" | "GOING" | "REJECTED" | "CANCELLED";
 
 export interface EventPersonalState {
@@ -40,9 +40,8 @@ export interface DvizhEvent {
     online_url: string | null;
     registration_url: string | null;
     price_type: EventPriceType;
-    price_min: string | null;
-    price_max: string | null;
-    currency: string | null;
+    price: string;
+    currency: "RUB";
     capacity: number | null;
     participants_count: number;
     status: EventStatus;
@@ -77,9 +76,7 @@ export interface EventInput {
     location: EventLocationInput | null;
     online_url: string | null;
     registration_url: string | null;
-    price_min: string | null;
-    price_max: string | null;
-    currency: string;
+    price: string;
     capacity: number | null;
     visibility: EventVisibility;
     join_policy: EventJoinPolicy;

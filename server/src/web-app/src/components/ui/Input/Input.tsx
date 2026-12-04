@@ -181,7 +181,7 @@ const PasswordPeek = ({ revealed, onReveal, disabled }: PasswordPeekProps) => {
 interface SelectProps<T extends string> extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "onChange" | "value"> {
     value: T;
     onChange: (value: T) => void;
-    options: Record<T, string>;
+    options: Partial<Record<T, string>>;
 }
 
 export const Select = <T extends string>({ value, onChange, options, className = "", ...rest }: SelectProps<T>) => (

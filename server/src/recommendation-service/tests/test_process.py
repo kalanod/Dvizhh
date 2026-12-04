@@ -99,12 +99,12 @@ def test_server_process_serves_paginated_recommendations_and_stops_cleanly(
         finally:
             await connection.close()
 
-    async def make_private(ids: list[UUID]) -> None:
+    async def make_unlisted(ids: list[UUID]) -> None:
         hidden_ids.update(ids)
         connection = await asyncpg.connect(integration_databases.source_admin_url, timeout=5)
         try:
             await connection.execute(
-                "UPDATE events SET visibility = 'PRIVATE' WHERE id = ANY($1::uuid[])", ids
+                "UPDATE events SET visibility = 'UNLISTED' WHERE id = ANY($1::uuid[])", ids
             )
         finally:
             await connection.close()
@@ -180,7 +180,7 @@ def test_server_process_serves_paginated_recommendations_and_stops_cleanly(
 
             first, second = pages[:2]
             hidden_id = second.items[5].item_id
-            asyncio.run(make_private([UUID(hidden_id)]))
+            asyncio.run(make_unlisted([UUID(hidden_id)]))
             request.page_token = first.next_page_token
             filtered = stub.GetRecommendations(request, timeout=5)
             assert [item.item_id for item in filtered.items] == [
@@ -189,7 +189,7 @@ def test_server_process_serves_paginated_recommendations_and_stops_cleanly(
             assert filtered.next_page_token == second.next_page_token
             assert stub.GetRecommendations(request, timeout=5) == filtered
 
-            asyncio.run(make_private([UUID(item.item_id) for item in first.items]))
+            asyncio.run(make_unlisted([UUID(item.item_id) for item in first.items]))
             request.ClearField("page_token")
             empty = stub.GetRecommendations(request, timeout=5)
             assert not empty.items

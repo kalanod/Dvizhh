@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../domain/event.dart';
+import 'event_tag_dto.dart';
 
 class EventDto {
   const EventDto(this.json);
@@ -20,15 +21,7 @@ class EventDto {
       allDay: json['is_all_day'] as bool,
       format: json['format'] as String,
       place: place == null ? null : decodeEventPlace(place),
-      tags: List.unmodifiable(
-        decodeList(
-          json['tags'],
-          (tag) => (
-            id: tag['id'] as String,
-            label: (tag['label'] ?? tag['name']) as String,
-          ),
-        ),
-      ),
+      tags: List.unmodifiable(decodeList(json['tags'], decodeEventTag)),
       coverUrl: json['cover_url'] as String?,
       coverMediaId: json['cover_media_id'] as String?,
       status: json['status'] as String,
@@ -40,9 +33,8 @@ class EventDto {
       participantsCount: json['participants_count'] as int,
       onlineUrl: json['online_url'] as String?,
       registrationUrl: json['registration_url'] as String?,
-      priceMin: json['price_min']?.toString(),
-      priceMax: json['price_max']?.toString(),
-      currency: json['currency'] as String?,
+      priceType: json['price_type'] as String,
+      price: json['price'] as String,
       capacity: json['capacity'] as int?,
     );
   }

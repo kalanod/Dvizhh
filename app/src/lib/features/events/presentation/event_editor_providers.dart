@@ -8,6 +8,7 @@ import '../data/api_event_editor_repository.dart';
 import '../domain/event.dart';
 import '../domain/event_editor.dart';
 import 'event_providers.dart';
+import 'map/map_point_providers.dart';
 
 final eventEditorProvider = Provider<EventEditorRepository>((ref) {
   return ApiEventEditorRepository(ref.watch(apiClientProvider));
@@ -22,8 +23,8 @@ final eventParticipantsProvider = FutureProvider.autoDispose.family((
 
 void refreshEventEditorData(WidgetRef ref, String id, String userId) {
   ref.invalidate(eventDetailProvider(id));
+  ref.read(mapPointCacheProvider).expire();
   ref.invalidate(eventFeedProvider);
-  ref.invalidate(allEventFeedProvider);
   ref.invalidate(
     personalEventsProvider((userId: userId, list: PersonalEventList.organized)),
   );

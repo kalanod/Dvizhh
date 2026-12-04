@@ -1,7 +1,7 @@
 import '../../events/domain/event.dart';
 
 enum PersonalEventList {
-  favorites('Сохранённые'),
+  favorites('Избранное'),
   participating('Участвую'),
   requested('Заявки'),
   organized('Организую'),
@@ -19,4 +19,5 @@ abstract interface class MyEventsRepository {
     int limit = 20,
   });
   Future<Event> setFavorite(String userId, String eventId, bool enabled);
+  Future<Event> setDismissed(String userId, String eventId, bool enabled);
 }

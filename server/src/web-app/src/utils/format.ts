@@ -9,15 +9,13 @@ export const FORMAT_LABELS: Record<EventFormat, string> = {
 export const JOIN_POLICY_LABELS: Record<EventJoinPolicy, string> = {
     OPEN: "Свободный вход",
     REQUEST: "По заявке",
-    INVITE_ONLY: "По приглашению",
     EXTERNAL: "Регистрация на сайте",
 };
 
 export const VISIBILITY_LABELS: Record<EventVisibility, string> = {
     PUBLIC: "Всем — в общей ленте",
     FRIENDS: "Только друзьям",
-    UNLISTED: "По прямой ссылке",
-    PRIVATE: "Только приглашённым",
+    UNLISTED: "По приглашению",
 };
 
 export const PARTICIPATION_LABELS: Record<ParticipationStatus, string> = {
@@ -49,9 +47,7 @@ const CHANGED_FIELD_LABELS: Record<string, string> = {
     online_url: "ссылка на трансляцию",
     registration_url: "ссылка на регистрацию",
     price_type: "стоимость",
-    price_min: "стоимость",
-    price_max: "стоимость",
-    currency: "стоимость",
+    price: "стоимость",
     capacity: "число мест",
     visibility: "видимость",
     join_policy: "правила участия",
@@ -118,12 +114,11 @@ export const formatJoinedAt = (iso: string) =>
 const money = (value: string, currency: string) =>
     new Intl.NumberFormat("ru-RU", { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(value));
 
-export const formatPrice = (event: Pick<DvizhEvent, "price_type" | "price_min" | "currency">) => {
-    if (event.price_type === "FREE" || !event.price_min) {
+export const formatPrice = (event: Pick<DvizhEvent, "price_type" | "price" | "currency">) => {
+    if (event.price_type === "FREE") {
         return "Бесплатно";
     }
-    const currency = event.currency ?? "RUB";
-    return money(event.price_min, currency);
+    return money(event.price, event.currency);
 };
 
 export const formatLocationLabel = (location: EventLocation | null): string => {

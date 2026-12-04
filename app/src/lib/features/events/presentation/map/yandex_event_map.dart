@@ -1,27 +1,43 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yandex_maps_mapkit_lite/image.dart' as map_image;
 import 'package:yandex_maps_mapkit_lite/mapkit.dart' as ya;
 import 'package:yandex_maps_mapkit_lite/mapkit_factory.dart';
 import 'package:yandex_maps_mapkit_lite/yandex_map.dart';
 
+import '../../../../core/platform/device_location.dart';
 import '../../domain/event_repository.dart';
+import '../discovery_options.dart';
 import 'event_map_surface.dart';
+import 'map_cover_media.dart';
+import 'map_marker_icon.dart';
+import 'map_user_dot.dart';
 
-class YandexEventMap extends StatefulWidget {
-  const YandexEventMap({super.key, required this.surface});
+class YandexEventMap extends ConsumerStatefulWidget {
+  const YandexEventMap({
+    super.key,
+    required this.surface,
+    required this.userLocation,
+  });
 
   final MapSurfaceState surface;
+  final ValueListenable<DeviceCoordinates?> userLocation;
 
   @override
-  State<YandexEventMap> createState() => _YandexEventMapState();
+  ConsumerState<YandexEventMap> createState() => _YandexEventMapState();
 }
 
-typedef _MarkerPaint = ({Color fill, Color ink, Color rim, String? count});
+typedef _MarkerPaint = ({
+  MapMarkerAppearance appearance,
+  Uint8List? bytes,
+  double pixelRatio,
+});
 
-class _YandexEventMapState extends State<YandexEventMap>
+class _YandexEventMapState extends ConsumerState<YandexEventMap>
     with WidgetsBindingObserver
     implements
         ya.MapCameraListener,
@@ -30,35 +46,59 @@ class _YandexEventMapState extends State<YandexEventMap>
         ya.MapSizeChangedListener {
   ya.MapWindow? _window;
   ya.MapObjectCollection? _markers;
+  ya.MapObjectCollection? _userLocationLayer;
+  ya.PlacemarkMapObject? _userPlacemark;
+  DeviceCoordinates? _shownUserPosition;
+  ({MapUserDotStyle style, double pixelRatio})? _userDotPaint;
+  map_image.ImageProvider? _userDotImage;
   final _objects = <String, ya.PlacemarkMapObject>{};
   final _visible = <String, EventMarker>{};
   final _lastPaint = <String, _MarkerPaint>{};
+  final _markerPoses = <String, MapMarkerPose>{};
+  Set<String> _animatedIds = const {};
   final _images = <_MarkerPaint, map_image.ImageProvider>{};
+  Map<String, Uint8List?> _markerMedia = const {};
   bool _interactive = false;
+  Brightness? _mapBrightness;
   bool _started = false;
   bool _viewportScheduled = false;
+  bool _publishSettled = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.surface.cameraTarget.addListener(_move);
+    widget.userLocation.addListener(_renderUserLocation);
+    widget.surface.markerMotion.addListener(_applyMarkerMotion);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _interactive = TickerMode.valuesOf(context).enabled;
+    final window = _window;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    if (window != null && window.isValid()) _placeLogo(window.map, bottom);
+    _renderUserLocation();
     _updateLifecycle();
-    _renderMarkers();
   }
 
   @override
   void didUpdateWidget(covariant YandexEventMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(widget.surface.markers, oldWidget.surface.markers) ||
-        widget.surface.selectedMarkerId != oldWidget.surface.selectedMarkerId) {
-      _renderMarkers();
+    if (oldWidget.surface.markerMotion != widget.surface.markerMotion) {
+      oldWidget.surface.markerMotion.removeListener(_applyMarkerMotion);
+      widget.surface.markerMotion.addListener(_applyMarkerMotion);
+    }
+    if (oldWidget.surface.holdingPreview != widget.surface.holdingPreview) {
+      final window = _window;
+      if (window != null && window.isValid()) _syncMapGestures(window.map);
+    }
+    if (oldWidget.userLocation != widget.userLocation) {
+      oldWidget.userLocation.removeListener(_renderUserLocation);
+      widget.userLocation.addListener(_renderUserLocation);
+      _renderUserLocation();
     }
   }
 
@@ -75,7 +115,7 @@ class _YandexEventMapState extends State<YandexEventMap>
     _started = next;
     if (next) {
       mapkit.onStart();
-      _scheduleViewport();
+      _scheduleViewport(settled: true);
     } else {
       mapkit.onStop();
     }
@@ -85,6 +125,8 @@ class _YandexEventMapState extends State<YandexEventMap>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.surface.cameraTarget.removeListener(_move);
+    widget.surface.markerMotion.removeListener(_applyMarkerMotion);
+    widget.userLocation.removeListener(_renderUserLocation);
     final window = _window;
     if (window != null && window.isValid()) {
       window.removeSizeChangedListener(this);
@@ -99,6 +141,7 @@ class _YandexEventMapState extends State<YandexEventMap>
   void _onCreated(ya.MapWindow window) {
     if (!mounted) return;
     _window = window;
+    _mapBrightness = null;
     final map = window.map;
     map
       ..rotateGesturesEnabled = false
@@ -108,6 +151,34 @@ class _YandexEventMapState extends State<YandexEventMap>
       ..setMapStyle('[{"elements":"geometry","stylers":{"saturation":-0.35}}]')
       ..addCameraListener(this)
       ..addInputListener(this);
+    _syncMapGestures(map);
+    _placeLogo(map, MediaQuery.paddingOf(context).bottom);
+    window.addSizeChangedListener(this);
+    _objects.clear();
+    _visible.clear();
+    _lastPaint.clear();
+    _markerPoses.clear();
+    _animatedIds = const {};
+    _markers = map.mapObjects.addCollection();
+    _userLocationLayer = map.mapObjects.addCollection()..zIndex = 3;
+    _userPlacemark = null;
+    _shownUserPosition = null;
+    _renderUserLocation();
+    final target =
+        widget.surface.cameraTarget.value ?? widget.surface.initialCamera;
+    map.move(_cameraPosition(target));
+    _renderMarkers();
+    _scheduleViewport(settled: true);
+  }
+
+  void _syncMapGestures(ya.Map map) {
+    final enabled = !widget.surface.holdingPreview;
+    map
+      ..scrollGesturesEnabled = enabled
+      ..zoomGesturesEnabled = enabled;
+  }
+
+  void _placeLogo(ya.Map map, double bottom) {
     map.logo
       ..setAlignment(
         const ya.LogoAlignment(
@@ -116,15 +187,11 @@ class _YandexEventMapState extends State<YandexEventMap>
         ),
       )
       ..setPadding(
-        const ya.LogoPadding(horizontalPadding: 16, verticalPadding: 12),
+        ya.LogoPadding(
+          horizontalPadding: 16,
+          verticalPadding: 12 + bottom.round(),
+        ),
       );
-    window.addSizeChangedListener(this);
-    _markers = map.mapObjects.addCollection();
-    final target =
-        widget.surface.cameraTarget.value ?? widget.surface.initialCamera;
-    map.move(_cameraPosition(target));
-    _renderMarkers();
-    _scheduleViewport();
   }
 
   ya.CameraPosition _cameraPosition(MapCameraTarget target) =>
@@ -168,7 +235,18 @@ class _YandexEventMapState extends State<YandexEventMap>
         );
       }
     }
-    map.move(position, animation: const ya.Animation(duration: 0.3));
+    map.move(
+      position,
+      animation: switch (target.animated) {
+        true => const ya.Animation(
+          type: ya.AnimationType.Smooth,
+          duration:
+              mapCameraAnimationMilliseconds / Duration.millisecondsPerSecond,
+        ),
+        false => const ya.Animation(),
+        null => const ya.Animation(duration: .3),
+      },
+    );
   }
 
   @override
@@ -178,15 +256,16 @@ class _YandexEventMapState extends State<YandexEventMap>
     ya.CameraUpdateReason cameraUpdateReason,
     bool finished,
   ) {
-    if (finished) _scheduleViewport();
+    _scheduleViewport(settled: finished);
   }
 
   @override
   void onMapWindowSizeChanged(ya.MapWindow window, int width, int height) {
-    if (width > 0 && height > 0) _scheduleViewport();
+    if (width > 0 && height > 0) _scheduleViewport(settled: true);
   }
 
-  void _scheduleViewport() {
+  void _scheduleViewport({required bool settled}) {
+    _publishSettled = settled;
     if (_viewportScheduled) return;
     _viewportScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -203,7 +282,7 @@ class _YandexEventMapState extends State<YandexEventMap>
       final map = window.map;
       final camera = map.cameraPosition;
       final bounds = ya.VisibleRegionUtils.getBounds(map.visibleRegion);
-      widget.surface.onViewport((
+      final viewport = (
         west: normalizeLongitude(bounds.southWest.longitude),
         east: normalizeLongitude(bounds.northEast.longitude),
         south: bounds.southWest.latitude.clamp(-90.0, 90.0),
@@ -211,23 +290,119 @@ class _YandexEventMapState extends State<YandexEventMap>
         latitude: camera.target.latitude,
         longitude: normalizeLongitude(camera.target.longitude),
         zoom: camera.zoom,
-      ));
+      );
+      widget.surface.onCameraFrame(viewport, _offsetFromCenter);
+      if (_publishSettled) widget.surface.onViewport(viewport);
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
-  void onMapTap(ya.Map map, ya.Point point) => widget.surface.onMapTap();
+  void onMapTap(ya.Map map, ya.Point point) {
+    if (!widget.surface.holdingPreview) widget.surface.onMapTap();
+  }
 
   @override
   void onMapLongTap(ya.Map map, ya.Point point) {}
+
+  EventMarker? _hitTestMarker(Offset position) {
+    final window = _window;
+    if (window == null || !window.isValid()) return null;
+
+    final scale = window.scaleFactor;
+    if (scale <= 0) return null;
+    return nearestHoldMarker(widget.surface, position, mapMarkerSize / 2, (
+      marker,
+    ) {
+      final pose =
+          widget.surface.markerMotion.value.poses[marker.id] ??
+          markerPose(marker);
+      return _project(window, scale, (
+        latitude: pose.latitude,
+        longitude: pose.longitude,
+      ));
+    });
+  }
+
+  GeoPoint? _pointAt(Offset position) {
+    final window = _window;
+    if (window == null || !window.isValid()) return null;
+    final scale = window.scaleFactor;
+    if (scale <= 0) return null;
+    final point = window.screenToWorld(
+      ya.ScreenPoint(x: position.dx * scale, y: position.dy * scale),
+    );
+    return point == null
+        ? null
+        : (
+            latitude: point.latitude,
+            longitude: normalizeLongitude(point.longitude),
+          );
+  }
+
+  Offset? _offsetFromCenter(GeoPoint point) {
+    final window = _window;
+    if (!mounted || window == null || !window.isValid()) return null;
+    final scale = window.scaleFactor;
+    if (scale <= 0) return null;
+    final position = _project(window, scale, point);
+    if (position == null) return null;
+    final center = window.map.cameraPosition.target;
+    final projectedCenter = _project(window, scale, (
+      latitude: center.latitude,
+      longitude: center.longitude,
+    ));
+    return projectedCenter == null ? null : position - projectedCenter;
+  }
+
+  Offset? _project(ya.MapWindow window, double scale, GeoPoint coords) {
+    final point = window.worldToScreen(
+      ya.Point(latitude: coords.latitude, longitude: coords.longitude),
+    );
+    return point == null ? null : Offset(point.x / scale, point.y / scale);
+  }
 
   @override
   bool onMapObjectTap(ya.MapObject object, ya.Point point) {
     final marker = _visible[object.userData];
     if (marker == null) return false;
-    widget.surface.onMarkerTap(marker);
+    if (!widget.surface.holdingPreview) widget.surface.onMarkerTap(marker);
     return true;
+  }
+
+  void _renderUserLocation() {
+    final layer = _userLocationLayer;
+    if (layer == null || !layer.isValid()) return;
+
+    final position = widget.userLocation.value;
+    final previous = _userPlacemark;
+    if (position == null) {
+      if (previous != null) layer.remove(previous);
+      _userPlacemark = null;
+      _shownUserPosition = null;
+      return;
+    }
+
+    final paint = (
+      style: mapUserDotStyle(Theme.of(context).colorScheme),
+      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+    );
+    final needsImage = _userDotPaint != paint;
+    if (needsImage) {
+      _userDotPaint = paint;
+      _userDotImage = map_image.ImageProvider(
+        () => drawNativeUserDot(paint.style, pixelRatio: paint.pixelRatio),
+      );
+    }
+    final marker = _userPlacemark ??= layer.addPlacemark();
+    if (previous == null || needsImage) marker.setIcon(_userDotImage!);
+    if (_shownUserPosition != position) {
+      marker.geometry = ya.Point(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+      _shownUserPosition = position;
+    }
   }
 
   void _renderMarkers() {
@@ -235,89 +410,122 @@ class _YandexEventMapState extends State<YandexEventMap>
     if (collection == null || !collection.isValid()) return;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    _window!.map.nightModeEnabled = theme.brightness == Brightness.dark;
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    if (_mapBrightness != theme.brightness) {
+      _mapBrightness = theme.brightness;
+      _window!.map.nightModeEnabled = theme.brightness == Brightness.dark;
+    }
+    final surface = widget.surface;
+    final motion = surface.markerMotion.value;
+    _visible
+      ..clear()
+      ..addEntries(
+        surface.markers.map((marker) => MapEntry(marker.id, marker)),
+      );
     final markers = {
-      for (final marker in widget.surface.markers) marker.id: marker,
+      for (final exit in motion.exiting.values) exit.marker.id: exit.marker,
+      ..._visible,
     };
     for (final id
         in _objects.keys.where((id) => !markers.containsKey(id)).toList()) {
-      collection.remove(_objects.remove(id)!);
-      _visible.remove(id);
-      _lastPaint.remove(id);
+      _removeMarker(collection, id);
     }
     for (final marker in markers.values) {
-      final previous = _visible[marker.id];
+      final id = marker.id;
+      final active = _visible.containsKey(id);
       final object = _objects.putIfAbsent(
-        marker.id,
+        id,
         () => collection.addPlacemark()
-          ..userData = marker.id
+          ..userData = id
           ..addTapListener(this),
       );
-      if (previous?.latitude != marker.latitude ||
-          previous?.longitude != marker.longitude) {
-        object.geometry = ya.Point(
-          latitude: marker.latitude,
-          longitude: marker.longitude,
-        );
-      }
-      final selected = marker.id == widget.surface.selectedMarkerId;
+      _setMarkerPose(id, object, motion.poses[id] ?? markerPose(marker));
+      final selected = active && id == surface.selectedMarkerId;
+      object.zIndex = active ? (selected ? 2 : 1) : 0;
+      if (!active && _lastPaint.containsKey(id)) continue;
+      final style = active
+          ? surface.markerStyles[id]
+          : motion.exiting[id]?.style;
       final paint = (
-        fill: selected ? colors.tertiary : colors.primary,
-        ink: selected ? colors.onTertiary : colors.onPrimary,
-        rim: colors.surface,
-        count: marker.eventId == null ? clusterCount(marker.count) : null,
+        appearance: markerAppearance(colors, marker, style, selected: selected),
+        bytes: _markerMedia[style?.imageUrl],
+        pixelRatio: pixelRatio,
       );
-      if (_lastPaint[marker.id] != paint) {
-        object.zIndex = selected ? 2 : 1;
-        object.setIcon(
-          _images.putIfAbsent(
-            paint,
-            () => map_image.ImageProvider(() => _drawMarker(paint)),
-          ),
-        );
-        _lastPaint[marker.id] = paint;
-      }
-      _visible[marker.id] = marker;
+      if (_lastPaint[id] == paint) continue;
+      final image =
+          _images.remove(paint) ??
+          map_image.ImageProvider(
+            () => drawNativeMarker(
+              paint.appearance,
+              paint.bytes,
+              pixelRatio: paint.pixelRatio,
+            ),
+          );
+      _images[paint] = image;
+      if (_images.length > 96) _images.remove(_images.keys.first);
+      object.setIcon(image);
+      _lastPaint[id] = paint;
     }
+    _animatedIds = motion.poses.keys.toSet();
   }
 
-  Future<ui.Image> _drawMarker(_MarkerPaint paint) async {
-    const size = 48.0;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    const center = Offset(size / 2, size / 2);
-    canvas.drawCircle(
-      center.translate(0, 2),
-      21,
-      Paint()..color = const Color(0x33000000),
-    );
-    canvas.drawCircle(center, 21, Paint()..color = paint.rim);
-    canvas.drawCircle(center, 18.5, Paint()..color = paint.fill);
-
-    final icon = Icons.place_rounded;
-    final label = TextPainter(
-      text: TextSpan(
-        text: paint.count ?? String.fromCharCode(icon.codePoint),
-        style: TextStyle(
-          color: paint.ink,
-          fontSize: paint.count == null ? 23 : 15,
-          fontWeight: paint.count == null ? null : FontWeight.w700,
-          fontFamily: paint.count == null ? icon.fontFamily : null,
-          package: paint.count == null ? icon.fontPackage : null,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    label.paint(canvas, center - Offset(label.width / 2, label.height / 2));
-    label.dispose();
-    final picture = recorder.endRecording();
-    try {
-      return await picture.toImage(size.toInt(), size.toInt());
-    } finally {
-      picture.dispose();
+  void _applyMarkerMotion() {
+    final collection = _markers;
+    if (collection == null || !collection.isValid()) return;
+    final motion = widget.surface.markerMotion.value;
+    for (final id in {..._animatedIds, ...motion.poses.keys}) {
+      final object = _objects[id];
+      if (object == null) continue;
+      final marker = _visible[id] ?? motion.exiting[id]?.marker;
+      if (marker == null) {
+        _removeMarker(collection, id);
+      } else {
+        _setMarkerPose(id, object, motion.poses[id] ?? markerPose(marker));
+      }
     }
+    _animatedIds = motion.poses.keys.toSet();
+  }
+
+  void _setMarkerPose(
+    String id,
+    ya.PlacemarkMapObject object,
+    MapMarkerPose pose,
+  ) {
+    final previous = _markerPoses[id];
+    if (previous?.latitude != pose.latitude ||
+        previous?.longitude != pose.longitude) {
+      object.geometry = ya.Point(
+        latitude: pose.latitude,
+        longitude: pose.longitude,
+      );
+    }
+    if (previous?.opacity != pose.opacity) object.opacity = pose.opacity;
+    _markerPoses[id] = pose;
+  }
+
+  void _removeMarker(ya.MapObjectCollection collection, String id) {
+    collection.remove(_objects.remove(id)!);
+    _markerPoses.remove(id);
+    _lastPaint.remove(id);
   }
 
   @override
-  Widget build(BuildContext context) => YandexMap(onMapCreated: _onCreated);
+  Widget build(BuildContext context) {
+    _markerMedia = {
+      for (final url
+          in widget.surface.markerStyles.values
+              .map((style) => style.imageUrl)
+              .whereType<String>()
+              .toSet())
+        url: ref.watch(mapCoverMediaProvider(url)).asData?.value,
+    };
+    _renderMarkers();
+    return MapHoldDetector(
+      hitTest: _hitTestMarker,
+      pointAt: _pointAt,
+      onMapHold: widget.surface.onMapHold,
+      onMarkerHold: widget.surface.onMarkerHold,
+      child: YandexMap(onMapCreated: _onCreated),
+    );
+  }
 }

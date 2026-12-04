@@ -7,6 +7,9 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .event import EventDTO, EventSort
+from .tag import Color
+
+MAP_POINT_LIMIT = 200
 
 
 class DiscoveryModel(BaseModel):
@@ -72,6 +75,40 @@ class DiscoveryRequest(DiscoveryModel):
     cursor: str | None = Field(default=None, max_length=16000)
     limit: int = Field(default=20, ge=1, le=50)
     include_map: bool = True
+
+
+class DiscoveryPointsRequest(DiscoveryModel):
+    filters: DiscoveryFilters = Field(default_factory=DiscoveryFilters)
+    viewport: MapViewport
+    sort: EventSort = "novelty"
+    origin: MapPoint | None = None
+
+
+class DiscoveryPoint(MapPoint):
+    event: EventDTO
+    border_color: Color | None = None
+    shape: Literal["circle"] = "circle"
+
+
+class DiscoveryPointsResponse(DiscoveryModel):
+    items: list[DiscoveryPoint] = Field(max_length=MAP_POINT_LIMIT)
+    complete: bool
+
+
+class DiscoveryCellRequest(DiscoveryPointsRequest):
+    revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    cursor: str | None = Field(default=None, max_length=16000)
+
+
+class DiscoveryCellPoint(DiscoveryPoint):
+    rank: list[int | float | str | None]
+
+
+class DiscoveryCellResponse(DiscoveryModel):
+    items: list[DiscoveryCellPoint] = Field(max_length=MAP_POINT_LIMIT)
+    revision: str
+    unchanged: bool
+    next_cursor: str | None = None
 
 
 class DiscoveryBootstrapRequest(DiscoveryModel):

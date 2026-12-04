@@ -7,6 +7,9 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/media/media_upload.dart';
 import '../../../core/platform/device_location.dart';
+import '../../../design_system/app_date.dart';
+import '../../../design_system/app_dropdown_field.dart';
+import '../../../design_system/app_field_frame.dart';
 import '../../../design_system/app_segmented_control.dart';
 import '../../../design_system/app_text_field.dart';
 import '../../../design_system/async_content.dart';
@@ -14,7 +17,8 @@ import '../../auth/presentation/auth_screen.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../domain/event.dart';
 import '../domain/event_editor.dart';
-import 'event_card.dart';
+import 'event_hero_cover.dart';
+import 'event_tag_category_label.dart';
 import 'event_editor_providers.dart';
 import 'event_providers.dart';
 import 'event_time.dart';
@@ -31,8 +35,9 @@ final _editorZoneProvider = FutureProvider.autoDispose<String>((ref) async {
 });
 
 class EventEditorScreen extends ConsumerWidget {
-  const EventEditorScreen({super.key, this.id});
+  const EventEditorScreen({super.key, this.id, this.initialPlace});
   final String? id;
+  final EventPlace? initialPlace;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
@@ -70,6 +75,7 @@ class EventEditorScreen extends ConsumerWidget {
             key: ValueKey(account.id),
             actorId: account.id,
             timezone: zone,
+            initialPlace: initialPlace,
           ),
         );
       },
@@ -83,36 +89,39 @@ class _EditorForm extends ConsumerStatefulWidget {
     required this.actorId,
     required this.timezone,
     this.initial,
+    this.initialPlace,
   });
   final String actorId, timezone;
   final Event? initial;
+  final EventPlace? initialPlace;
 
   @override
   ConsumerState<_EditorForm> createState() => _EditorFormState();
 }
 
 class _EditorFormState extends ConsumerState<_EditorForm> {
+  static const _formats = {'OFFLINE': 'Очное', 'ONLINE': 'Онлайн'};
+
   final _form = GlobalKey<FormState>();
   late final _title = TextEditingController(text: widget.initial?.title);
   late final _description = TextEditingController(
     text: widget.initial?.description,
   );
-  late final _place = TextEditingController(text: widget.initial?.place?.label);
+  late final _place = TextEditingController(text: _resolved?.label);
   late final _online = TextEditingController(text: widget.initial?.onlineUrl);
   late final _registration = TextEditingController(
     text: widget.initial?.registrationUrl,
   );
-  late final _price = TextEditingController(text: widget.initial?.priceMin);
-  late final _priceMax = TextEditingController(text: widget.initial?.priceMax);
-  late final _currency = TextEditingController(
-    text: widget.initial?.currency ?? 'RUB',
+  late final _price = TextEditingController(
+    text: widget.initial?.priceType == 'PAID' ? widget.initial?.price : null,
   );
   late final _capacity = TextEditingController(
     text: widget.initial?.capacity?.toString(),
   );
   late final _tags =
       widget.initial?.tags.map((tag) => tag.id).toSet() ?? <String>{};
-  late EventPlace? _resolved = widget.initial?.place;
+  late EventPlace? _pinnedPlace = widget.initialPlace;
+  late EventPlace? _resolved = widget.initial?.place ?? _pinnedPlace;
   late DateTime _start = _local(
     widget.initial?.startsAt ?? DateTime.now().add(const Duration(days: 1)),
   );
@@ -120,7 +129,10 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       ? null
       : _local(widget.initial!.endsAt!);
   late bool _allDay = widget.initial?.allDay ?? false;
-  late String _format = widget.initial?.format ?? 'OFFLINE';
+  late String? _format =
+      _formats.containsKey(widget.initial?.format ?? 'OFFLINE')
+      ? widget.initial?.format ?? 'OFFLINE'
+      : null;
   late String _visibility = widget.initial?.visibility ?? 'PUBLIC';
   late String _joinPolicy = widget.initial?.joinPolicy ?? 'OPEN';
   late final _flow = EventSaveFlow(
@@ -130,6 +142,8 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   );
   bool _busy = false;
   bool _lookingUpPlace = false;
+  bool _resolvingMapAddress = false;
+  Future<void>? _mapAddressRequest;
   String? _placeFeedback;
   String? _error;
   SelectedImage? _cover;
@@ -137,11 +151,46 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   bool _startEdited = false;
   bool _endEdited = false;
 
+  @override
+  void initState() {
+    super.initState();
+    final place = _pinnedPlace;
+    if (place != null &&
+        place.label.isEmpty &&
+        place.latitude != null &&
+        place.longitude != null) {
+      _resolvingMapAddress = true;
+      _mapAddressRequest = _resolveMapAddress(
+        place.latitude!,
+        place.longitude!,
+      );
+    }
+  }
+
+  Future<void> _resolveMapAddress(double latitude, double longitude) async {
+    EventPlace? address;
+    try {
+      address = await ref
+          .read(eventEditorProvider)
+          .resolvePlaceAt(latitude: latitude, longitude: longitude);
+    } on Exception {
+      // The selected map point remains available when the address lookup fails.
+    }
+    if (!mounted || !_resolvingMapAddress) return;
+    setState(() {
+      _resolvingMapAddress = false;
+      if (address != null && address.label.isNotEmpty) {
+        _resolved = address;
+        _place.text = address.label;
+      }
+    });
+  }
+
   DateTime _local(DateTime value) => eventLocalTime(value, widget.timezone);
   String? _optional(TextEditingController field) =>
       field.text.trim().isEmpty ? null : field.text.trim();
-  bool get _offline => _format != 'ONLINE';
-  bool get _usesOnline => _format != 'OFFLINE';
+  bool get _offline => _format == 'OFFLINE';
+  bool get _usesOnline => _format == 'ONLINE';
 
   @override
   void dispose() {
@@ -152,8 +201,6 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       _online,
       _registration,
       _price,
-      _priceMax,
-      _currency,
       _capacity,
     ]) {
       controller.dispose();
@@ -242,27 +289,24 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     final repository = ref.read(eventEditorProvider);
     setState(() {
       _lookingUpPlace = true;
+      _resolvingMapAddress = false;
       _placeFeedback = null;
     });
     try {
-      final EventPlace place;
+      EventPlace place;
       if (useLocation) {
         final point = await currentLocation();
-        EventPlace? address;
         try {
-          address = await repository.resolvePlace(
-            '${point.longitude},${point.latitude}',
+          place = await repository.resolvePlaceAt(
+            latitude: point.latitude,
+            longitude: point.longitude,
           );
-        } catch (_) {
-          // A valid location remains usable when reverse geocoding is offline.
+        } on Exception {
+          place = EventPlace(
+            latitude: point.latitude,
+            longitude: point.longitude,
+          );
         }
-        place = EventPlace(
-          name: address?.name,
-          city: address?.city,
-          address: address?.address,
-          latitude: point.latitude,
-          longitude: point.longitude,
-        );
       } else {
         final suggestions = await repository.suggest(text);
         if (!mounted) return;
@@ -295,10 +339,9 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       }
       if (!mounted) return;
       setState(() {
+        _pinnedPlace = null;
         _resolved = place;
-        _place.text = place.label.isNotEmpty
-            ? place.label
-            : '${place.latitude?.toStringAsFixed(5)}, ${place.longitude?.toStringAsFixed(5)}';
+        _place.text = place.label;
       });
     } catch (error) {
       if (mounted) setState(() => _placeFeedback = errorMessage(error));
@@ -318,11 +361,13 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     return null;
   }
 
-  String? _priceValue(TextEditingController controller) =>
-      _optional(controller)?.replaceAll(',', '.');
-
   Future<void> _save({required bool publish}) async {
     if (_busy || _lookingUpPlace) return;
+    final format = _format;
+    if (format == null) {
+      setState(() => _error = 'Выберите формат события.');
+      return;
+    }
     if (!_form.currentState!.validate()) {
       setState(() => _error = 'Проверьте выделенные поля.');
       return;
@@ -332,6 +377,8 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       _error = null;
     });
     try {
+      if (_offline && _resolvingMapAddress) await _mapAddressRequest;
+      if (!mounted) return;
       final initial = widget.initial;
       final unchangedTimeMode = initial != null && initial.allDay == _allDay;
       final start = unchangedTimeMode && !_startEdited
@@ -353,18 +400,21 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
         endsAt: end,
         timezone: widget.timezone,
         allDay: _allDay,
-        format: _format,
+        format: format,
         place: _offline
-            ? _resolved ?? EventPlace(address: _place.text.trim())
+            ? _resolved ??
+                  EventPlace(
+                    address: _optional(_place),
+                    latitude: _pinnedPlace?.latitude,
+                    longitude: _pinnedPlace?.longitude,
+                  )
             : null,
         onlineUrl: _usesOnline ? _optional(_online) : null,
         registrationUrl: _optional(_registration),
-        priceMin: _priceValue(_price),
-        priceMax: _priceValue(_priceMax),
-        currency: _currency.text.trim().toUpperCase(),
+        price: _optional(_price)?.replaceAll(',', '.') ?? '0',
         capacity: int.tryParse(_capacity.text.trim()),
         visibility: _visibility,
-        joinPolicy: _joinPolicy,
+        joinPolicy: _visibility == 'UNLISTED' ? 'OPEN' : _joinPolicy,
       );
       final event = await _flow.save(
         actorId: widget.actorId,
@@ -402,20 +452,46 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
 
   String _dateLabel(DateTime value) {
     final loc = MaterialLocalizations.of(context);
-    final date = loc.formatMediumDate(value);
+    final date = appCompactDate(value, today: _local(DateTime.now()));
     return _allDay
         ? date
         : '$date · ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(value), alwaysUse24HourFormat: true)}';
   }
+
+  Widget _dateField(String label, DateTime? value, {required bool end}) =>
+      AppFieldFrame(
+        enabled: !_busy,
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            dense: true,
+            enabled: !_busy,
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 0, 4, 0),
+            horizontalTitleGap: 0,
+            title: Text(label),
+            subtitle: Text(value == null ? 'Не указано' : _dateLabel(value)),
+            onTap: _busy ? null : () => _pickDate(end: end),
+            trailing: end && value != null
+                ? IconButton(
+                    tooltip: 'Убрать окончание',
+                    onPressed: _busy ? null : () => setState(() => _end = null),
+                    icon: const Icon(Icons.close, size: 18),
+                  )
+                : null,
+          ),
+        ),
+      );
 
   Widget _choice(
     String label,
     String selected,
     Map<String, String> values,
     ValueChanged<String> change,
-  ) => DropdownButtonFormField<String>(
-    isExpanded: true,
-    decoration: InputDecoration(labelText: label),
+  ) => AppDropdownField<String>(
+    label: label,
     initialValue: selected,
     items: [
       for (final entry in values.entries)
@@ -461,8 +537,35 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
+          spacing: AppFieldFrame.spacing,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: EventHeroCover(
+                coverUrl: _removeCover ? null : widget.initial?.coverUrl,
+                localBytes: _cover?.bytes,
+                actions: [
+                  IconButton.filledTonal(
+                    tooltip: 'Загрузить обложку',
+                    onPressed: _busy ? null : _selectCover,
+                    icon: const Icon(Icons.file_upload_outlined),
+                  ),
+                  if (_cover != null ||
+                      (!_removeCover && widget.initial?.coverUrl != null))
+                    IconButton.filledTonal(
+                      tooltip: 'Убрать обложку',
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              _cover = null;
+                              _removeCover = true;
+                            }),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                ],
+              ),
+            ),
             _field(
               'Название события',
               _title,
@@ -474,32 +577,46 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
             AppSegmentedControl<String>(
               label: 'Формат',
               value: _format,
-              options: const {
-                'OFFLINE': 'Очное',
-                'ONLINE': 'Онлайн',
-                'HYBRID': 'Гибридное',
-              },
+              options: _formats,
               onChanged: _busy
                   ? null
-                  : (value) => setState(() => _format = value),
+                  : (value) => setState(() {
+                      if (_format == null) _error = null;
+                      _format = value;
+                    }),
             ),
-            const SizedBox(height: 12),
+            if (_format == null)
+              const Text('Выберите очный или онлайн-формат для сохранения.'),
             if (_offline) ...[
               AppTextField(
                 controller: _place,
                 enabled: !_busy && !_lookingUpPlace,
                 label: 'Адрес или заведение',
+                helperText: _resolvingMapAddress
+                    ? 'Определяем адрес…'
+                    : _resolved?.label.isEmpty == true ||
+                          (_resolved == null && _pinnedPlace != null)
+                    ? 'Точка на карте'
+                    : null,
                 inputFeedback: _placeFeedback,
                 onChanged: (_) {
-                  _resolved = null;
-                  if (_placeFeedback != null) {
-                    setState(() => _placeFeedback = null);
+                  if (_resolved == null &&
+                      _placeFeedback == null &&
+                      !_resolvingMapAddress) {
+                    return;
                   }
+                  setState(() {
+                    _resolved = null;
+                    _resolvingMapAddress = false;
+                    _placeFeedback = null;
+                  });
                 },
                 validator: (value) {
                   if (_resolved != null) return null;
                   final text = value?.trim() ?? '';
-                  if (text.isEmpty) return 'Укажите адрес или выберите место.';
+                  if (text.isEmpty && _pinnedPlace == null) {
+                    return 'Укажите адрес или выберите место.';
+                  }
                   return text.length > 500
                       ? 'Адрес должен быть до 500 символов.'
                       : null;
@@ -507,6 +624,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
               Wrap(
                 spacing: 8,
+                runSpacing: 4,
                 children: [
                   TextButton(
                     onPressed: _busy || _lookingUpPlace
@@ -532,46 +650,44 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
             _choice('Видимость', _visibility, const {
               'PUBLIC': 'Для всех',
               'FRIENDS': 'Для друзей',
-              'UNLISTED': 'По ссылке',
-              'PRIVATE': 'Только приглашённые',
+              'UNLISTED': 'По приглашению',
             }, (v) => _visibility = v),
-            _choice('Участие', _joinPolicy, const {
-              'OPEN': 'Открытое',
-              'REQUEST': 'По заявке',
-              'INVITE_ONLY': 'По приглашению',
-              'EXTERNAL': 'Внешняя регистрация',
-            }, (v) => _joinPolicy = v),
+            if (_visibility == 'UNLISTED')
+              const Text(
+                'Участвовать можно по ссылке или по личному приглашению.',
+              )
+            else
+              _choice('Участие', _joinPolicy, const {
+                'OPEN': 'Открытое',
+                'REQUEST': 'По заявке',
+                'EXTERNAL': 'Внешняя регистрация',
+              }, (v) => _joinPolicy = v),
             _field(
               'Ссылка на регистрацию',
               _registration,
-              validate: (v) => _url(v, required: _joinPolicy == 'EXTERNAL'),
+              validate: (v) => _url(
+                v,
+                required:
+                    _visibility != 'UNLISTED' && _joinPolicy == 'EXTERNAL',
+              ),
             ),
-            SwitchListTile(
-              title: const Text('Весь день'),
-              value: _allDay,
-              onChanged: _busy
-                  ? null
-                  : (value) => setState(() => _allDay = value),
-            ),
-            Text('Часовой пояс: ${widget.timezone}'),
-            ListTile(
-              title: const Text('Начало'),
-              subtitle: Text(_dateLabel(_start)),
-              onTap: _busy ? null : () => _pickDate(end: false),
-            ),
-            ListTile(
-              title: const Text('Окончание'),
-              subtitle: Text(_end == null ? 'Не указано' : _dateLabel(_end!)),
-              onTap: _busy ? null : () => _pickDate(end: true),
-              trailing: _end == null
-                  ? null
-                  : IconButton(
-                      tooltip: 'Убрать окончание',
-                      onPressed: _busy
-                          ? null
-                          : () => setState(() => _end = null),
-                      icon: const Icon(Icons.close),
-                    ),
+            if (widget.initial != null)
+              SwitchListTile(
+                title: const Text('Весь день'),
+                value: _allDay,
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _allDay = value),
+              ),
+            IntrinsicHeight(
+              child: Row(
+                spacing: 8,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _dateField('с', _start, end: false)),
+                  Expanded(child: _dateField('до', _end, end: true)),
+                ],
+              ),
             ),
             _field(
               'Максимум участников',
@@ -584,86 +700,49 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                     : null;
               },
             ),
-            _field('Цена от', _price, numeric: true, validate: _validatePrice),
-            _field(
-              'Цена до',
-              _priceMax,
-              numeric: true,
-              validate: (value) {
-                final error = _validatePrice(value);
-                final upper = num.tryParse(_priceValue(_priceMax) ?? '');
-                final lower = num.tryParse(_priceValue(_price) ?? '') ?? 0;
-                return error ??
-                    (upper != null && (lower == 0 || upper < lower)
-                        ? 'Проверьте диапазон цен.'
-                        : null);
-              },
-            ),
-            _field(
-              'Валюта',
-              _currency,
-              maxLength: 3,
-              validate: (value) =>
-                  RegExp(r'^[A-Z]{3}$')
-                      .hasMatch((value ?? '').trim().toUpperCase())
-                  ? null
-                  : 'Укажите код из трёх букв.',
-            ),
-            const SizedBox(height: 12),
+            _field('Цена', _price, numeric: true, validate: _validatePrice),
             const Text('Тематики (до пяти)'),
             AsyncContent(
-              value: ref.watch(eventTagsProvider),
-              retry: () => ref.invalidate(eventTagsProvider),
-              builder: (tags) => Wrap(
-                spacing: 8,
+              value: ref.watch(eventTagCatalogProvider),
+              retry: () => ref.invalidate(eventTagCatalogProvider),
+              builder: (groups) => Column(
+                spacing: 12,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final tag in tags)
-                    FilterChip(
-                      label: Text(tag.label),
-                      selected: _tags.contains(tag.id),
-                      onSelected:
-                          _busy ||
-                              (!_tags.contains(tag.id) && _tags.length >= 5)
-                          ? null
-                          : (selected) => setState(() {
-                              selected
-                                  ? _tags.add(tag.id)
-                                  : _tags.remove(tag.id);
-                            }),
-                    ),
+                  for (final group in groups)
+                    if (group.tags.isNotEmpty)
+                      Column(
+                        spacing: 4,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (group.category case final category?)
+                            EventTagCategoryLabel(category: category),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final tag in group.tags)
+                                FilterChip(
+                                  label: Text(tag.label),
+                                  selected: _tags.contains(tag.id),
+                                  showCheckmark: false,
+                                  onSelected:
+                                      _busy ||
+                                          (!_tags.contains(tag.id) &&
+                                              _tags.length >= 5)
+                                      ? null
+                                      : (selected) => setState(() {
+                                          selected
+                                              ? _tags.add(tag.id)
+                                              : _tags.remove(tag.id);
+                                        }),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                 ],
               ),
-            ),
-            const SizedBox(height: 12),
-            if (_cover case final file?)
-              Image.memory(
-                file.bytes,
-                height: 140,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
-                    const Text('Не удалось показать файл.'),
-              )
-            else if (!_removeCover && widget.initial?.coverUrl != null)
-              EventCover(url: widget.initial!.coverUrl!, height: 140),
-            Wrap(
-              spacing: 8,
-              children: [
-                TextButton(
-                  onPressed: _busy ? null : _selectCover,
-                  child: const Text('Выбрать обложку'),
-                ),
-                if (_cover != null ||
-                    (!_removeCover && widget.initial?.coverUrl != null))
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() {
-                            _cover = null;
-                            _removeCover = true;
-                          }),
-                    child: const Text('Убрать обложку'),
-                  ),
-              ],
             ),
             if (_error case final error?) Text(error),
             if (_busy) const LinearProgressIndicator(),

@@ -4,6 +4,7 @@ import { errorText, getEvent } from "../../../api";
 import { createEventSaver } from "../../../api/eventCover";
 import { useAsync, useCurrentUser } from "../../../hooks";
 import type { DvizhEvent } from "../../../models";
+import { discoveryCache } from "../../../utils/discovery";
 import { MainLayout } from "../../layouts";
 import { Loader, Notice } from "../../ui";
 import { LoginRequired } from "../../widgets";
@@ -85,7 +86,11 @@ const EditEventForm = ({ event, userId }: { event: DvizhEvent; userId: string })
             initialCoverUrl={event.cover_url}
             onCancel={() => navigate(`/events/${event.id}`)}
             onSubmit={async (input, cover) => {
-                await save(input, cover);
+                try {
+                    await save(input, cover);
+                } finally {
+                    if (input.visibility !== event.visibility) discoveryCache.clear();
+                }
                 navigate(`/events/${event.id}`, { replace: true });
             }}
         />

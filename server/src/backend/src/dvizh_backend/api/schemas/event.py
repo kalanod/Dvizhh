@@ -90,21 +90,13 @@ class UpdateEventDTO(BaseModel):
         None, description="Ссылка на внешнюю регистрацию или покупку билетов."
     )
 
-    price_min: Decimal | None = Field(
-        None,
+    price: Decimal = Field(
+        Decimal("0"),
         ge=0,
         le=100_000_000,
         decimal_places=2,
-        description="Стоимость участия (нижняя граница); не указана или 0 — бесплатно.",
+        description="Стоимость участия в рублях. По умолчанию 0 — бесплатно.",
     )
-    price_max: Decimal | None = Field(
-        None,
-        ge=0,
-        le=100_000_000,
-        decimal_places=2,
-        description="Верхняя граница стоимости, если цена задана диапазоном.",
-    )
-    currency: str = Field("RUB", pattern=r"^[A-Z]{3}$", description="Валюта платного события.")
     capacity: int | None = Field(
         None, ge=1, description="Максимальное количество участников; не указано — без лимита."
     )
@@ -113,14 +105,14 @@ class UpdateEventDTO(BaseModel):
         EventVisibility.PUBLIC,
         description=(
             "Видимость: PUBLIC — в общей ленте, FRIENDS — друзьям организатора, "
-            "UNLISTED — только по прямой ссылке, PRIVATE — только приглашённым."
+            "UNLISTED — по приглашению или ссылке."
         ),
     )
     join_policy: EventJoinPolicy = Field(
         EventJoinPolicy.OPEN,
         description=(
             "Способ вступления: OPEN — сразу участник, REQUEST — заявка организатору, "
-            "INVITE_ONLY — по приглашению, EXTERNAL — во внешней системе."
+            "EXTERNAL — во внешней системе. Для UNLISTED применяется OPEN."
         ),
     )
 
@@ -162,27 +154,24 @@ class UpdateEventDTO(BaseModel):
                 "Ссылка на трансляцию указывается для форматов ONLINE и HYBRID и только для них."
             )
 
-        if not self.price_min and self.price_max is not None:
-            raise ValueError("Верхняя граница цены задаётся только вместе с нижней.")
-        if self.price_min and self.price_max is not None and self.price_max < self.price_min:
-            raise ValueError("Верхняя граница цены не может быть меньше нижней.")
         return self
 
     def event_columns(self) -> dict[str, Any]:
-        is_paid = bool(self.price_min)
+        join_policy = (
+            EventJoinPolicy.OPEN if self.visibility == EventVisibility.UNLISTED
+            else self.join_policy
+        )
         return {
             "title": self.title,
             "description": self.description,
             "format": self.format,
             "online_url": self.online_url,
             "registration_url": self.registration_url,
-            "price_type": EventPriceType.PAID if is_paid else EventPriceType.FREE,
-            "price_min": self.price_min if is_paid else None,
-            "price_max": self.price_max if is_paid else None,
-            "currency": self.currency if is_paid else None,
+            "price_type": EventPriceType.PAID if self.price > 0 else EventPriceType.FREE,
+            "price": self.price,
             "capacity": self.capacity,
             "visibility": self.visibility,
-            "join_policy": self.join_policy,
+            "join_policy": join_policy,
         }
 
     def occurrence_columns(self) -> dict[str, Any]:
@@ -222,9 +211,8 @@ class EventDTO(BaseModel):
     online_url: str | None
     registration_url: str | None
     price_type: EventPriceType
-    price_min: Decimal | None
-    price_max: Decimal | None
-    currency: str | None
+    price: Decimal
+    currency: Literal["RUB"]
     capacity: int | None
     participants_count: int = Field(description="Сколько пользователей идёт на событие.")
     status: EventStatus

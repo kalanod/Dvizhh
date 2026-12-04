@@ -5,6 +5,7 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 import httpx
@@ -91,6 +92,34 @@ async def event(
     return response.json()
 
 
+def test_event_price_round_trips_as_one_rub_amount() -> None:
+    async def scenario() -> None:
+        async with client() as (http, _database):
+            owner = await user(http)
+            card = await event(http, owner, price="125.50")
+            assert card["price"] == "125.50"
+            assert card["price_type"] == "PAID"
+            assert card["currency"] == "RUB"
+            assert {"price_min", "price_max"}.isdisjoint(card)
+
+            updated = await http.put(
+                f"/api/events/{card['id']}",
+                params={"actor_id": owner},
+                headers=acting_as(owner),
+                json={
+                    "title": card["title"], "starts_at": card["starts_at"],
+                    "format": "ONLINE", "online_url": card["online_url"], "price": 0,
+                },
+            )
+            assert updated.status_code == 200, updated.text
+            result = updated.json()
+            assert Decimal(result["price"]) == 0
+            assert result["price_type"] == "FREE"
+            assert result["currency"] == "RUB"
+
+    asyncio.run(scenario())
+
+
 def test_feed_searches_whole_title_hashtags_case_insensitively() -> None:
     async def scenario() -> None:
         async with client() as (http, _database):
@@ -104,7 +133,7 @@ def test_feed_searches_whole_title_hashtags_case_insensitively() -> None:
                 f"{hashtag}_летом", f"слово{hashtag}", f"#{hashtag}", "Другой движ",
             ):
                 await event(http, owner, title=title, description=hashtag)
-            await event(http, owner, title=hashtag, visibility="PRIVATE")
+            await event(http, owner, title=hashtag, visibility="UNLISTED")
             await event(http, owner, title=hashtag, draft=True)
             response = await http.get("/api/events", params={"q": hashtag})
             assert response.status_code == 200, response.text
@@ -359,7 +388,7 @@ def test_invitation_permission_capacity_and_idempotent_acceptance() -> None:
     async def scenario() -> None:
         async with client() as (http, database):
             owner, first, second, stranger = [await user(http) for _ in range(4)]
-            card = await event(http, owner, join_policy="INVITE_ONLY", capacity=1)
+            card = await event(http, owner, visibility="UNLISTED", capacity=1)
             event_id = card["id"]
             assert (
                 await http.post(
@@ -434,12 +463,83 @@ def test_invitation_permission_capacity_and_idempotent_acceptance() -> None:
     asyncio.run(scenario())
 
 
+def test_link_and_personal_invitation_share_enrollment_and_discovery() -> None:
+    async def scenario() -> None:
+        async with client() as (http, database):
+            owner, by_link, by_invitation, other = [await user(http) for _ in range(4)]
+            hashtag = "#закрытое_" + uuid4().hex
+            card = await event(
+                http, owner, title=hashtag, visibility="UNLISTED", join_policy="REQUEST",
+                format="OFFLINE", online_url=None,
+                location={"address_line": "Test point", "latitude": "60", "longitude": "30"},
+            )
+            assert (card["visibility"], card["join_policy"]) == ("UNLISTED", "OPEN")
+            event_url = f"/api/events/{card['id']}"
+            assert (await http.get(event_url)).status_code == 200
+            invitations = [
+                await invite(http, card["id"], owner, recipient)
+                for recipient in (by_link, by_invitation)
+            ]
+
+            async def check_discovery(viewer: str | None, *, visible: bool) -> None:
+                headers = acting_as(viewer) if viewer is not None else {}
+                expected = [card["id"]] if visible else []
+                listing = await http.get("/api/events", params={"q": hashtag}, headers=headers)
+                assert listing.status_code == 200, listing.text
+                assert [item["id"] for item in listing.json()] == expected
+                discovery = await http.post("/api/events/discovery", headers=headers, json={
+                    "filters": {"q": hashtag},
+                    "include_map": True,
+                    "viewport": {
+                        "west": 29, "east": 31, "south": 59, "north": 61, "zoom": 24,
+                        "center": {"longitude": 30, "latitude": 60},
+                    },
+                })
+                assert discovery.status_code == 200, discovery.text
+                result = discovery.json()
+                assert [item["id"] for item in result["feed"]["items"]] == expected
+                assert [item["event_id"] for item in result["map"]["items"]] == expected
+
+            await check_discovery(by_invitation, visible=False)
+            async with database.session() as session:
+                # A pending RSVP created under the old UNLISTED + REQUEST mode.
+                session.add(EventParticipation(
+                    occurrence_id=card["occurrence_id"], user_id=by_link, status="REQUESTED",
+                ))
+            await check_discovery(by_link, visible=False)
+            joined = await http.post(
+                f"{event_url}/participants", headers=acting_as(by_link), json={"user_id": by_link},
+            )
+            assert joined.status_code == 200, joined.text
+            assert joined.json()["status"] == "GOING"
+            inbox = await http.get(f"/api/users/{by_link}/invitations", headers=acting_as(by_link))
+            assert inbox.status_code == 200, inbox.text
+            assert inbox.json() == []
+            for invitation_id, recipient in zip(invitations, (by_link, by_invitation), strict=True):
+                accepted = await http.patch(
+                    f"/api/invitations/{invitation_id}", headers=acting_as(recipient),
+                    json={"user_id": recipient, "accept": True},
+                )
+                assert accepted.status_code == 200, accepted.text
+                assert accepted.json()["status"] == "ACCEPTED"
+                await check_discovery(recipient, visible=True)
+            for viewer in (None, owner, other):
+                await check_discovery(viewer, visible=False)
+            cancelled = await http.delete(
+                f"{event_url}/participants/{by_link}", headers=acting_as(by_link),
+            )
+            assert cancelled.status_code == 204, cancelled.text
+            await check_discovery(by_link, visible=False)
+
+    asyncio.run(scenario())
+
+
 def test_expired_declined_revoked_and_manager_invitations() -> None:
     async def scenario() -> None:
         async with client() as (http, database):
             owner, recipient, manager = [await user(http) for _ in range(3)]
             recipient_auth, manager_auth = acting_as(recipient), acting_as(manager)
-            card = await event(http, owner, join_policy="INVITE_ONLY")
+            card = await event(http, owner, visibility="UNLISTED")
             async with database.session() as session:
                 session.add(
                     EventManager(

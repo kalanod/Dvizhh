@@ -22,9 +22,8 @@ class Event {
     required this.participantsCount,
     required this.onlineUrl,
     required this.registrationUrl,
-    required this.priceMin,
-    required this.priceMax,
-    required this.currency,
+    required this.priceType,
+    required this.price,
     required this.capacity,
   });
 
@@ -36,12 +35,28 @@ class Event {
   final EventPlace? place;
   final List<EventTag> tags;
   final String? coverUrl, coverMediaId, organizerId, participationStatus;
-  final String? onlineUrl, registrationUrl, priceMin, priceMax, currency;
+  final String? onlineUrl, registrationUrl;
+  final String priceType, price;
   final int participantsCount;
   final int? capacity;
 }
 
-typedef EventTag = ({String id, String label});
+typedef EventCategory = ({String id, String label, String color});
+typedef EventTag = ({String id, String label, EventCategory? category});
+typedef EventTagGroup = ({EventCategory? category, List<EventTag> tags});
+
+List<EventTagGroup> groupEventTags(List<EventTag> tags) {
+  final groups = <String?, EventTagGroup>{};
+  for (final tag in tags) {
+    final category = tag.category;
+    final group = groups.putIfAbsent(
+      category?.id,
+      () => (category: category, tags: <EventTag>[]),
+    );
+    group.tags.add(tag);
+  }
+  return groups.values.toList(growable: false);
+}
 
 class EventPlace {
   const EventPlace({
@@ -58,7 +73,12 @@ class EventPlace {
     ...[
       name,
       address,
-      city,
+      if (city case final locality?
+          when !(address
+                  ?.split(',')
+                  .any((part) => part.trim() == locality.trim()) ??
+              false))
+        locality,
     ].whereType<String>().where((text) => text.trim().isNotEmpty),
   }.join(', ');
 }

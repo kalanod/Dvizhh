@@ -89,6 +89,27 @@ class SortKey:
             return str(value)
         return float(value)
 
+    def for_map_rank(self) -> "SortKey":
+        if self.kind != "text":
+            return self
+        return SortKey(self.expression.collate("C"), self.kind, self.descending)
+
+    def map_rank(self, value) -> int | float | str | None:
+        if value is None:
+            return None
+        if self.kind == "datetime":
+            delta = value - datetime(1970, 1, 1, tzinfo=UTC)
+            micros = (delta.days * 86400 + delta.seconds) * 1_000_000 + delta.microseconds
+            return -micros if self.descending else micros
+        if self.kind in {"text", "uuid"}:
+            raw = value.bytes if self.kind == "uuid" else value.encode("utf-8")
+            # ASCII hex keeps C-collation byte order in Dart and other runtimes.
+            # The terminator also reverses prefix order for descending text keys.
+            if self.descending:
+                return bytes(255 - byte for byte in raw).hex() + "z"
+            return raw.hex()
+        return -float(value) if self.descending else float(value)
+
     def equal_to(self, value) -> ColumnElement:
         return self.expression.is_(None) if value is None else self.expression == value
 

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/network/api_client.dart';
+import 'tab_swipe.dart';
 
 String errorMessage(Object error) => switch (error) {
   ApiFailure(:final message) => message,
@@ -32,7 +33,12 @@ class AsyncContent<T> extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(errorMessage(error), textAlign: TextAlign.center),
-            TextButton(onPressed: retry, child: const Text('Повторить')),
+            TabSwipeBoundary(
+              child: TextButton(
+                onPressed: retry,
+                child: const Text('Повторить'),
+              ),
+            ),
           ],
         ),
       ),

@@ -40,13 +40,11 @@ class EventVisibility(StrEnum):
     PUBLIC = "PUBLIC"
     FRIENDS = "FRIENDS"
     UNLISTED = "UNLISTED"
-    PRIVATE = "PRIVATE"
 
 
 class EventJoinPolicy(StrEnum):
     OPEN = "OPEN"
     REQUEST = "REQUEST"
-    INVITE_ONLY = "INVITE_ONLY"
     EXTERNAL = "EXTERNAL"
 
 

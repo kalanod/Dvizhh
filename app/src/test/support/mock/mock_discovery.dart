@@ -1,18 +1,30 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:dvizzh_app/core/network/api_client.dart';
 
 import 'mock_api_adapter.dart';
 
+const mockCulture = {
+  'id': 'category-culture',
+  'name': 'Досуг',
+  'color': '#7166C1',
+};
+const mockMeetings = {
+  'id': 'category-meetings',
+  'name': 'Общение',
+  'color': '#357A52',
+};
 const mockTags = [
-  {'id': 'culture', 'name': 'Культура'},
-  {'id': 'meetings', 'name': 'Встречи'},
+  {'id': 'culture', 'name': 'Культура', 'category': mockCulture},
+  {'id': 'meetings', 'name': 'Встречи', 'category': mockMeetings},
 ];
 
 MockResponse mockDiscovery(
   Json data,
   Iterable<Json> events, {
   bool clusterEvents = false,
+  bool points = false,
 }) {
   final filters = data['filters'] as Json? ?? {};
   final query = (filters['q'] as String? ?? '').toLowerCase();
@@ -58,6 +70,31 @@ MockResponse mockDiscovery(
       items.sort(
         (a, b) => _distance(a, origin).compareTo(_distance(b, origin)),
       );
+  }
+
+  if (points) {
+    final points = [
+      for (final (rank, event) in items.indexed)
+        if (event['location'] case final Json location)
+          {
+            'event': event,
+            'latitude': double.parse(location['latitude'].toString()),
+            'longitude': double.parse(location['longitude'].toString()),
+            'border_color':
+                ((event['tags'] as List).cast<Json>().firstOrNull?['category']
+                    as Json?)?['color'],
+            'shape': 'circle',
+            'rank': [0, rank, event['starts_at'], event['id']],
+          },
+    ];
+    final revision = jsonEncode(points).hashCode.toString();
+    final unchanged = data['revision'] == revision;
+    return reply({
+      'items': unchanged ? [] : points,
+      'unchanged': unchanged,
+      'revision': revision,
+      'next_cursor': null,
+    });
   }
 
   const clusterToken = 'test-cluster';

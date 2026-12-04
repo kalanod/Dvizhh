@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import Date, Select, case, cast, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import ColumnElement
 
 from dvizh_backend.api.schemas.event import EventPersonalStateDTO, EventSort
 from dvizh_backend.api.schemas.tag import CategoryDTO, EventTagDTO
@@ -53,6 +54,14 @@ going_count = (
 )
 
 
+def going_in_occurrence(user_id: UUID) -> ColumnElement[bool]:
+    return exists().where(
+        EventParticipation.occurrence_id == EventOccurrence.id,
+        EventParticipation.user_id == user_id,
+        EventParticipation.status == ParticipationStatus.GOING,
+    ).correlate(EventOccurrence)
+
+
 @dataclass(frozen=True)
 class EventRow:
     event: Event
@@ -88,9 +97,15 @@ class EventQueryService:
         free_only: bool = False, available_only: bool = False, viewer_id: UUID | None = None,
     ) -> Select:
         """Shared access/eligibility predicate for map and legacy feed; no limits or ranking."""
+        audience: ColumnElement[bool] = Event.visibility == EventVisibility.PUBLIC
+        if viewer_id is not None:
+            audience = or_(
+                audience,
+                (Event.visibility == EventVisibility.UNLISTED) & going_in_occurrence(viewer_id),
+            )
         statement = self._select_rows().where(
             Event.status == EventStatus.PUBLISHED,
-            Event.visibility == EventVisibility.PUBLIC,
+            audience,
             EventOccurrence.status == OccurrenceStatus.SCHEDULED,
         )
         if viewer_id is not None:
@@ -196,7 +211,7 @@ class EventQueryService:
         limit: int = 20,
     ) -> list[EventRow]:
         statement = self._select_rows().where(
-            event_audience(user_id, occurrence_id=EventOccurrence.id)
+            event_audience(user_id)
         )
         if kind == "organized":
             statement = statement.where(Event.organizer_user_id == user_id)
@@ -269,16 +284,11 @@ class EventQueryService:
         }
 
     async def list_going(self, user_id: UUID) -> list[EventRow]:
-        is_going = exists().where(
-            EventParticipation.occurrence_id == EventOccurrence.id,
-            EventParticipation.user_id == user_id,
-            EventParticipation.status == ParticipationStatus.GOING,
-        )
         return await self._fetch(
             self._select_rows()
             .where(
-                is_going,
-                event_audience(user_id, occurrence_id=EventOccurrence.id),
+                going_in_occurrence(user_id),
+                event_audience(user_id),
                 Event.status == EventStatus.PUBLISHED,
                 EventOccurrence.status == OccurrenceStatus.SCHEDULED,
             )

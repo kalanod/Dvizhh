@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/action_button.dart';
 import '../../../design_system/app_segmented_control.dart';
+import '../../../design_system/app_date.dart';
 import '../../../design_system/async_content.dart';
 import '../../../design_system/page_controls.dart';
 import '../../auth/presentation/auth_screen.dart';
@@ -95,10 +96,7 @@ class _InboxState extends ConsumerState<_Inbox> {
                       ? 'Событие отменено'
                       : 'Событие обновлено',
                 ),
-                trailing: Text(
-                  MaterialLocalizations.of(context)
-                      .formatShortDate(item.createdAt.toLocal()),
-                ),
+                trailing: Text(appCompactDate(item.createdAt.toLocal())),
                 onTap: () async {
                   if (!item.read) {
                     try {
@@ -182,6 +180,10 @@ class _InboxState extends ConsumerState<_Inbox> {
                                       accept,
                                     );
                                 if (!mounted) return;
+                                if (accept &&
+                                    item.event.visibility == 'UNLISTED') {
+                                  ref.read(eventFeedProvider.notifier).reload();
+                                }
                                 ref.invalidate(provider);
                                 ref.invalidate(
                                   eventDetailProvider(item.event.id),

@@ -16,6 +16,7 @@ import type { DvizhNotification, InvitationCard } from "../../../models";
 import { MainLayout } from "../../layouts";
 import { Avatar, Button, Loader, Notice } from "../../ui";
 import { EventCard, LoginRequired } from "../../widgets";
+import { discoveryCache } from "../../../utils/discovery";
 import { formatAgo, formatChangedFields } from "../../../utils/format";
 
 const PAGE_SIZE = 20;
@@ -93,7 +94,10 @@ const InvitationsBlock = ({ userId }: { userId: string }) => {
                     key={card.invitation.id}
                     card={card}
                     busy={busy}
-                    onRespond={(accept) => run(() => respondToInvitation(card.invitation.id, userId, accept))}
+                    onRespond={(accept) => run(async () => {
+                        await respondToInvitation(card.invitation.id, userId, accept);
+                        if (accept && card.event.visibility === "UNLISTED") discoveryCache.clear();
+                    })}
                 />
             ))}
         </Block>

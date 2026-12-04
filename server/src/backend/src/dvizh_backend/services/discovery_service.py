@@ -6,11 +6,18 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dvizh_backend.api.schemas.discovery import (
+    MAP_POINT_LIMIT,
     DiscoveryAnchor,
     DiscoveryBootstrapRequest,
     DiscoveryBootstrapResponse,
+    DiscoveryCellPoint,
+    DiscoveryCellRequest,
+    DiscoveryCellResponse,
     DiscoveryFeed,
     DiscoveryMap,
+    DiscoveryPoint,
+    DiscoveryPointsRequest,
+    DiscoveryPointsResponse,
     DiscoveryRequest,
     DiscoveryResponse,
     MapBounds,
@@ -18,6 +25,7 @@ from dvizh_backend.api.schemas.discovery import (
     MapPoint,
     MapViewport,
 )
+from dvizh_backend.api.schemas.event import EventDTO
 from dvizh_backend.config import Settings
 from dvizh_backend.database.models.enums import MapMarkerPriority
 from dvizh_backend.database.services.discovery import DiscoveryRepository
@@ -61,6 +69,121 @@ class EventDiscoveryService:
             point=MapPoint(latitude=nearest["latitude"], longitude=nearest["longitude"]),
         ) if nearest else None
         return DiscoveryBootstrapResponse(nearest=anchor)
+
+    async def _events(self, occurrence_ids: list[UUID], viewer_id: UUID | None) -> list[EventDTO]:
+        cards = await self.queries.get_occurrences(occurrence_ids)
+        by_occurrence = {card.occurrence.id: card for card in cards}
+        return await self.presenter.to_dtos(
+            [by_occurrence[key] for key in occurrence_ids], viewer_id=viewer_id,
+        )
+
+    async def points(
+        self, request: DiscoveryPointsRequest, viewer_id: UUID | None,
+    ) -> DiscoveryPointsResponse:
+        if viewer_id is not None:
+            await UserService(self.session).get_profile(viewer_id)
+        filters = request.filters.model_copy(
+            update={"q": request.filters.q.strip(), "viewer_id": viewer_id}
+        )
+        repository = DiscoveryRepository(self.session, filters, datetime.now(UTC), request.viewport)
+        center = request.origin if request.sort == "distance" else None
+        rows, _, has_more = await repository.feed(
+            request.sort, center or request.viewport.center, MAP_POINT_LIMIT,
+            include_total=False,
+        )
+        if has_more:
+            return DiscoveryPointsResponse(items=[], complete=False)
+        points = await self._points([row["occurrence_id"] for row in rows], viewer_id)
+        return DiscoveryPointsResponse(items=points, complete=True)
+
+    async def _points(
+        self, occurrence_ids: list[UUID], viewer_id: UUID | None,
+    ) -> list[DiscoveryPoint]:
+        events = await self._events(occurrence_ids, viewer_id)
+        items = []
+        for event in events:
+            location = event.location
+            if location is None or location.latitude is None or location.longitude is None:
+                continue
+            category = event.tags[0].category if event.tags else None
+            items.append(
+                DiscoveryPoint(
+                    event=event,
+                    latitude=float(location.latitude),
+                    longitude=float(location.longitude),
+                    border_color=category.color if category else None,
+                )
+            )
+        return items
+
+    async def cell(
+        self, request: DiscoveryCellRequest, viewer_id: UUID | None,
+    ) -> DiscoveryCellResponse:
+        if viewer_id is not None:
+            await UserService(self.session).get_profile(viewer_id)
+        filters = request.filters.model_copy(
+            update={"q": request.filters.q.strip(), "viewer_id": viewer_id}
+        )
+        context = fingerprint(
+            {
+                "filters": filters.model_dump(mode="json"),
+                "viewport": request.viewport.model_dump(mode="json"),
+                "sort": request.sort,
+                "origin": request.origin.model_dump(mode="json") if request.origin else None,
+                "ordering_version": 1,
+            }
+        )
+        as_of = datetime.now(UTC)
+        after = ranking = None
+        if request.cursor is not None:
+            cursor = self.tokens.decode("cell", request.cursor)
+            if cursor.get("context") != context:
+                raise DiscoveryContextError("Порядок или область ячейки изменились.")
+            as_of = datetime.fromisoformat(cursor["as_of"])
+            after, ranking = cursor["after"], cursor["ranking"]
+        repository = DiscoveryRepository(self.session, filters, as_of, request.viewport)
+        center = request.origin if request.sort == "distance" else None
+        try:
+            rows, _, has_more = await repository.feed(
+                request.sort, center or request.viewport.center, MAP_POINT_LIMIT,
+                after, ranking=ranking, include_total=False, include_map_rank=True,
+            )
+        except EventSortError as error:
+            if request.cursor is not None:
+                raise DiscoveryContextError(str(error)) from error
+            raise
+        rank_by_occurrence = {row["occurrence_id"]: row["rank"] for row in rows}
+        points = await self._points(list(rank_by_occurrence), viewer_id)
+        items = [
+            DiscoveryCellPoint(
+                event=point.event,
+                latitude=point.latitude,
+                longitude=point.longitude,
+                border_color=point.border_color,
+                shape=point.shape,
+                rank=rank_by_occurrence[point.event.occurrence_id],
+            )
+            for point in points
+        ]
+        revision = fingerprint([item.model_dump(mode="json") for item in items])
+        next_cursor = None
+        if has_more:
+            next_cursor = self.tokens.encode(
+                "cell",
+                {
+                    "context": context,
+                    "as_of": as_of.isoformat(),
+                    "after": rows[-1]["after"],
+                    "ranking": repository.ranking,
+                },
+            )
+        unchanged = request.revision == revision
+        return DiscoveryCellResponse(
+            items=[] if unchanged else items,
+            revision=revision,
+            unchanged=unchanged,
+            next_cursor=next_cursor,
+        )
 
     async def discover(
         self,
@@ -126,12 +249,7 @@ class EventDiscoveryService:
             if request.cursor:
                 raise DiscoveryContextError(str(error)) from error
             raise
-        occurrences = [row["occurrence_id"] for row in rows]
-        cards = await self.queries.get_occurrences(occurrences)
-        by_occurrence = {card.occurrence.id: card for card in cards}
-        items = await self.presenter.to_dtos(
-            [by_occurrence[key] for key in occurrences], viewer_id=viewer_id
-        )
+        items = await self._events([row["occurrence_id"] for row in rows], viewer_id)
         next_cursor = None
         if has_more and rows:
             last = rows[-1]

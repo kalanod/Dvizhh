@@ -122,7 +122,7 @@ class EventService:
     async def _require_visible_row(self, event_id: UUID, viewer_id: UUID | None) -> EventRow:
         row = await self._require_row(event_id)
         if not await can_view_event_details(
-            self.session, row.event, viewer_id, occurrence_id=row.occurrence.id,
+            self.session, row.event, viewer_id,
         ):
             raise PermissionDeniedError("Event details are not available")
         return row
@@ -308,7 +308,7 @@ class EventService:
     ) -> list[ParticipantDTO]:
         row = await self._require_row(event_id)
         if not await can_view_event_details(
-            self.session, row.event, viewer_id, occurrence_id=row.occurrence.id,
+            self.session, row.event, viewer_id,
         ):
             raise PermissionDeniedError("Participant list is not available")
         is_manager = viewer_id is not None and await can_manage_event(

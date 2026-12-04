@@ -161,15 +161,7 @@ export const EventForm = ({ title, submitLabel, initial, allowDraft, userId, ini
                     </FormField>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField label="Как попасть" htmlFor="join-policy">
-                        <Select<EventJoinPolicy>
-                            id="join-policy"
-                            value={form.joinPolicy}
-                            options={JOIN_POLICY_LABELS}
-                            onChange={set("joinPolicy")}
-                        />
-                    </FormField>
-                    <FormField label="Кто видит" htmlFor="visibility">
+                    <FormField label="Кто видит" htmlFor="visibility" hint={form.visibility === "UNLISTED" ? "Участвовать можно по ссылке или по личному приглашению." : undefined}>
                         <Select<EventVisibility>
                             id="visibility"
                             value={form.visibility}
@@ -177,6 +169,16 @@ export const EventForm = ({ title, submitLabel, initial, allowDraft, userId, ini
                             onChange={set("visibility")}
                         />
                     </FormField>
+                    {form.visibility !== "UNLISTED" && (
+                        <FormField label="Как попасть" htmlFor="join-policy">
+                            <Select<EventJoinPolicy>
+                                id="join-policy"
+                                value={form.joinPolicy}
+                                options={JOIN_POLICY_LABELS}
+                                onChange={set("joinPolicy")}
+                            />
+                        </FormField>
+                    )}
                 </div>
             </Section>
 

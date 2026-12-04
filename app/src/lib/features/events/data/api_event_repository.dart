@@ -1,7 +1,9 @@
 import '../../../core/network/api_client.dart';
 import '../domain/event.dart';
 import '../domain/event_repository.dart';
+import 'discovery_dto.dart';
 import 'event_dto.dart';
+import 'event_tag_dto.dart';
 
 class ApiEventRepository implements EventRepository {
   const ApiEventRepository(this._api);
@@ -25,16 +27,8 @@ class ApiEventRepository implements EventRepository {
   }
 
   @override
-  Future<List<EventTag>> tags() async {
-    final catalog = await _api.request('/tags') as List;
-    return [
-      for (final category in catalog.cast<Json>())
-        ...decodeList(
-          category['tags'],
-          (tag) => (id: tag['id'] as String, label: tag['name'] as String),
-        ),
-    ];
-  }
+  Future<List<EventTagGroup>> tagCatalog() async =>
+      decodeList(await _api.request('/tags'), decodeEventTagGroup);
 
   @override
   Future<EventPage> discover({
@@ -50,15 +44,7 @@ class ApiEventRepository implements EventRepository {
       '/events/discovery',
       method: 'POST',
       body: {
-        'filters': {
-          'viewer_id': viewerId,
-          'q': query.text,
-          'tag_id': query.tagId,
-          'date_from': query.dateFrom,
-          'date_to': query.dateTo,
-          'free_only': query.freeOnly,
-          'available_only': query.availableOnly,
-        },
+        'filters': encodeDiscoveryFilters(query, viewerId: viewerId),
         'cursor': cursor,
         'sort': query.sort,
         'include_map': includeMap,
@@ -69,18 +55,7 @@ class ApiEventRepository implements EventRepository {
             'latitude': origin.latitude,
             'longitude': origin.longitude,
           },
-        if (viewport != null)
-          'viewport': {
-            'west': viewport.west,
-            'south': viewport.south,
-            'east': viewport.east,
-            'north': viewport.north,
-            'zoom': viewport.zoom,
-            'center': {
-              'latitude': viewport.latitude,
-              'longitude': viewport.longitude,
-            },
-          },
+        if (viewport != null) 'viewport': encodeMapViewport(viewport),
       },
     ) as Json;
     final feed = result['feed'] as Json;

@@ -12,6 +12,7 @@ import {
     formatSeats,
     FORMAT_LABELS,
     JOIN_POLICY_LABELS,
+    VISIBILITY_LABELS,
     seatsLeft,
 } from "../../../utils/format";
 import { EventCoverMicro } from "./EventCoverMicro";
@@ -35,7 +36,9 @@ export const EventCard = ({ event: initial, onTagClick, onPersonalChange, collap
     const [updated, setUpdated] = useState<{ from: DvizhEvent; to: DvizhEvent } | null>(null);
     const event = updated?.from === initial ? updated.to : initial;
     const seats = seatsLeft(event);
-    const isFree = event.price_type === "FREE" || !event.price_min;
+    const isFree = event.price_type === "FREE";
+    const policyLabel = event.visibility === "UNLISTED" ? VISIBILITY_LABELS.UNLISTED
+        : JOIN_POLICY_LABELS[event.join_policy];
 
     const handlePersonalChange = (next: DvizhEvent) => {
         setUpdated({ from: initial, to: next });
@@ -77,7 +80,7 @@ export const EventCard = ({ event: initial, onTagClick, onPersonalChange, collap
                         {event.status !== "PUBLISHED" && <Tag label={EVENT_STATUS_LABELS[event.status]} variant="muted" />}
                         <Tag label={formatPrice(event)} variant={isFree ? "free" : "price"} />
                         {event.format !== "OFFLINE" && <Tag label={FORMAT_LABELS[event.format]} variant="format" />}
-                        {event.join_policy !== "OPEN" && <Tag label={JOIN_POLICY_LABELS[event.join_policy]} variant="policy" />}
+                        {(event.visibility === "UNLISTED" || event.join_policy !== "OPEN") && <Tag label={policyLabel} variant="policy" />}
                         <span className="text-small text-textsecondary">
                             {formatGoing(event.participants_count)}
                             {seats !== null && (seats === 0 ? " · мест нет" : ` · осталось ${formatSeats(seats)}`)}
