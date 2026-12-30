@@ -45,7 +45,7 @@ jobs:
 
   required:
     name: PR checks
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [scope, flutter, server]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
