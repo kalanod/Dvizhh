@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -72,7 +73,6 @@ class MapMarkerIcon extends StatelessWidget {
                 image,
                 width: 35,
                 height: 35,
-                cacheWidth: 96,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
@@ -111,16 +111,15 @@ Future<ui.Image> drawNativeMarker(
   required double pixelRatio,
 }) async {
   const coverSize = 35.0;
-  final image = bytes == null
-      ? null
-      : await _decodeCover(bytes, (coverSize * pixelRatio).ceil());
+  final cover = bytes == null ? null : await _resolveCover(bytes);
+  final image = cover?.image;
   try {
     return await rasterizeMapIcon(
       logicalSize: mapMarkerSize,
       pixelRatio: pixelRatio,
       paint: (canvas) {
         const center = Offset(mapMarkerSize / 2, mapMarkerSize / 2);
-        _drawBase(canvas, center, appearance);
+        _drawBase(canvas, center, appearance, placeholder: image == null);
         if (image != null) {
           final imageSize = Size(
             image.width.toDouble(),
@@ -146,28 +145,36 @@ Future<ui.Image> drawNativeMarker(
       },
     );
   } finally {
-    image?.dispose();
+    cover?.dispose();
   }
 }
 
-Future<ui.Image?> _decodeCover(Uint8List bytes, int targetWidth) async {
-  try {
-    final codec = await ui.instantiateImageCodec(
-      bytes,
-      targetWidth: targetWidth,
-      allowUpscaling: false,
-    );
-    try {
-      return (await codec.getNextFrame()).image;
-    } finally {
-      codec.dispose();
-    }
-  } catch (_) {
-    return null;
-  }
+// The list uses Image.memory with these same thumbnail bytes. Resolve the
+// same Flutter cache key for every badge, selection and cluster variant.
+Future<ImageInfo?> _resolveCover(Uint8List bytes) {
+  final stream = MemoryImage(bytes).resolve(ImageConfiguration.empty);
+  final result = Completer<ImageInfo?>();
+  late final ImageStreamListener listener;
+  listener = ImageStreamListener(
+    (info, _) {
+      stream.removeListener(listener);
+      result.complete(info);
+    },
+    onError: (Object error, StackTrace? stack) {
+      stream.removeListener(listener);
+      result.complete(null);
+    },
+  );
+  stream.addListener(listener);
+  return result.future;
 }
 
-void _drawBase(Canvas canvas, Offset center, MapMarkerAppearance appearance) {
+void _drawBase(
+  Canvas canvas,
+  Offset center,
+  MapMarkerAppearance appearance, {
+  bool placeholder = true,
+}) {
   canvas.drawCircle(
     center.translate(0, 2),
     23,
@@ -179,6 +186,7 @@ void _drawBase(Canvas canvas, Offset center, MapMarkerAppearance appearance) {
     Paint()..color = appearance.border,
   );
   canvas.drawCircle(center, 17.5, Paint()..color = appearance.fill);
+  if (!placeholder) return;
   final icon = Icons.place_rounded;
   _drawText(
     canvas,

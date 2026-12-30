@@ -13,7 +13,7 @@ discovery.relabel "application" {
 
   rule {
     source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
-    regex         = "nginx|web-app|backend|auth-api|recommendation-service"
+    regex         = "web-app|backend|auth-api|recommendation-service"
     action        = "keep"
   }
 

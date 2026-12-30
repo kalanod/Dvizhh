@@ -15,7 +15,6 @@ export interface EventFormState {
     format: EventFormat;
     place: EventPlaceValue;
     onlineUrl: string;
-    price: string;
     capacity: string;
     participationType: ParticipationTypeId;
 }
@@ -31,7 +30,6 @@ export const emptyForm = (): EventFormState => ({
     format: "OFFLINE",
     place: textPlace(),
     onlineUrl: "",
-    price: "0",
     capacity: "12",
     participationType: "OPEN",
 });
@@ -72,14 +70,11 @@ export const formFromEvent = (event: DvizhEvent): EventFormState => ({
     format: event.format,
     place: placeFromLocation(event.location),
     onlineUrl: event.online_url ?? "",
-    price: Number(event.price) === 0 ? "" : event.price,
     capacity: event.capacity?.toString() ?? "",
     participationType: event.participation_type,
 });
 
 const orNull = (value: string) => value.trim() || null;
-
-const money = (value: string) => value.trim().replace(",", ".") || "0";
 
 /** Проверки, которые удобнее показать до отправки; остальное валидирует backend. */
 export const validateForm = (form: EventFormState, timezone = form.timezone): string | null => {
@@ -99,14 +94,10 @@ export const validateForm = (form: EventFormState, timezone = form.timezone): st
     if (form.format !== "ONLINE" && form.place.kind === "text" && form.place.text.trim().length > 500) return "Описание места должно быть не длиннее 500 символов.";
     if (form.format !== "ONLINE" && form.place.kind === "resolved" && (form.place.location.latitude || form.place.location.longitude) && !placeCoordinates(form.place)) return "Проверьте точку места события на карте.";
     if (form.format !== "OFFLINE" && !form.onlineUrl.trim()) return "Добавьте ссылку на трансляцию.";
-    const price = money(form.price);
-    if (!/^\d+(\.\d{1,2})?$/.test(price) || Number(price) > 100_000_000) {
-        return "Укажите цену от 0 до 100 000 000 ₽ с точностью до двух знаков.";
-    }
     return null;
 };
 
-export const formToInput = (form: EventFormState, timezone = form.timezone): EventInput => {
+export const formToInput = (form: EventFormState, timezone = form.timezone, price = "0"): EventInput => {
     const capacity = form.capacity.trim() === "" ? null : Number(form.capacity);
 
     return {
@@ -123,7 +114,7 @@ export const formToInput = (form: EventFormState, timezone = form.timezone): Eve
                 ? null
                 : placeToLocation(form.place),
         online_url: form.format === "OFFLINE" ? null : orNull(form.onlineUrl),
-        price: money(form.price),
+        price,
         capacity: capacity !== null && Number.isFinite(capacity) ? capacity : null,
         participation_type: form.participationType,
     };

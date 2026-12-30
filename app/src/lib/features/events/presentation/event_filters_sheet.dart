@@ -67,7 +67,6 @@ class EventFiltersSheet extends ConsumerStatefulWidget {
 class _EventFiltersSheetState extends ConsumerState<EventFiltersSheet> {
   late var _tag = widget.initial.tagId;
   late var _sort = widget.initial.sort;
-  late var _free = widget.initial.freeOnly;
   late var _available = widget.initial.availableOnly;
   late DateTimeRange? _date = widget.initial.dateFrom == null
       ? null
@@ -85,7 +84,6 @@ class _EventFiltersSheetState extends ConsumerState<EventFiltersSheet> {
     tagId: _tag,
     dateFrom: _dateOnly(_date?.start),
     dateTo: _dateOnly(_date?.end),
-    freeOnly: _free,
     availableOnly: _available,
     sort: _sort,
   ));
@@ -144,13 +142,14 @@ class _EventFiltersSheetState extends ConsumerState<EventFiltersSheet> {
                       value: tag.id,
                       child: Padding(
                         padding: const EdgeInsetsDirectional.only(start: 16),
-                        child: Text(tag.label, overflow: TextOverflow.ellipsis),
+                        child: EventTagBadge(tag: tag, filled: _tag == tag.id),
                       ),
                     ),
                 ],
               ],
-              onChanged: (value) =>
-                  _tag = value?.isEmpty == true ? null : value,
+              onChanged: (value) => setState(() {
+                _tag = value?.isEmpty == true ? null : value;
+              }),
             ),
           ),
           const SizedBox(height: AppFieldFrame.spacing),
@@ -203,13 +202,6 @@ class _EventFiltersSheetState extends ConsumerState<EventFiltersSheet> {
           ),
           const SizedBox(height: AppFieldFrame.spacing),
           AppSegmentedControl<bool>(
-            label: 'Цена',
-            options: const {false: 'Любая', true: 'Бесплатно'},
-            value: _free,
-            onChanged: (value) => setState(() => _free = value),
-          ),
-          const SizedBox(height: AppFieldFrame.spacing),
-          AppSegmentedControl<bool>(
             label: 'Наличие мест',
             options: const {false: 'Все события', true: 'Есть места'},
             value: _available,
@@ -223,7 +215,6 @@ class _EventFiltersSheetState extends ConsumerState<EventFiltersSheet> {
               tagId: defaultEventQuery.tagId,
               dateFrom: defaultEventQuery.dateFrom,
               dateTo: defaultEventQuery.dateTo,
-              freeOnly: defaultEventQuery.freeOnly,
               availableOnly: defaultEventQuery.availableOnly,
               sort: defaultEventQuery.sort,
             )),

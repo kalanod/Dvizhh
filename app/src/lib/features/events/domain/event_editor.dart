@@ -1,3 +1,4 @@
+import '../../profile/domain/profile.dart';
 import 'event.dart';
 import 'participation_type.dart';
 
@@ -23,7 +24,7 @@ typedef PlaceSuggestion = ({
   String address,
   String uri,
 });
-typedef EventParticipant = ({String userId, String displayName, String status});
+typedef EventParticipant = ({Profile profile, String status});
 
 abstract interface class EventEditorRepository {
   Future<Event> createDraft(String actorId, EventInput input);

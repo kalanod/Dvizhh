@@ -19,6 +19,7 @@ interface EventFormProps {
     allowDraft?: boolean;
     userId: string;
     initialCoverUrl?: string | null;
+    retainedPrice?: string;
     onSubmit: (input: EventInput, cover: EventCoverChange, publish: boolean) => Promise<void>;
     onCancel: () => void;
 }
@@ -30,7 +31,7 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
     </fieldset>
 );
 
-export const EventForm = ({ title, submitLabel, initial, allowDraft, userId, initialCoverUrl, onSubmit, onCancel }: EventFormProps) => {
+export const EventForm = ({ title, submitLabel, initial, allowDraft, userId, initialCoverUrl, retainedPrice, onSubmit, onCancel }: EventFormProps) => {
     const [form, setForm] = useState<EventFormState>(() => initial ?? emptyForm());
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
@@ -64,7 +65,7 @@ export const EventForm = ({ title, submitLabel, initial, allowDraft, userId, ini
         setError(null);
         try {
             const publish = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("data-action") !== "draft";
-            await onSubmit(formToInput(form, timezone), cover, publish);
+            await onSubmit(formToInput(form, timezone, retainedPrice), cover, publish);
         } catch (err) {
             setError(errorText(err));
             setSubmitting(false);
@@ -153,14 +154,9 @@ export const EventForm = ({ title, submitLabel, initial, allowDraft, userId, ini
             </Section>
 
             <Section title="Участие">
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField label="Цена, ₽" htmlFor="price" hint="Пусто или 0 — бесплатно">
-                        <Input id="price" type="number" min={0} step="0.01" inputMode="decimal" value={form.price} onChange={set("price")} />
-                    </FormField>
-                    <FormField label="Мест" htmlFor="capacity" hint="Пусто — без лимита">
-                        <Input id="capacity" type="number" min={1} inputMode="numeric" value={form.capacity} onChange={set("capacity")} />
-                    </FormField>
-                </div>
+                <FormField label="Мест" htmlFor="capacity" hint="Пусто — без лимита">
+                    <Input id="capacity" type="number" min={1} inputMode="numeric" value={form.capacity} onChange={set("capacity")} />
+                </FormField>
                 {participation.loading ? <Loader /> : participation.types?.length ? (
                     <FormField label="Тип участия" htmlFor="participation-type" hint={selectedType?.description}>
                         <Select<ParticipationTypeId>

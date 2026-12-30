@@ -273,7 +273,9 @@ class _EventMapState extends ConsumerState<EventMap>
     }
     if (next != _snapshot) setState(() => _snapshot = next);
 
-    ref.read(mapCellDemandProvider.notifier).move(viewport);
+    ref
+        .read(mapCellDemandProvider.notifier)
+        .move(viewport, _discovery.windowFor(viewport));
   }
 
   void _expandForSearch() => _panel.showFull(context);

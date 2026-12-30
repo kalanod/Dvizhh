@@ -112,7 +112,8 @@ class ApiEventRepository implements EventRepository {
         query: {'viewer_id': viewerId},
       ) as Json,
     );
-    if (!event.participationType.isAvailableInApp) {
+    if (!event.participationType.isAvailableInApp &&
+        (viewerId == null || viewerId != event.organizerId)) {
       throw const ApiFailure('Запрашиваемые данные не найдены.', status: 404);
     }
     return event;

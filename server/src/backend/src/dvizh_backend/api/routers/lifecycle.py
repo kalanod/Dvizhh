@@ -9,7 +9,7 @@ from dvizh_backend.api.dependencies import (
     RequiredActorDep,
     check_actor,
 )
-from dvizh_backend.api.schemas.event import CreateEventDTO, EventDTO
+from dvizh_backend.api.schemas.event import CreateEventDTO, EventDTO, PersonalEventSort
 from dvizh_backend.api.schemas.lifecycle import ActorDTO, NotificationDTO
 
 router = APIRouter(prefix="/api")
@@ -32,9 +32,10 @@ async def list_drafts(
     actor: RequiredActorDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    sort: PersonalEventSort | None = None,
 ) -> list[EventDTO]:
     check_actor(actor, user_id)
-    return await events.list_drafts(actor, offset=offset, limit=limit)
+    return await events.list_drafts(actor, offset=offset, limit=limit, sort=sort)
 
 
 @router.post("/events/{event_id}/publish", tags=["lifecycle"], summary="Опубликовать черновик.")

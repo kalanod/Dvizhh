@@ -1,0 +1,10 @@
+services:
+  minio:
+    ports: !override []
+    volumes: !override
+      - test-data:/data
+  web-app:
+    ports: !override
+      - "127.0.0.1::8002"
+volumes:
+  test-data:

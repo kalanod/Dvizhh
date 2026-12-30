@@ -22,11 +22,14 @@ from dvizh_backend.api.routers import (
     users,
 )
 from dvizh_backend.api.routers import settings as settings_router
+from dvizh_backend.api.update_gate import UpdateGate
 from dvizh_backend.config import get_settings
 from dvizh_backend.database.database_service import DatabaseService
+from dvizh_backend.services.update_policy import UpdatePolicy
 from dvizh_backend.storage import MediaStorage
 
 settings = get_settings()
+update_policy = UpdatePolicy()
 logger = logging.getLogger(__name__)
 
 
@@ -45,7 +48,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "Database unavailable", extra={"dependency": "postgresql", **error_fields(exc)}
         )
     try:
-        yield
+        async with update_policy.monitor(str(settings.app_updates_url)):
+            yield
     finally:
         await database_service.dispose()
 
@@ -64,6 +68,7 @@ app = Application(
     swagger_ui_oauth2_redirect_url="/api/docs/oauth2-redirect",
     lifespan=lifespan,
 )
+app.add_middleware(UpdateGate, policy=update_policy)
 app.include_router(admin.router)
 app.include_router(settings_router.router)
 app.include_router(tags.router)

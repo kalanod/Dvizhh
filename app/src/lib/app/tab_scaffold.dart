@@ -116,7 +116,7 @@ class _TabScaffoldState extends State<TabScaffold> {
               ? const EdgeInsets.only(bottom: 8)
               : const EdgeInsets.fromLTRB(_menuSideInset, 4, _menuSideInset, 8),
           child: ListenableBuilder(
-            listenable: widget.discoveryPanel.layoutChanges,
+            listenable: widget.discoveryPanel.dockingChanges,
             builder: (context, _) {
               final safe = MediaQuery.paddingOf(context);
               final floating = 1 - widget.discoveryPanel.dockingProgress;

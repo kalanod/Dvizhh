@@ -8,6 +8,7 @@ import '../../auth/presentation/session_provider.dart';
 import '../domain/event.dart';
 import 'event_editor_providers.dart';
 import 'event_providers.dart';
+import 'event_participant_list.dart';
 
 class EventOrganizer extends ConsumerWidget {
   const EventOrganizer({super.key, required this.event});
@@ -81,56 +82,33 @@ class EventRequestsScreen extends ConsumerWidget {
     body: AsyncContent(
       value: ref.watch(eventDetailProvider(id)),
       retry: () => ref.invalidate(eventDetailProvider(id)),
-      builder: (event) {
-        final account = ref.watch(sessionProvider).value;
-        if (account == null || event.organizerId != account.id) {
-          return const Center(child: Text('Этот экран доступен организатору.'));
-        }
-        final provider = eventParticipantsProvider(id);
-        return AsyncContent(
-          value: ref.watch(provider),
-          retry: () => ref.invalidate(provider),
-          builder: (people) => ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (people.isEmpty) const Text('Пока нет участников и заявок.'),
-              for (final person in people)
-                Card(
-                  child: ListTile(
-                    title: Text(person.displayName),
-                    subtitle: person.status == 'REQUESTED'
-                        ? Wrap(
-                            spacing: 8,
-                            children: [
-                              for (final (label, accept) in [
-                                ('Принять', true),
-                                ('Отклонить', false),
-                              ])
-                                ActionButton(
-                                  label: label,
-                                  action: () async {
-                                    await ref
-                                        .read(eventEditorProvider)
-                                        .review(
-                                          id,
-                                          person.userId,
-                                          account.id,
-                                          accept,
-                                        );
-                                    if (!context.mounted) return;
-                                    ref.invalidate(provider);
-                                    refreshEventEditorData(ref, id, account.id);
-                                  },
-                                ),
-                            ],
-                          )
-                        : const Text('Участвует'),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
+      builder: (event) => Consumer(
+        builder: (context, ref, _) {
+          final account = ref.watch(sessionProvider).value;
+          if (account == null || event.organizerId != account.id) {
+            return const Center(
+              child: Text('Этот экран доступен организатору.'),
+            );
+          }
+          final provider = eventParticipantsProvider(id);
+          return AsyncContent(
+            value: ref.watch(provider),
+            retry: () => ref.invalidate(provider),
+            builder: (people) => EventParticipantList(
+              people: people,
+              onReview: (userId, accept) async {
+                await ref
+                    .read(eventEditorProvider)
+                    .review(id, userId, account.id, accept);
+                if (!context.mounted) return;
+                refreshEventEditorData(ref, id, account.id);
+                ref.invalidate(provider);
+                await ref.read(provider.future);
+              },
+            ),
+          );
+        },
+      ),
     ),
   );
 }

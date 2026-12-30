@@ -12,7 +12,7 @@
 - [Auth API: учётные записи](../server/src/auth-api/docs/README.md).
 - [Роли аккаунтов](../server/src/auth-api/docs/roles.md).
 - [Frontend: карты и место события](../server/src/web-app/docs/README.md).
-- [Nginx: HTTP и HTTPS](../server/src/nginx/docs/README.md).
+- [HTTP-вход приложения](../README.md#http-вход).
 - [Сервис рекомендаций](../server/src/recommendation-service/docs/README.md).
 - [Векторная БД](../server/src/pgvector/docs/README.md).
 - [Роль reader](agents/reader.md), [роль coder](agents/coder.md).

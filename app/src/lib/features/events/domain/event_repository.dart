@@ -27,7 +27,6 @@ typedef EventQuery = ({
   String? tagId,
   String? dateFrom,
   String? dateTo,
-  bool freeOnly,
   bool availableOnly,
   String sort,
 });
@@ -37,7 +36,6 @@ const defaultEventQuery = (
   tagId: null,
   dateFrom: null,
   dateTo: null,
-  freeOnly: false,
   availableOnly: false,
   sort: 'novelty',
 );

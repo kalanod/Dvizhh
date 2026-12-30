@@ -99,6 +99,60 @@ void main() {
     }
   });
 
+  test(
+    'Marker variants share the list thumbnail and preserve cover pixels',
+    () async {
+      const appearance = (
+        badge: null,
+        fill: Colors.black,
+        ink: Colors.white,
+        border: Colors.green,
+        selected: false,
+      );
+      final source = await drawNativeMarker(appearance, null, pixelRatio: 1);
+      final data = (await source.toByteData(format: ImageByteFormat.png))!;
+      source.dispose();
+      final bytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      final key = MemoryImage(bytes);
+      final cache = PaintingBinding.instance.imageCache;
+      addTearDown(() => cache.evict(key));
+      final first = await drawNativeMarker(appearance, bytes, pixelRatio: 1);
+      first.dispose();
+      expect(cache.containsKey(key), isTrue);
+      final cached = cache.putIfAbsent(
+        key,
+        () => throw StateError('Expected decoded thumbnail'),
+      );
+      final selected = await drawNativeMarker(
+        (
+          badge: (kind: MapMarkerBadgeKind.favorite, label: ''),
+          fill: Colors.red,
+          ink: Colors.white,
+          border: Colors.blue,
+          selected: true,
+        ),
+        bytes,
+        pixelRatio: 2,
+      );
+      try {
+        expect(
+          cache.putIfAbsent(key, () => throw StateError('Missing thumbnail')),
+          same(cached),
+        );
+        final pixels = (await selected.toByteData())!;
+        expect(
+          pixels.getUint32(4 * (52 * selected.width + 52)),
+          isNot(0xff0000ff),
+        );
+      } finally {
+        selected.dispose();
+      }
+    },
+  );
+
   test('The native location dot also uses the device pixel ratio', () async {
     final colors = ColorScheme.fromSeed(seedColor: Colors.blue);
     final image = await drawNativeUserDot(

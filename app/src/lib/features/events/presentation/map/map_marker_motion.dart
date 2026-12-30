@@ -5,10 +5,7 @@ import '../../domain/event_repository.dart';
 import 'event_map_surface.dart';
 import 'map_discovery_controller.dart';
 
-const _rest = (
-  poses: <String, MapMarkerPose>{},
-  exiting: <String, ExitingMapMarker>{},
-);
+const _rest = MapMarkerMotionFrame();
 
 /// Shared transition between cluster levels. Only markers with a relative
 /// in the previous or next level participate.
@@ -21,22 +18,27 @@ class MapMarkerMotion extends ValueNotifier<MapMarkerMotionFrame> {
   }
 
   late final AnimationController _animation;
-  Map<String, ({MapMarkerPose from, MapMarkerPose to})> _paths = const {};
+  Map<String, MarkerPath> _paths = const {};
   Map<String, ExitingMapMarker> _exiting = const {};
 
   void transition(MapDiscoverySnapshot previous, MapDiscoverySnapshot next) {
     final oldLevel = previous.clusterLevel;
     final newLevel = next.clusterLevel;
     if (oldLevel == null || newLevel == null || oldLevel == newLevel) return;
-    final oldPoses = value.poses;
+    if (identical(previous.markers, next.markers)) return;
+    final oldFrame = value;
     final oldMarkers = {
       for (final marker in previous.markers) marker.id: marker,
     };
     final newMarkers = {for (final marker in next.markers) marker.id: marker};
     final splitting = newLevel > oldLevel;
-    final oldOwners = splitting ? _owners(previous) : const <String, String>{};
-    final newOwners = splitting ? const <String, String>{} : _owners(next);
-    final paths = <String, ({MapMarkerPose from, MapMarkerPose to})>{};
+    final oldOwners = splitting
+        ? _owners(previous, newMarkers)
+        : const <String, String>{};
+    final newOwners = splitting
+        ? const <String, String>{}
+        : _owners(next, oldMarkers);
+    final paths = <String, MarkerPath>{};
     final exits = <String, ExitingMapMarker>{};
     final parents = <String>{};
 
@@ -48,14 +50,17 @@ class MapMarkerMotion extends ValueNotifier<MapMarkerMotionFrame> {
         parents.add(parent.id);
         paths[marker.id] = (
           from:
-              oldPoses[marker.id] ??
-              _withOpacity(oldPoses[parent.id] ?? markerPose(parent), .18),
+              oldFrame.poseFor(marker.id) ??
+              _withOpacity(
+                oldFrame.poseFor(parent.id) ?? markerPose(parent),
+                .18,
+              ),
           to: markerPose(marker),
         );
       }
       for (final id in parents) {
         final marker = oldMarkers[id]!;
-        final from = oldPoses[id] ?? markerPose(marker);
+        final from = oldFrame.poseFor(id) ?? markerPose(marker);
         exits[id] = (marker: marker, style: previous.styles[id]);
         paths[id] = (from: from, to: _withOpacity(from, 0));
       }
@@ -67,13 +72,16 @@ class MapMarkerMotion extends ValueNotifier<MapMarkerMotionFrame> {
         parents.add(parent.id);
         exits[marker.id] = (marker: marker, style: previous.styles[marker.id]);
         paths[marker.id] = (
-          from: oldPoses[marker.id] ?? markerPose(marker),
+          from: oldFrame.poseFor(marker.id) ?? markerPose(marker),
           to: _withOpacity(markerPose(parent), 0),
         );
       }
       for (final id in parents) {
         final to = markerPose(newMarkers[id]!);
-        paths[id] = (from: oldPoses[id] ?? _withOpacity(to, .18), to: to);
+        paths[id] = (
+          from: oldFrame.poseFor(id) ?? _withOpacity(to, .18),
+          to: to,
+        );
       }
     }
 
@@ -81,14 +89,19 @@ class MapMarkerMotion extends ValueNotifier<MapMarkerMotionFrame> {
       clear();
       return;
     }
-    _paths = paths;
+    _paths = Map.unmodifiable(paths);
     _exiting = Map.unmodifiable(exits);
     _animation.forward(from: 0);
   }
 
-  static Map<String, String> _owners(MapDiscoverySnapshot snapshot) => {
+  // Stable groups cannot be parents of a split or merge.
+  static Map<String, String> _owners(
+    MapDiscoverySnapshot snapshot,
+    Map<String, EventMarker> retained,
+  ) => {
     for (final group in snapshot.members.entries)
-      for (final point in group.value) point.event.id: group.key,
+      if (!retained.containsKey(group.key))
+        for (final point in group.value) point.event.id: group.key,
   };
 
   static EventMarker? _relative(
@@ -115,28 +128,12 @@ class MapMarkerMotion extends ValueNotifier<MapMarkerMotionFrame> {
       clear();
       return;
     }
-    final progress = Curves.easeOutCubic.transform(raw);
-    value = (
-      poses: {
-        for (final entry in _paths.entries)
-          entry.key: _interpolate(entry.value.from, entry.value.to, progress),
-      },
+    value = MapMarkerMotionFrame(
+      paths: _paths,
       exiting: _exiting,
+      progress: Curves.easeOutCubic.transform(raw),
     );
   }
-
-  static MapMarkerPose _interpolate(
-    MapMarkerPose from,
-    MapMarkerPose to,
-    double progress,
-  ) => (
-    latitude: from.latitude + (to.latitude - from.latitude) * progress,
-    longitude: normalizeLongitude(
-      from.longitude +
-          normalizeLongitude(to.longitude - from.longitude) * progress,
-    ),
-    opacity: from.opacity + (to.opacity - from.opacity) * progress,
-  );
 
   void clear() {
     _animation.stop();

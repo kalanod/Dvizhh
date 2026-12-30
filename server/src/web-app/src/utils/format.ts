@@ -101,10 +101,7 @@ const money = (value: string, currency: string) =>
     new Intl.NumberFormat("ru-RU", { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(value));
 
 export const formatPrice = (event: Pick<DvizhEvent, "price_type" | "price" | "currency">) => {
-    if (event.price_type === "FREE") {
-        return "Бесплатно";
-    }
-    return money(event.price, event.currency);
+    return event.price_type === "PAID" ? money(event.price, event.currency) : null;
 };
 
 export const formatLocationLabel = (location: EventLocation | null): string => {

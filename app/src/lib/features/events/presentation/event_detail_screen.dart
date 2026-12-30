@@ -10,7 +10,7 @@ import 'event_hero_cover.dart';
 import 'event_organizer.dart';
 import 'event_preferences.dart';
 import 'event_providers.dart';
-import 'event_tag_category_label.dart' show eventCategoryColor;
+import 'event_tag_category_label.dart' show EventTagBadge;
 import 'event_time.dart';
 import 'participation_actions.dart';
 
@@ -157,15 +157,19 @@ class _EventSummary extends StatelessWidget {
               spacing: 14,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    _EventBadge(label: _priceLabel(event), emphasized: true),
-                    if (status != null) _EventBadge(label: status),
-                    if (format != null) _EventBadge(label: format),
-                  ],
-                ),
+                if (event.priceType == 'PAID' ||
+                    status != null ||
+                    format != null)
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (event.priceType == 'PAID')
+                        _EventBadge(label: event.price, emphasized: true),
+                      if (status != null) _EventBadge(label: status),
+                      if (format != null) _EventBadge(label: format),
+                    ],
+                  ),
                 Semantics(
                   header: true,
                   child: Text(
@@ -193,13 +197,7 @@ class _EventSummary extends StatelessWidget {
                     runSpacing: 6,
                     children: [
                       for (final group in groupEventTags(event.tags))
-                        for (final tag in group.tags)
-                          _EventBadge(
-                            label: tag.label,
-                            borderColor:
-                                eventCategoryColor(tag.category?.color) ??
-                                colors.outlineVariant,
-                          ),
+                        for (final tag in group.tags) EventTagBadge(tag: tag),
                     ],
                   ),
                 const Divider(height: 1),
@@ -232,14 +230,9 @@ class _EventFact extends StatelessWidget {
 }
 
 class _EventBadge extends StatelessWidget {
-  const _EventBadge({
-    required this.label,
-    this.emphasized = false,
-    this.borderColor,
-  });
+  const _EventBadge({required this.label, this.emphasized = false});
   final String label;
   final bool emphasized;
-  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
@@ -249,7 +242,6 @@ class _EventBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: emphasized ? colors.primaryContainer : colors.surfaceContainer,
         borderRadius: BorderRadius.circular(40),
-        border: borderColor == null ? null : Border.all(color: borderColor!),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -294,6 +286,3 @@ class _EventSection extends StatelessWidget {
     );
   }
 }
-
-String _priceLabel(Event event) =>
-    event.priceType == 'FREE' ? 'Бесплатно' : event.price;

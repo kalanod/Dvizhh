@@ -1,0 +1,34 @@
+name: Flutter checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test release metadata
+        run: python3 -m unittest discover -s .github/ci -p 'test_android_release.py'
+      - uses: subosito/flutter-action@835556bdbcaad4a6dc140fd68af2662b10a53df4 # v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Resolve locked dependencies
+        working-directory: app/src
+        run: flutter pub get --enforce-lockfile
+      - name: Check formatting
+        working-directory: app/src
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze Flutter client
+        working-directory: app/src
+        run: dart analyze lib test
+      - name: Run Flutter tests
+        working-directory: app/src
+        run: flutter test --no-pub

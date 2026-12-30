@@ -25,6 +25,9 @@ class MapPointCache {
   bool _disposed = false;
   int _generation = 0;
 
+  int _revision = 0;
+  int get revision => _revision;
+
   Stream<void> get updates => _updates.stream;
 
   void expire() {
@@ -249,6 +252,7 @@ class MapPointCache {
   }
 
   void _notifyChange() {
+    _revision++;
     _updates.add(null);
   }
 }

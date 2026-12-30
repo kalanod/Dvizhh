@@ -84,6 +84,7 @@ const EditEventForm = ({ event, userId }: { event: DvizhEvent; userId: string })
             initial={initial}
             userId={userId}
             initialCoverUrl={event.cover_url}
+            retainedPrice={event.price}
             onCancel={() => navigate(`/events/${event.id}`)}
             onSubmit={async (input, cover) => {
                 try {

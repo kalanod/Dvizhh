@@ -25,28 +25,35 @@ Future<void> updateEventPreference(
   if (account == null) return;
 
   final repository = ref.read(myEventsRepositoryProvider);
-  switch (preference) {
-    case EventPreference.favorite:
-      await repository.setFavorite(account.id, eventId, enabled);
-    case EventPreference.dismissed:
-      await repository.setDismissed(account.id, eventId, enabled);
-  }
+  final event = switch (preference) {
+    EventPreference.favorite => await repository.setFavorite(
+      account.id,
+      eventId,
+      enabled,
+    ),
+    EventPreference.dismissed => await repository.setDismissed(
+      account.id,
+      eventId,
+      enabled,
+    ),
+  };
   if (!context.mounted || ref.read(sessionProvider).value?.id != account.id) {
     return;
   }
   ref.invalidate(eventDetailProvider(eventId));
-  if (preference == EventPreference.favorite) {
-    ref.invalidate(
-      personalEventsProvider((
-        userId: account.id,
-        list: PersonalEventList.favorites,
-      )),
-    );
-  }
+  ref.invalidate(
+    personalEventsProvider((
+      userId: account.id,
+      list: PersonalEventList.favorites,
+    )),
+  );
   ref
       .read(eventFeedProvider.notifier)
       .reload(
-        removedEventId: preference == EventPreference.dismissed && enabled
+        removedEventId:
+            preference == EventPreference.dismissed &&
+                enabled &&
+                event.organizerId != account.id
             ? eventId
             : null,
       );

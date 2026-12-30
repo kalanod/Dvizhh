@@ -24,6 +24,21 @@ class MapDiscoveryController {
   final _ordered = Expando<LinkedHashMap<MapPointQuery, MapOrderedCell>>();
   _MapLayer? _cachedLayer;
   int? _clusterLevel;
+  MapCellWindow? _window;
+  MapViewport? _viewport;
+  (MapPointCache, int, MapPointQuery, MapCellWindow)? _source;
+  List<MapCellContents> _contents = const [];
+  bool _covered = false;
+  (MapViewport, Set<String>?, _MapLayer, bool)? _inputs;
+  late MapDiscoverySnapshot _result;
+
+  MapCellWindow windowFor(MapViewport viewport) {
+    if (_viewport != viewport) {
+      _window = MapCellWindow(viewport, previous: _window);
+      _viewport = viewport;
+    }
+    return _window!;
+  }
 
   MapDiscoverySnapshot snapshot({
     required MapViewport? viewport,
@@ -41,8 +56,7 @@ class MapDiscoveryController {
         clusterLevel: null,
       );
     }
-    final visible = mapCells(viewport);
-    final buffered = mapCells(viewport, padding: 1);
+    final window = windowFor(viewport);
     final nominalLevel = mapClusterLevel(viewport.zoom);
     final previous = _clusterLevel;
     final level = _clusterLevel =
@@ -52,25 +66,35 @@ class MapDiscoveryController {
         ? previous
         : nominalLevel;
     final requested = query.dataQuery;
-    final contents = [
-      for (final cell in buffered)
-        if (cache.cellContents(requested, cell) case final content
-            when content.points.isNotEmpty)
-          content,
-    ];
+    final source = (cache, cache.revision, requested, window);
+    if (_source != source) {
+      final contents = [
+        for (final cell in window.buffered)
+          if (cache.cellContents(requested, cell) case final content
+              when content.points.isNotEmpty)
+            content,
+      ];
+      if (!listEquals(_contents, contents)) _contents = contents;
+      _covered = cache.hasCoverage(requested, window.visible);
+      _source = source;
+    }
+    final contents = _contents;
     var layer = _cachedLayer;
     if (layer == null ||
         layer.query != query ||
         layer.level != level ||
-        !listEquals(layer.contents, contents)) {
+        !identical(layer.contents, contents)) {
       layer = _cachedLayer = _buildLayer(cache, query, level, contents, layer);
     }
-    return (
-      rows: layer.rows(viewport, selectedEventIds),
+    final inputs = (viewport, selectedEventIds, layer, _covered);
+    if (_inputs == inputs) return _result;
+    _inputs = inputs;
+    return _result = (
+      rows: layer.rows(viewport, window.visible, selectedEventIds),
       markers: layer.markers,
       members: layer.members,
       styles: layer.styles,
-      covered: cache.hasCoverage(requested, visible),
+      covered: _covered,
       clusterLevel: level,
     );
   }
@@ -190,10 +214,17 @@ class _MapLayer {
   List<List<EventMapPoint>>? _parts;
   List<Event> _rows = const [];
 
-  List<Event> rows(MapViewport viewport, Set<String>? selection) {
+  List<Event> rows(
+    MapViewport viewport,
+    Set<MapCell> visible,
+    Set<String>? selection,
+  ) {
+    // Buffered markers stay on the map. Only a selected group can include
+    // events outside the viewport in the list.
     final parts = [
-      for (final projection in projections)
-        projection.rows(viewport, selection),
+      for (final (index, projection) in projections.indexed)
+        if (selection != null || visible.contains(contents[index].cell))
+          projection.rows(viewport, selection),
     ];
     if (listEquals(_parts, parts)) return _rows;
     _parts = parts;

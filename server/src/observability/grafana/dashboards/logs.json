@@ -9,7 +9,7 @@
         "name": "service",
         "label": "Сервис",
         "type": "custom",
-        "query": "nginx,web-app,backend,auth-api,recommendation-service",
+        "query": "web-app,backend,auth-api,recommendation-service",
         "includeAll": true,
         "allValue": ".+",
         "current": {"text": "All", "value": "$__all"}

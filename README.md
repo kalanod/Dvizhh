@@ -1,5 +1,7 @@
 # Dvizh
 
+[Выпуск сервера через GHCR и GitHub Actions](server/deploy/README.md)
+
 [Документация проекта и сервисов](docs/README.md).
 
 Серверный стек и Compose находятся в `server/src`. Инструкции для Flutter находятся в [app/src](app/src/README.md).
@@ -24,6 +26,8 @@ API изображений, черновиков и уведомлений: [MED
 
 [Подключение Flutter и каталог мобильного API](server/src/backend/docs/FLUTTER_API.md).
 
+[Подпись, публикация и обновления Android](server/src/app-updates/README.md).
+
 Контракт динамических настроек администратора: [вкладки, карточки и действия v2](server/src/backend/docs/SETTINGS_CONTRACT.md).
 
 Создание событий: [единое место и автоматический часовой пояс](server/src/backend/docs/EVENT_PLACE_CONTRACT.md).
@@ -32,9 +36,7 @@ API изображений, черновиков и уведомлений: [MED
 
 ## Сервисы
 
-- `nginx` — публичная входная точка;
-- `web-app` — React-фронтенд и прокси, который направляет `/api/auth/*`
-  в `auth-api`, а остальные запросы к `/api` в `backend`;
+- `web-app` — единый HTTP-вход, раздаёт React, направляет `/api/auth/*` в `auth-api`, остальные `/api` в `backend` и `/updates/` в сервисы обновлений;
 - `backend` — основной FastAPI API;
 - `auth-api` — внутренний FastAPI-сервис аутентификации;
 - [recommendation-service](server/src/recommendation-service/docs/README.md) — отдельный gRPC-сервис рекомендаций;
@@ -55,7 +57,7 @@ backend/
 database-init/
 minio/
 minio-init/
-nginx/
+app-updates/
 pgvector/
 postgres/
 recommendation-service/
@@ -123,8 +125,16 @@ web-app/
 Docker-образ `web-app` собирается в два этапа: на Node собирается фронтенд,
 а в runtime-слое остаётся только непривилегированный nginx со статикой.
 
-Запрос проходит по цепочке `Nginx → web-app → backend`. Recommendation-service,
-backend и хранилища доступны только внутри сети Compose.
+## HTTP-вход
+
+Compose публикует порт 8002 контейнера web-app на `APP_BIND_HOST:APP_PORT`
+(по умолчанию `0.0.0.0:8080`). Чтобы открыть сайт в локальной сети,
+используйте адрес хоста и опубликованный порт. Настройки задаются в server/src/.env.
+
+Для публичного доступа направьте HTTPS с внешнего прокси на этот HTTP-вход.
+Сохраняйте Host, передавайте X-Forwarded-Proto и разрешите тело до 513 МиБ
+для POST /updates/v1/publish. Остальные загрузки ограничены MEDIA_MAX_MIB.
+Сертификаты и маршрутизация доменов управляются инфраструктурой.
 
 ## Запуск
 

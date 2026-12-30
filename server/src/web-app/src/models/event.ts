@@ -102,7 +102,6 @@ export interface EventFilters {
     tagId?: string;
     from?: string;
     to?: string;
-    freeOnly?: boolean;
     availableOnly?: boolean;
     friendsOf?: string;
     /** Без sort сервер сортирует по новизне. */

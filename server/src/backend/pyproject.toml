@@ -8,6 +8,7 @@ dependencies = [
     "dvizh-logging",
     "asyncpg>=0.30,<1.0",
     "fastapi>=0.115,<1.0",
+    "httpx>=0.28,<1.0",
     "minio>=7.2,<8.0",
     "pillow>=12.0,<13.0",
     "pydantic-settings>=2.6,<3.0",
@@ -21,7 +22,6 @@ dvizh-logging = { path = "../packages/dvizh-logging" }
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28,<1.0",
     "pytest>=8.3,<9.0",
     "ruff>=0.8,<1.0",
 ]

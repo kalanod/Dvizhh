@@ -52,14 +52,18 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
   ({MapUserDotStyle style, double pixelRatio})? _userDotPaint;
   map_image.ImageProvider? _userDotImage;
   final _objects = <String, ya.PlacemarkMapObject>{};
-  final _visible = <String, EventMarker>{};
+  var _visible = <String, EventMarker>{};
   final _lastPaint = <String, _MarkerPaint>{};
   final _markerPoses = <String, MapMarkerPose>{};
-  Set<String> _animatedIds = const {};
+  Map<String, MarkerPath> _activePaths = const {};
   final _images = <_MarkerPaint, map_image.ImageProvider>{};
-  Map<String, Uint8List?> _markerMedia = const {};
+  final _coverSubscriptions =
+      <String, ProviderSubscription<AsyncValue<Uint8List?>>>{};
+  final _coverIds = <String, List<String>>{};
+  final _zIndices = <String, double>{};
   bool _interactive = false;
   Brightness? _mapBrightness;
+  (ColorScheme, double)? _markerTheme;
   bool _started = false;
   bool _viewportScheduled = false;
   bool _publishSettled = false;
@@ -81,12 +85,32 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
     final bottom = MediaQuery.paddingOf(context).bottom;
     if (window != null && window.isValid()) _placeLogo(window.map, bottom);
     _renderUserLocation();
+    final theme = (
+      Theme.of(context).colorScheme,
+      MediaQuery.devicePixelRatioOf(context),
+    );
+    if (_markerTheme != theme) {
+      _markerTheme = theme;
+      _renderMarkers();
+    }
     _updateLifecycle();
   }
 
   @override
   void didUpdateWidget(covariant YandexEventMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final old = oldWidget.surface;
+    final next = widget.surface;
+    if (old.markers != next.markers ||
+        old.markerStyles != next.markerStyles ||
+        old.markerMotion != next.markerMotion) {
+      _renderMarkers(previous: old);
+    } else if (old.selectedMarkerId != next.selectedMarkerId) {
+      for (final id in [old.selectedMarkerId, next.selectedMarkerId]) {
+        final marker = _visible[id];
+        if (marker != null) _updateMarker(marker);
+      }
+    }
     if (oldWidget.surface.markerMotion != widget.surface.markerMotion) {
       oldWidget.surface.markerMotion.removeListener(_applyMarkerMotion);
       widget.surface.markerMotion.addListener(_applyMarkerMotion);
@@ -157,8 +181,9 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
     _objects.clear();
     _visible.clear();
     _lastPaint.clear();
+    _zIndices.clear();
     _markerPoses.clear();
-    _animatedIds = const {};
+    _activePaths = const {};
     _markers = map.mapObjects.addCollection();
     _userLocationLayer = map.mapObjects.addCollection()..zIndex = 3;
     _userPlacemark = null;
@@ -315,7 +340,7 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
       marker,
     ) {
       final pose =
-          widget.surface.markerMotion.value.poses[marker.id] ??
+          widget.surface.markerMotion.value.poseFor(marker.id) ??
           markerPose(marker);
       return _project(window, scale, (
         latitude: pose.latitude,
@@ -405,85 +430,154 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
     }
   }
 
-  void _renderMarkers() {
+  void _renderMarkers({MapSurfaceState? previous}) {
     final collection = _markers;
     if (collection == null || !collection.isValid()) return;
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    if (previous?.markerStyles != widget.surface.markerStyles) _syncCovers();
     if (_mapBrightness != theme.brightness) {
       _mapBrightness = theme.brightness;
       _window!.map.nightModeEnabled = theme.brightness == Brightness.dark;
     }
     final surface = widget.surface;
     final motion = surface.markerMotion.value;
-    _visible
-      ..clear()
-      ..addEntries(
-        surface.markers.map((marker) => MapEntry(marker.id, marker)),
-      );
-    final markers = {
-      for (final exit in motion.exiting.values) exit.marker.id: exit.marker,
-      ..._visible,
-    };
+    final oldVisible = _visible;
+    _visible = {for (final marker in surface.markers) marker.id: marker};
     for (final id
-        in _objects.keys.where((id) => !markers.containsKey(id)).toList()) {
+        in _objects.keys
+            .where(
+              (id) =>
+                  !_visible.containsKey(id) && !motion.exiting.containsKey(id),
+            )
+            .toList()) {
       _removeMarker(collection, id);
     }
-    for (final marker in markers.values) {
-      final id = marker.id;
-      final active = _visible.containsKey(id);
-      final object = _objects.putIfAbsent(
-        id,
-        () => collection.addPlacemark()
-          ..userData = id
-          ..addTapListener(this),
-      );
-      _setMarkerPose(id, object, motion.poses[id] ?? markerPose(marker));
-      final selected = active && id == surface.selectedMarkerId;
-      object.zIndex = active ? (selected ? 2 : 1) : 0;
-      if (!active && _lastPaint.containsKey(id)) continue;
-      final style = active
-          ? surface.markerStyles[id]
-          : motion.exiting[id]?.style;
-      final paint = (
-        appearance: markerAppearance(colors, marker, style, selected: selected),
-        bytes: _markerMedia[style?.imageUrl],
-        pixelRatio: pixelRatio,
-      );
-      if (_lastPaint[id] == paint) continue;
-      final image =
-          _images.remove(paint) ??
-          map_image.ImageProvider(
-            () => drawNativeMarker(
-              paint.appearance,
-              paint.bytes,
-              pixelRatio: paint.pixelRatio,
-            ),
-          );
-      _images[paint] = image;
-      if (_images.length > 96) _images.remove(_images.keys.first);
-      object.setIcon(image);
-      _lastPaint[id] = paint;
+    for (final exit in motion.exiting.values) {
+      if (!_visible.containsKey(exit.marker.id)) _updateMarker(exit.marker);
     }
-    _animatedIds = motion.poses.keys.toSet();
+    for (final marker in surface.markers) {
+      final id = marker.id;
+      if (previous != null &&
+          oldVisible[id] == marker &&
+          previous.markerStyles[id] == surface.markerStyles[id] &&
+          (previous.selectedMarkerId == id) ==
+              (surface.selectedMarkerId == id) &&
+          !_activePaths.containsKey(id) &&
+          !motion.paths.containsKey(id)) {
+        continue;
+      }
+      _updateMarker(marker);
+    }
+    _activePaths = motion.paths;
+  }
+
+  void _updateMarker(EventMarker marker) {
+    final collection = _markers;
+    if (collection == null) return;
+    final surface = widget.surface;
+    final motion = surface.markerMotion.value;
+    final id = marker.id;
+    final active = _visible.containsKey(id);
+    final object = _objects.putIfAbsent(
+      id,
+      () => collection.addPlacemark()
+        ..userData = id
+        ..addTapListener(this),
+    );
+    _setMarkerPose(id, object, motion.poseFor(id) ?? markerPose(marker));
+    final selected = active && id == surface.selectedMarkerId;
+    final z = active ? (selected ? 2.0 : 1.0) : 0.0;
+    if (_zIndices[id] != z) {
+      object.zIndex = z;
+      _zIndices[id] = z;
+    }
+    if (!active && _lastPaint.containsKey(id)) return;
+    final style = active ? surface.markerStyles[id] : motion.exiting[id]?.style;
+    _setIcon(id, object, (
+      appearance: markerAppearance(
+        _markerTheme!.$1,
+        marker,
+        style,
+        selected: selected,
+      ),
+      bytes: _coverSubscriptions[style?.imageUrl]?.read().asData?.value,
+      pixelRatio: _markerTheme!.$2,
+    ));
+  }
+
+  // One subscription per URL, even when several markers share the cover.
+  // Riverpod closes remaining manual subscriptions on widget disposal.
+  void _syncCovers() {
+    _coverIds.clear();
+    for (final entry in widget.surface.markerStyles.entries) {
+      final url = entry.value.imageUrl;
+      if (url != null) (_coverIds[url] ??= []).add(entry.key);
+    }
+    for (final url
+        in _coverSubscriptions.keys
+            .where((url) => !_coverIds.containsKey(url))
+            .toList()) {
+      _coverSubscriptions.remove(url)!.close();
+    }
+    for (final url in _coverIds.keys) {
+      _coverSubscriptions[url] ??= ref.listenManual(
+        mapCoverMediaProvider(url),
+        (_, next) {
+          if (!mounted || _markers?.isValid() != true) return;
+          for (final id in _coverIds[url] ?? const <String>[]) {
+            final paint = _lastPaint[id];
+            final object = _objects[id];
+            if (paint == null || object == null) continue;
+            _setIcon(id, object, (
+              appearance: paint.appearance,
+              bytes: next.asData?.value,
+              pixelRatio: paint.pixelRatio,
+            ));
+          }
+        },
+      );
+    }
+  }
+
+  void _setIcon(String id, ya.PlacemarkMapObject object, _MarkerPaint paint) {
+    if (_lastPaint[id] == paint) return;
+    final image =
+        _images.remove(paint) ??
+        map_image.ImageProvider(
+          () => drawNativeMarker(
+            paint.appearance,
+            paint.bytes,
+            pixelRatio: paint.pixelRatio,
+          ),
+        );
+    _images[paint] = image;
+    if (_images.length > 96) _images.remove(_images.keys.first);
+    object.setIcon(image);
+    _lastPaint[id] = paint;
   }
 
   void _applyMarkerMotion() {
     final collection = _markers;
     if (collection == null || !collection.isValid()) return;
     final motion = widget.surface.markerMotion.value;
-    for (final id in {..._animatedIds, ...motion.poses.keys}) {
-      final object = _objects[id];
-      if (object == null) continue;
-      final marker = _visible[id] ?? motion.exiting[id]?.marker;
-      if (marker == null) {
-        _removeMarker(collection, id);
-      } else {
-        _setMarkerPose(id, object, motion.poses[id] ?? markerPose(marker));
+    if (!identical(_activePaths, motion.paths)) {
+      for (final id in _activePaths.keys) {
+        if (motion.paths.containsKey(id)) continue;
+        final object = _objects[id];
+        if (object == null) continue;
+        final marker = _visible[id];
+        if (marker == null) {
+          _removeMarker(collection, id);
+        } else {
+          _setMarkerPose(id, object, markerPose(marker));
+        }
       }
+      _activePaths = motion.paths;
     }
-    _animatedIds = motion.poses.keys.toSet();
+    for (final id in _activePaths.keys) {
+      final object = _objects[id];
+      if (object != null) _setMarkerPose(id, object, motion.poseFor(id)!);
+    }
   }
 
   void _setMarkerPose(
@@ -507,19 +601,11 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
     collection.remove(_objects.remove(id)!);
     _markerPoses.remove(id);
     _lastPaint.remove(id);
+    _zIndices.remove(id);
   }
 
   @override
   Widget build(BuildContext context) {
-    _markerMedia = {
-      for (final url
-          in widget.surface.markerStyles.values
-              .map((style) => style.imageUrl)
-              .whereType<String>()
-              .toSet())
-        url: ref.watch(mapCoverMediaProvider(url)).asData?.value,
-    };
-    _renderMarkers();
     return MapHoldDetector(
       hitTest: _hitTestMarker,
       pointAt: _pointAt,

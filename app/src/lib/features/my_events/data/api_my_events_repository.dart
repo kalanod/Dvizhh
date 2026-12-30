@@ -24,6 +24,7 @@ class ApiMyEventsRepository implements MyEventsRepository {
         '/users/$userId/$path',
         query: {
           if (path == 'events') 'kind': list.name,
+          'sort': 'start_desc',
           'offset': offset,
           'limit': limit,
         },

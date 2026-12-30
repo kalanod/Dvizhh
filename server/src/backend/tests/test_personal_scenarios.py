@@ -92,6 +92,43 @@ async def event(
     return response.json()
 
 
+def test_personal_lists_sort_by_latest_start_before_pagination() -> None:
+    async def scenario() -> None:
+        async with client() as (http, _database):
+            owner = await user(http)
+            auth = acting_as(owner)
+            now = datetime.now(UTC)
+            dates = [(now + timedelta(days=days)).isoformat() for days in (9, 2, 5)]
+            published = []
+            for starts_at in dates:
+                card = await event(http, owner, starts_at=starts_at)
+                published.append(card["id"])
+                response = await http.put(
+                    f"/api/users/{owner}/favorites/{card['id']}", headers=auth,
+                )
+                assert response.status_code == 200, response.text
+
+            async def check_pages(resource: str, ids: list[str]) -> None:
+                path = f"/api/users/{owner}/{resource}"
+                for offset, expected in ((0, [ids[0], ids[2]]), (2, [ids[1]])):
+                    response = await http.get(
+                        path, headers=auth,
+                        params={"sort": "start_desc", "offset": offset, "limit": 2},
+                    )
+                    assert response.status_code == 200, response.text
+                    assert [item["id"] for item in response.json()] == expected, (resource, offset)
+
+            await check_pages("events", published)
+            await check_pages("favorites", published)
+            drafts = [
+                (await event(http, owner, draft=True, starts_at=starts_at))["id"]
+                for starts_at in dates
+            ]
+            await check_pages("drafts", drafts)
+
+    asyncio.run(scenario())
+
+
 def test_event_price_round_trips_as_one_rub_amount() -> None:
     async def scenario() -> None:
         async with client() as (http, _database):
@@ -280,13 +317,21 @@ def test_favorites_dismissal_personal_cards_and_retry_logs() -> None:
             )
             state = detailed.json()["personal_state"]
             assert state == {
-                "is_favorite": True,
+                "is_favorite": False,
                 "is_dismissed": True,
                 "participation_status": None,
             }
             assert (await http.get(f"/api/events/{event_id}")).json()["personal_state"] is None
-            restored = await http.delete(dismissal, headers=viewer_auth)
-            assert restored.json()["personal_state"]["is_dismissed"] is False
+            mine = await http.get(favorites, headers=viewer_auth)
+            assert event_id not in {item["id"] for item in mine.json()}
+            restored = await http.put(favorite, headers=viewer_auth)
+            assert restored.json()["personal_state"] == {
+                "is_favorite": True,
+                "is_dismissed": False,
+                "participation_status": None,
+            }
+            cleared_dismissal = await http.delete(dismissal, headers=viewer_auth)
+            assert cleared_dismissal.json()["personal_state"]["is_favorite"]
             restored_feed = await http.get(feed, headers=viewer_auth)
             assert event_id in {item["id"] for item in restored_feed.json()}
             for _ in range(2):
@@ -300,10 +345,20 @@ def test_favorites_dismissal_personal_cards_and_retry_logs() -> None:
                     )
                 ).all()
                 assert dict(rows) == {
-                    InteractionType.FAVORITE_ADD: 1,
-                    InteractionType.FAVORITE_REMOVE: 1,
+                    InteractionType.FAVORITE_ADD: 2,
+                    InteractionType.FAVORITE_REMOVE: 2,
                     InteractionType.NOT_INTERESTED: 1,
                 }
+            opposing = await asyncio.gather(
+                http.put(favorite, headers=viewer_auth), http.put(dismissal, headers=viewer_auth),
+            )
+            assert all(response.status_code == 200 for response in opposing)
+            for response in opposing:
+                state = response.json()["personal_state"]
+                assert state["is_favorite"] != state["is_dismissed"]
+            final = await http.get(f"/api/events/{event_id}", headers=viewer_auth)
+            state = final.json()["personal_state"]
+            assert state["is_favorite"] != state["is_dismissed"]
             missing = await http.put(f"{favorites}/{uuid4()}", headers=viewer_auth)
             assert missing.status_code == 404
 
@@ -576,13 +631,56 @@ def test_link_and_personal_invitation_share_enrollment_and_discovery() -> None:
                 )
                 assert mobile_calendar.status_code == 200, mobile_calendar.text
                 assert mobile_calendar.json() == []
-            for viewer in (None, owner, other):
+            for viewer in (None, other):
                 await check_discovery(viewer, visible=False)
+            await check_discovery(owner, visible=True)
+            await check_discovery(owner, visible=True, use_flutter=True)
             cancelled = await http.delete(
                 f"{event_url}/participants/{by_link}", headers=acting_as(by_link),
             )
             assert cancelled.status_code == 204, cancelled.text
             await check_discovery(by_link, visible=False)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("participation_type", ["OPEN", "FRIENDS", "PRIVATE"])
+def test_author_keeps_own_event_in_flutter_after_dismissal(participation_type: str) -> None:
+    async def scenario() -> None:
+        async with client() as (http, _database):
+            owner = await user(http)
+            mobile = {**acting_as(owner), "X-Dvizh-Client": "flutter"}
+            title = "#ownership_" + uuid4().hex
+            card = await event(
+                http, owner, title=title, participation_type=participation_type,
+                format="OFFLINE", online_url=None,
+                location={"address_line": "Test point", "latitude": "60", "longitude": "30"},
+            )
+            event_id = card["id"]
+            detail = await http.get(f"/api/events/{event_id}", headers=mobile)
+            assert detail.status_code == 200, detail.text
+            dismissed = await http.put(
+                f"/api/users/{owner}/dismissed/{event_id}", headers=mobile,
+            )
+            assert dismissed.status_code == 200, dismissed.text
+            assert dismissed.json()["personal_state"]["is_dismissed"]
+
+            payload = {
+                "filters": {"q": title},
+                "viewport": {
+                    "west": 29, "east": 31, "south": 59, "north": 61, "zoom": 24,
+                    "center": {"longitude": 30, "latitude": 60},
+                },
+            }
+            response = await http.post("/api/events/discovery", headers=mobile, json=payload)
+            assert response.status_code == 200, response.text
+            data = response.json()
+            assert [item["id"] for item in data["feed"]["items"]] == [event_id]
+            assert [item["event_id"] for item in data["map"]["items"]] == [event_id]
+
+            cell = await http.post("/api/events/discovery/cell", headers=mobile, json=payload)
+            assert cell.status_code == 200, cell.text
+            assert [item["event"]["id"] for item in cell.json()["items"]] == [event_id]
 
     asyncio.run(scenario())
 

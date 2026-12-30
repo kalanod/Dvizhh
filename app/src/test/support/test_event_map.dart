@@ -161,7 +161,7 @@ class _TestEventMapState extends ConsumerState<TestEventMap>
       marker,
     ) {
       final pose =
-          widget.surface.markerMotion.value.poses[marker.id] ??
+          widget.surface.markerMotion.value.poseFor(marker.id) ??
           markerPose(marker);
       return _projectNear(camera, (
         latitude: pose.latitude,
@@ -301,9 +301,9 @@ class _TestEventMapState extends ConsumerState<TestEventMap>
         return MarkerLayer(
           markers: [
             for (final entry in exits.entries)
-              _placeMarker(entry.value, motion.poses[entry.key]),
+              _placeMarker(entry.value, motion.poseFor(entry.key)),
             for (final entry in active.entries)
-              _placeMarker(entry.value, motion.poses[entry.key]),
+              _placeMarker(entry.value, motion.poseFor(entry.key)),
           ],
         );
       },

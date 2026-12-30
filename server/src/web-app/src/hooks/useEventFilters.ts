@@ -6,7 +6,6 @@ export interface FeedFilters {
     tagId: string;
     from: string;
     to: string;
-    freeOnly: boolean;
     availableOnly: boolean;
     withFriends: boolean;
 }
@@ -16,7 +15,6 @@ const PARAM_BY_FILTER: Record<keyof FeedFilters, string> = {
     tagId: "tag_id",
     from: "from",
     to: "to",
-    freeOnly: "free",
     availableOnly: "available",
     withFriends: "friends",
 };
@@ -31,7 +29,6 @@ export const useEventFilters = () => {
             tagId: searchParams.get("tag_id") ?? "",
             from: searchParams.get("from") ?? "",
             to: searchParams.get("to") ?? "",
-            freeOnly: searchParams.get("free") === "1",
             availableOnly: searchParams.get("available") === "1",
             withFriends: searchParams.get("friends") === "1",
         }),
@@ -57,7 +54,6 @@ export const useEventFilters = () => {
         filters.tagId,
         filters.from,
         filters.to,
-        filters.freeOnly,
         filters.availableOnly,
         filters.withFriends,
     ].filter(Boolean).length;

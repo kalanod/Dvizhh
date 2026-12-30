@@ -5,6 +5,8 @@
 /certs/
 /server/src/certs/
 *.local
+*.p12
+release.properties
 .idea/
 __pycache__/
 *.py[cod]

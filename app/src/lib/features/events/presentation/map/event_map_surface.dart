@@ -27,10 +27,34 @@ typedef MapMarkerStyle = ({
 
 typedef MapMarkerPose = ({double latitude, double longitude, double opacity});
 typedef ExitingMapMarker = ({EventMarker marker, MapMarkerStyle? style});
-typedef MapMarkerMotionFrame = ({
-  Map<String, MapMarkerPose> poses,
-  Map<String, ExitingMapMarker> exiting,
-});
+typedef MarkerPath = ({MapMarkerPose from, MapMarkerPose to});
+
+/// Frames of one transition share the same paths. Only progress changes.
+class MapMarkerMotionFrame {
+  const MapMarkerMotionFrame({
+    this.paths = const {},
+    this.exiting = const {},
+    this.progress = 0,
+  });
+
+  final Map<String, MarkerPath> paths;
+  final Map<String, ExitingMapMarker> exiting;
+  final double progress;
+
+  MapMarkerPose? poseFor(String id) {
+    final path = paths[id];
+    if (path == null) return null;
+    final (:from, :to) = path;
+    return (
+      latitude: from.latitude + (to.latitude - from.latitude) * progress,
+      longitude: normalizeLongitude(
+        from.longitude +
+            normalizeLongitude(to.longitude - from.longitude) * progress,
+      ),
+      opacity: from.opacity + (to.opacity - from.opacity) * progress,
+    );
+  }
+}
 
 MapMarkerPose markerPose(EventMarker marker) =>
     (latitude: marker.latitude, longitude: marker.longitude, opacity: 1);
@@ -78,7 +102,7 @@ EventMarker? nearestHoldMarker(
 }
 
 /// Claims the pointer only after a hold so the map cannot also pan it.
-class MapHoldDetector extends StatefulWidget {
+class MapHoldDetector extends StatelessWidget {
   const MapHoldDetector({
     super.key,
     required this.hitTest,
@@ -94,27 +118,16 @@ class MapHoldDetector extends StatefulWidget {
   final ValueChanged<GeoPoint> onMapHold;
   final Widget child;
 
-  @override
-  State<MapHoldDetector> createState() => _MapHoldDetectorState();
-}
-
-class _MapHoldDetectorState extends State<MapHoldDetector> {
-  VoidCallback? _pendingHold;
-
-  void _down(LongPressDownDetails details) {
-    final marker = widget.hitTest(details.localPosition);
-    if (marker != null) {
-      _pendingHold = () => widget.onMarkerHold(marker);
-    } else {
-      final point = widget.pointAt(details.localPosition);
-      _pendingHold = point == null ? null : () => widget.onMapHold(point);
-    }
-  }
-
   void _start(LongPressStartDetails details) {
-    final hold = _pendingHold;
-    _pendingHold = null;
-    hold?.call();
+    // Ordinary taps and pans must never project the entire marker layer.
+    final position = details.localPosition;
+    final marker = hitTest(position);
+    if (marker != null) {
+      onMarkerHold(marker);
+    } else {
+      final point = pointAt(position);
+      if (point != null) onMapHold(point);
+    }
   }
 
   @override
@@ -125,13 +138,10 @@ class _MapHoldDetectorState extends State<MapHoldDetector> {
             () => LongPressGestureRecognizer(
               duration: const Duration(milliseconds: 420),
             ),
-            (recognizer) => recognizer
-              ..onLongPressDown = _down
-              ..onLongPressStart = _start
-              ..onLongPressCancel = () => _pendingHold = null,
+            (recognizer) => recognizer.onLongPressStart = _start,
           ),
     },
-    child: widget.child,
+    child: child,
   );
 }
 

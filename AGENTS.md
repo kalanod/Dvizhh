@@ -10,7 +10,7 @@
 Стек: React 19, TypeScript, Vite, Tailwind CSS; Python 3.12, FastAPI,
 SQLAlchemy, Alembic; gRPC/Protobuf; PostgreSQL, pgvector, MinIO; Docker Compose.
 MLflow используется для экспериментов и версий моделей.
-Публичный трафик проходит через nginx и web-app к backend; внутренние сервисы
+HTTP-трафик приложения принимает web-app; внутренние сервисы
 и базы не следует открывать наружу без необходимости.
 
 ## Структура и локальные инструкции
@@ -22,7 +22,6 @@ MLflow используется для экспериментов и верси�
 - `server/src/database-init/` - повторяемая подготовка ролей и векторной схемы; см. [AGENTS.md](server/src/database-init/AGENTS.md).
 - `server/src/postgres/`, `server/src/pgvector/` - образы БД и их инициализация.
 - `server/src/minio/`, `server/src/minio-init/` - файловое хранилище и подготовка bucket.
-- `server/src/nginx/` - публичная точка входа.
 - `server/src/mlflow/`, `server/src/mlflow-init/` - MLflow, резервное копирование и подготовка хранилищ;
   см. [AGENTS.md](server/src/mlflow/AGENTS.md).
 - `server/src/compose.yaml`, `server/src/compose.mlflow.prod.yaml` - конфигурации окружений.

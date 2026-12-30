@@ -59,7 +59,7 @@ export const EventPage = () => {
     }
 
     const isOrganizer = Boolean(userId && event.organizer?.id === userId);
-    const isFree = event.price_type === "FREE";
+    const price = formatPrice(event);
     const canInvite = isOrganizer && event.status === "PUBLISHED";
 
     return (
@@ -99,9 +99,11 @@ export const EventPage = () => {
                             <Row label="Где">
                                 <span className="text-body text-textprimary">{formatPlace(event)}</span>
                             </Row>
-                            <Row label="Стоимость">
-                                <Tag label={formatPrice(event)} variant={isFree ? "free" : "price"} />
-                            </Row>
+                            {price !== null && (
+                                <Row label="Стоимость">
+                                    <Tag label={price} variant="price" />
+                                </Row>
+                            )}
                             <Row label="Формат">
                                 <Tag label={FORMAT_LABELS[event.format]} variant="format" />
                             </Row>

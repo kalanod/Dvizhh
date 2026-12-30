@@ -37,7 +37,7 @@ export function useEventDiscovery() {
     const [notice, setNotice] = useState<string | null>(null);
     const normalizedFilters = {
         q: filters.q, tag_id: filters.tagId || null, date_from: filters.from || null, date_to: filters.to || null,
-        free_only: filters.freeOnly, available_only: filters.availableOnly,
+        available_only: filters.availableOnly,
         friends_of: filters.withFriends ? userId : null, viewer_id: userId,
     };
     const scope = JSON.stringify(normalizedFilters);

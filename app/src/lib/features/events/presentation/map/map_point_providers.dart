@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_providers.dart';
@@ -32,21 +31,18 @@ final mapCellDemandProvider =
 
 class MapCellDemandController extends Notifier<MapCellDemand?> {
   MapViewport? _previousViewport;
+  MapCellWindow? _window;
 
   @override
   MapCellDemand? build() => null;
 
-  void move(MapViewport viewport) {
+  void move(MapViewport viewport, MapCellWindow window) {
     final previous = _previousViewport;
     _previousViewport = viewport;
-    final visible = mapCells(viewport);
-    final surrounding = mapCells(viewport, padding: 1).difference(visible);
-    final current = state;
-    if (current != null &&
-        setEquals(current.visible, visible) &&
-        setEquals(current.surrounding, surrounding)) {
-      return;
-    }
+    if (identical(_window, window)) return;
+    _window = window;
+    final visible = window.visible;
+    final surrounding = window.surrounding;
     final latitude = viewport.latitude;
     final longitude = viewport.longitude;
     final halfWidth = ((viewport.east - viewport.west) % 360) / 2;

@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../profile/data/api_profile_repository.dart';
 import '../domain/event.dart';
 import '../domain/event_editor.dart';
 import 'event_dto.dart';
@@ -79,15 +80,13 @@ class ApiEventEditorRepository implements EventEditorRepository {
       );
 
   @override
-  Future<List<EventParticipant>> participants(String id) async =>
-      decodeList(await _api.request('/events/$id/participants'), (data) {
-        final person = data['user'] as Json;
-        return (
-          userId: person['id'] as String,
-          displayName: person['display_name'] as String,
-          status: data['status'] as String,
-        );
-      });
+  Future<List<EventParticipant>> participants(String id) async => decodeList(
+    await _api.request('/events/$id/participants'),
+    (data) {
+      final person = data['user'] as Json;
+      return (profile: decodeProfile(person), status: data['status'] as String);
+    },
+  );
 
   @override
   Future<void> review(
