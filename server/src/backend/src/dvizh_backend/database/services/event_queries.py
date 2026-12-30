@@ -9,7 +9,7 @@ from sqlalchemy import Date, Select, case, cast, delete, exists, func, or_, sele
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import ColumnElement
 
-from dvizh_backend.api.schemas.event import EventPersonalStateDTO, EventSort
+from dvizh_backend.api.schemas.event import EventPersonalStateDTO, EventSort, PersonalEventSort
 from dvizh_backend.api.schemas.tag import CategoryDTO, EventTagDTO
 
 from ..models import (
@@ -100,12 +100,14 @@ class EventQueryService:
     ) -> Select:
         """Shared access/eligibility predicate for map and legacy feed; no limits or ranking."""
         audience: ColumnElement[bool] = Event.participation_type.in_(PUBLIC_PARTICIPATION_TYPES)
-        if viewer_id is not None and not private_events_hidden(self.session):
-            audience = or_(
-                audience,
-                (Event.participation_type == EventParticipationType.PRIVATE)
-                & going_in_occurrence(viewer_id),
-            )
+        if viewer_id is not None:
+            audience = or_(audience, Event.organizer_user_id == viewer_id)
+            if not private_events_hidden(self.session):
+                audience = or_(
+                    audience,
+                    (Event.participation_type == EventParticipationType.PRIVATE)
+                    & going_in_occurrence(viewer_id),
+                )
         statement = self._select_rows().where(
             Event.status == EventStatus.PUBLISHED,
             audience,
@@ -113,8 +115,11 @@ class EventQueryService:
         )
         if viewer_id is not None:
             statement = statement.where(
-                ~exists().where(
-                    EventDismissal.user_id == viewer_id, EventDismissal.event_id == Event.id
+                or_(
+                    Event.organizer_user_id == viewer_id,
+                    ~exists().where(
+                        EventDismissal.user_id == viewer_id, EventDismissal.event_id == Event.id,
+                    ),
                 )
             )
 
@@ -212,6 +217,7 @@ class EventQueryService:
         kind: Literal["organized", "participating", "requested", "favorites", "dismissed"],
         offset: int = 0,
         limit: int = 20,
+        sort: PersonalEventSort | None = None,
     ) -> list[EventRow]:
         statement = self._select_rows().where(
             event_audience(user_id)
@@ -238,8 +244,11 @@ class EventQueryService:
             )
         else:
             raise ValueError("Unknown personal event list")
+        ordering = (
+            EventOccurrence.starts_at.desc() if sort == "start_desc" else EventOccurrence.starts_at
+        )
         return await self._fetch(
-            statement.order_by(EventOccurrence.starts_at, Event.id).offset(offset).limit(limit)
+            statement.order_by(ordering, Event.id, EventOccurrence.id).offset(offset).limit(limit)
         )
 
     async def personal_states(
@@ -298,14 +307,19 @@ class EventQueryService:
             .order_by(EventOccurrence.starts_at)
         )
 
-    async def list_drafts(self, user_id: UUID, *, offset: int, limit: int) -> list[EventRow]:
+    async def list_drafts(
+        self, user_id: UUID, *, offset: int, limit: int, sort: PersonalEventSort | None = None,
+    ) -> list[EventRow]:
+        ordering = (
+            EventOccurrence.starts_at.desc() if sort == "start_desc" else Event.updated_at.desc()
+        )
         return await self._fetch(
             self._select_rows()
             .where(
                 Event.organizer_user_id == user_id,
                 Event.status == EventStatus.DRAFT,
             )
-            .order_by(Event.updated_at.desc(), Event.id)
+            .order_by(ordering, Event.id, EventOccurrence.id)
             .offset(offset)
             .limit(limit)
         )

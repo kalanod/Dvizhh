@@ -69,7 +69,77 @@ EventMapPoint _point(String id, double latitude, double longitude, int rank) =>
       rank: [rank],
     );
 
+class _CountingCache extends MapPointCache {
+  _CountingCache(super.repository);
+  int reads = 0;
+  int coverageChecks = 0;
+
+  @override
+  MapCellContents cellContents(MapPointQuery query, MapCell cell) {
+    reads++;
+    return super.cellContents(query, cell);
+  }
+
+  @override
+  bool hasCoverage(MapPointQuery query, Set<MapCell> cells) {
+    coverageChecks++;
+    return super.hasCoverage(query, cells);
+  }
+}
+
 void main() {
+  test(
+    'Panning inside the same tiles updates rows without reading tiles again',
+    () async {
+      final point = _point('event-1', 59.94, 30.31, 0);
+      final cache = _CountingCache(
+        _Points()
+          ..pages = [
+            [point],
+          ],
+      );
+      addTearDown(cache.dispose);
+      final controller = MapDiscoveryController();
+      MapDiscoverySnapshot read(double west) => controller.snapshot(
+        viewport: _area(west: west),
+        query: _query,
+        cache: cache,
+      );
+      final window = controller.windowFor(_area(west: 30.25));
+      expect(read(30.25).rows, isEmpty);
+      await cache.ensure(_query, window.visible);
+      final initial = read(30.25);
+      expect(initial.rows.single.id, 'event-1');
+      expect(initial.covered, isTrue);
+      final before = cache.reads;
+      for (var i = 0; i <= 120; i++) {
+        final result = read(30.25 + i / 1000);
+        expect(result.markers, same(initial.markers));
+        expect(result.rows.length, i <= 60 ? 1 : 0);
+      }
+      expect(controller.windowFor(_area(west: 30.37)), same(window));
+      expect(cache.reads, before);
+      expect(cache.coverageChecks, 2);
+      expect(read(30.25).rows, isNotEmpty);
+      cache.removeEvent('event-1');
+      expect(read(30.25).markers, isEmpty);
+      expect(cache.reads, greaterThan(before));
+      final afterRemoval = cache.reads;
+      read(30.20);
+      expect(cache.reads, greaterThan(afterRemoval));
+    },
+  );
+
+  test(
+    'The buffered window wraps at the date line without duplicate columns',
+    () {
+      final window = MapCellWindow(_area(west: 179.99, east: -179.99, zoom: 5));
+      expect(window.visible.map((cell) => cell.x).toSet(), {0, 7});
+      expect(window.surrounding.intersection(window.visible), isEmpty);
+      expect(window.visible.union(window.surrounding), window.buffered);
+    },
+  );
+
   test(
     'A parent merges the cached rank of events from different children',
     () async {
@@ -295,7 +365,6 @@ void main() {
             tagId: 'tag-1',
             dateFrom: null,
             dateTo: null,
-            freeOnly: true,
             availableOnly: false,
             sort: sort,
           ),
@@ -313,13 +382,14 @@ void main() {
       final repository = _Points();
       final cache = MapPointCache(repository);
       addTearDown(cache.dispose);
-      final initial = mapCells(_area());
-      final halo = mapCells(_area(), padding: 1);
+      final window = MapCellWindow(_area());
+      final initial = window.visible;
+      final halo = window.buffered;
       await cache.ensure(_query, initial);
       expect(repository.requests, hasLength(initial.length));
-      await cache.ensure(_query, halo.difference(initial));
+      await cache.ensure(_query, window.surrounding);
       expect(repository.requests, hasLength(halo.length));
-      final shifted = mapCells(_area(west: 30.42, east: 30.80));
+      final shifted = MapCellWindow(_area(west: 30.42, east: 30.80)).visible;
       await cache.ensure(_query, shifted);
       expect(repository.requests, hasLength(halo.union(shifted).length));
       await cache.ensure(_query, initial);

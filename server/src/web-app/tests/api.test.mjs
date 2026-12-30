@@ -73,7 +73,7 @@ const catalog = require(join(output, "api/tags.js"));
 const { toggleEventTag, MAX_EVENT_TAGS, tagColorStyle } = require(join(output, "utils/tags.js"));
 const { splitHashtags, isHashtag, hashtagSearchUrl } = require(join(output, "utils/hashtags.js"));
 const { EventTitle } = require(join(output, "components/ui/EventTitle/EventTitle.js"));
-const { formatEventDate } = require(join(output, "utils/format.js"));
+const { formatEventDate, formatPrice } = require(join(output, "utils/format.js"));
 const media = require(join(output, "api/media.js"));
 const { createEventSaver } = require(join(output, "api/eventCover.js"));
 const { createAvatarSaver } = require(join(output, "api/profileImage.js"));
@@ -988,20 +988,24 @@ test("event wall times use the selected zone and reject DST gaps", () => {
 });
 
 
-test("event edits send one price and preserve local time in a different zone", () => {
+test("new events are free and edits retain the existing price and wall time", () => {
     const { emptyForm, formToInput, formFromEvent, validateForm } = require(join(output, "components/pages/EventFormPage/formState.js"));
-    const original = { ...formToInput({ ...emptyForm(), title: "Tokyo", place: places.textPlace("Tokyo, Shibuya"), startsAt: "2030-01-01T12:00", timezone: "Asia/Tokyo", price: "500,25" }), price_type: "PAID", currency: "RUB" };
+    const original = { ...formToInput({ ...emptyForm(), title: "Tokyo", place: places.textPlace("Tokyo, Shibuya"), startsAt: "2030-01-01T12:00", timezone: "Asia/Tokyo" }), price: "500.25", price_type: "PAID", currency: "RUB" };
     const form = formFromEvent(original);
     assert.equal(form.startsAt, "2030-01-01T12:00");
     assert.equal(validateForm(form), null);
-    assert.equal(form.price, "500.25");
-    const input = formToInput(form);
+    assert.equal("price" in form, false);
+    const input = formToInput(form, form.timezone, original.price);
     assert.equal(input.price, "500.25");
     assert.equal("currency" in input, false);
     assert.equal(formToInput(emptyForm()).price, "0");
-    assert.match(validateForm({ ...form, price: "12.345" }), /Укажите цену/);
     assert.equal(formToInput(form).starts_at, original.starts_at);
     assert.notEqual(validateForm({ ...form, timezone: "Invalid/Zone" }), null);
+});
+
+test("event prices are shown only for paid events", () => {
+    assert.equal(formatPrice({ price_type: "FREE", price: "0", currency: "RUB" }), null);
+    assert.match(formatPrice({ price_type: "PAID", price: "500.25", currency: "RUB" }), /500,25\s*₽/);
 });
 
 function settingsDocument() {
@@ -1224,7 +1228,7 @@ test("clearing discovery cache prevents an older in-flight read from restoring s
 
 test("feed sends the chosen sort and point together with filters", async (t) => {
     const calls = recordFetch(t, () => Response.json([]));
-    await api.listEvents({ sort: "distance", latitude: 59.93, longitude: 30.31, freeOnly: true, viewerId: "viewer-1", limit: 20 });
+    await api.listEvents({ sort: "distance", latitude: 59.93, longitude: 30.31, availableOnly: true, viewerId: "viewer-1", limit: 20 });
     await api.listEvents({ sort: "title", limit: 20 });
     await api.listEvents({ limit: 20 });
     const first = calls[0].url.searchParams;
@@ -1232,7 +1236,8 @@ test("feed sends the chosen sort and point together with filters", async (t) => 
     assert.equal(first.get("sort"), "distance");
     assert.equal(first.get("latitude"), "59.93");
     assert.equal(first.get("longitude"), "30.31");
-    assert.equal(first.get("free_only"), "true");
+    assert.equal(first.has("free_only"), false);
+    assert.equal(first.get("available_only"), "true");
     assert.equal(calls[1].url.searchParams.get("sort"), "title");
     assert.equal(calls[1].url.searchParams.has("latitude"), false);
     // Without a sort the server keeps its default order.
@@ -1386,7 +1391,7 @@ test("initial camera keeps nearby users centered and fits distant anchors on des
 
 test("bootstrap sends filters and origin without changing the feed sort or viewport", async (t) => {
     const calls = recordFetch(t, () => Response.json({ nearest: null }));
-    const filters = { q: "#поход", free_only: true };
+    const filters = { q: "#поход", available_only: true };
     const origin = { latitude: 60, longitude: 30 };
     const controller = new AbortController();
     const discovery = require(join(output, "api/discovery.js"));

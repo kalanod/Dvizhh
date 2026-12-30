@@ -1,10 +1,42 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// A separate CI job signs the direct Android APK. The build job has no key.
+val externalSigning = providers.environmentVariable("DVIZZH_EXTERNAL_SIGNING")
+    .orElse("false").get().toBooleanStrict()
+val signingDir = file(
+    providers.environmentVariable("DVIZZH_SIGNING_DIR")
+        .orElse("${System.getProperty("user.home")}/.android/dvizzh").get(),
+)
+val releaseKey = signingDir.resolve("release.p12")
+val releaseProperties = signingDir.resolve("release.properties")
+val releasePassword = Properties().apply {
+    if (!externalSigning && releaseProperties.isFile) releaseProperties.inputStream().use { load(it) }
+}.getProperty("storePassword")
+
 android {
+    buildFeatures { buildConfig = true }
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("direct") { dimension = "distribution" }
+        create("googlePlay") { dimension = "distribution" }
+        create("ruStore") { dimension = "distribution" }
+    }
+    signingConfigs {
+        create("release") {
+            storeType = "PKCS12"
+            storeFile = releaseKey
+            storePassword = releasePassword
+            keyAlias = "dvizzh"
+            keyPassword = releasePassword
+        }
+    }
+
     namespace = "app.dvizzh.dvizzh_app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -15,7 +47,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "app.dvizzh.dvizzh_app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -31,11 +62,27 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (externalSigning) null else signingConfigs.getByName("release")
         }
     }
+}
+
+if (externalSigning) {
+    // Store variants must never inherit unsigned release settings.
+    androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {
+        if (it.flavorName != "direct") it.enable = false
+    }
+} else {
+    val verifySigningKey by tasks.registering {
+        val configured = releaseKey.isFile && !releasePassword.isNullOrBlank()
+        doLast {
+            check(configured) {
+                "Missing release.p12 or release.properties. Configure DVIZZH_SIGNING_DIR."
+            }
+        }
+    }
+    tasks.matching { it.name.startsWith("pre") && it.name.endsWith("ReleaseBuild") }
+        .configureEach { dependsOn(verifySigningKey) }
 }
 
 kotlin {
@@ -49,5 +96,6 @@ flutter {
 }
 
 dependencies {
+    implementation("androidx.core:core:1.17.0")
     implementation("com.google.android.gms:play-services-location:21.1.0")
 }

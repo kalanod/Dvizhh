@@ -234,3 +234,4 @@ class ParticipantDTO(BaseModel):
 
 # Способ сортировки ленты GET /api/events.
 EventSort = Literal["relevance", "novelty", "title", "distance", "start"]
+PersonalEventSort = Literal["start_desc"]

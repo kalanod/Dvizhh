@@ -17,6 +17,7 @@ import '../../auth/presentation/session_provider.dart';
 import '../domain/event.dart';
 import '../domain/event_editor.dart';
 import '../domain/participation_type.dart';
+import 'event_address_field.dart';
 import 'event_hero_cover.dart';
 import 'event_tag_category_label.dart';
 import 'event_editor_providers.dart';
@@ -109,9 +110,6 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   );
   late final _place = TextEditingController(text: _resolved?.label);
   late final _online = TextEditingController(text: widget.initial?.onlineUrl);
-  late final _price = TextEditingController(
-    text: widget.initial?.priceType == 'PAID' ? widget.initial?.price : null,
-  );
   late final _capacity = TextEditingController(
     text: widget.initial?.capacity?.toString(),
   );
@@ -196,7 +194,6 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       _description,
       _place,
       _online,
-      _price,
       _capacity,
     ]) {
       controller.dispose();
@@ -276,12 +273,27 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     }
   }
 
-  Future<void> _lookUp({required bool useLocation}) async {
-    final text = _place.text.trim();
-    if (!useLocation && text.length < 3) {
-      setState(() => _placeFeedback = 'Для поиска укажите хотя бы 3 символа.');
-      return;
+  Future<void> _selectAddress(PlaceSuggestion suggestion) => _resolveAddress(
+    (repository) =>
+        repository.resolvePlace(suggestion.address, uri: suggestion.uri),
+  );
+
+  Future<void> _useMyLocation() => _resolveAddress((repository) async {
+    final point = await currentLocation();
+    try {
+      return await repository.resolvePlaceAt(
+        latitude: point.latitude,
+        longitude: point.longitude,
+      );
+    } on Exception {
+      return EventPlace(latitude: point.latitude, longitude: point.longitude);
     }
+  });
+
+  Future<void> _resolveAddress(
+    Future<EventPlace> Function(EventEditorRepository) resolve,
+  ) async {
+    if (_busy || _lookingUpPlace) return;
     final repository = ref.read(eventEditorProvider);
     setState(() {
       _lookingUpPlace = true;
@@ -289,50 +301,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       _placeFeedback = null;
     });
     try {
-      EventPlace place;
-      if (useLocation) {
-        final point = await currentLocation();
-        try {
-          place = await repository.resolvePlaceAt(
-            latitude: point.latitude,
-            longitude: point.longitude,
-          );
-        } on Exception {
-          place = EventPlace(
-            latitude: point.latitude,
-            longitude: point.longitude,
-          );
-        }
-      } else {
-        final suggestions = await repository.suggest(text);
-        if (!mounted) return;
-        final selection = await showModalBottomSheet<PlaceSuggestion>(
-          context: context,
-          builder: (context) => SafeArea(
-            child: suggestions.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('Подсказок нет. Адрес можно ввести вручную.'),
-                  )
-                : ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final suggestion in suggestions)
-                        ListTile(
-                          title: Text(suggestion.title),
-                          subtitle: Text(suggestion.subtitle),
-                          onTap: () => Navigator.pop(context, suggestion),
-                        ),
-                    ],
-                  ),
-          ),
-        );
-        if (selection == null) return;
-        place = await repository.resolvePlace(
-          selection.address,
-          uri: selection.uri,
-        );
-      }
+      final place = await resolve(repository);
       if (!mounted) return;
       setState(() {
         _pinnedPlace = null;
@@ -406,7 +375,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                   )
             : null,
         onlineUrl: _usesOnline ? _optional(_online) : null,
-        price: _optional(_price)?.replaceAll(',', '.') ?? '0',
+        price: widget.initial?.price ?? '0',
         capacity: int.tryParse(_capacity.text.trim()),
         participationType: _participationType,
       );
@@ -498,22 +467,38 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
         : null,
   );
 
-  String? _validatePrice(String? value) {
-    final text = value?.trim().replaceAll(',', '.') ?? '';
-    if (text.isEmpty) return null;
-    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(text) ||
-        (num.tryParse(text) ?? -1) > 100000000) {
-      return 'Укажите сумму с точностью до двух знаков.';
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) => AsyncContent(
     value: ref.watch(participationTypesProvider),
     retry: () => ref.invalidate(participationTypesProvider),
     builder: _editor,
   );
+
+  Widget _tagChip(EventTag tag, EventCategory? category) {
+    final scheme = Theme.of(context).colorScheme;
+    final categoryColor = eventCategoryColor(category?.color);
+    final selected = _tags.contains(tag.id);
+    return FilterChip(
+      label: Text(tag.label),
+      backgroundColor: Colors.transparent,
+      disabledColor: Colors.transparent,
+      selectedColor: eventTagBackground(scheme, categoryColor, selected: true),
+      side: selected
+          ? BorderSide.none
+          : BorderSide(color: categoryColor ?? scheme.outlineVariant),
+      selected: selected,
+      showCheckmark: false,
+      onSelected: _busy || (!selected && _tags.length >= 5)
+          ? null
+          : (value) => setState(() {
+              if (value) {
+                _tags.add(tag.id);
+              } else {
+                _tags.remove(tag.id);
+              }
+            }),
+    );
+  }
 
   Widget _editor(Map<ParticipationType, ParticipationOption> types) => PopScope(
     canPop: !_busy,
@@ -560,7 +545,6 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
             ),
             _field('Описание', _description, lines: 4),
             AppSegmentedControl<String>(
-              label: 'Формат',
               value: _format,
               options: _formats,
               onChanged: _busy
@@ -573,10 +557,13 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
             if (_format == null)
               const Text('Выберите очный или онлайн-формат для сохранения.'),
             if (_offline) ...[
-              AppTextField(
+              EventAddressField(
                 controller: _place,
                 enabled: !_busy && !_lookingUpPlace,
-                label: 'Адрес или заведение',
+                locating: _lookingUpPlace,
+                suggest: (text) => ref.read(eventEditorProvider).suggest(text),
+                onSelected: _selectAddress,
+                onLocate: _useMyLocation,
                 helperText: _resolvingMapAddress
                     ? 'Определяем адрес…'
                     : _resolved?.label.isEmpty == true ||
@@ -607,24 +594,6 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                       : null;
                 },
               ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  TextButton(
-                    onPressed: _busy || _lookingUpPlace
-                        ? null
-                        : () => _lookUp(useLocation: false),
-                    child: const Text('Найти адрес'),
-                  ),
-                  TextButton(
-                    onPressed: _busy || _lookingUpPlace
-                        ? null
-                        : () => _lookUp(useLocation: true),
-                    child: const Text('Моё местоположение'),
-                  ),
-                ],
-              ),
             ],
             if (_usesOnline)
               _field('Ссылка на трансляцию', _online, validate: _url),
@@ -633,8 +602,9 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AppSegmentedControl<ParticipationType>(
-                  label: 'Тип участия',
-                  value: _participationType,
+                  value: _participationType.isAvailableInApp
+                      ? _participationType
+                      : null,
                   options: {
                     for (final entry in types.entries)
                       entry.key: entry.value.name,
@@ -646,7 +616,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
-                    types[_participationType]!.description,
+                    types[_participationType]?.description ?? 'Частное событие. Участники могут открыть его по ссылке в вебе.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
@@ -681,8 +651,6 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                     : null;
               },
             ),
-            _field('Цена', _price, numeric: true, validate: _validatePrice),
-            const Text('Тематики (до пяти)'),
             AsyncContent(
               value: ref.watch(eventTagCatalogProvider),
               retry: () => ref.invalidate(eventTagCatalogProvider),
@@ -703,21 +671,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                             runSpacing: 8,
                             children: [
                               for (final tag in group.tags)
-                                FilterChip(
-                                  label: Text(tag.label),
-                                  selected: _tags.contains(tag.id),
-                                  showCheckmark: false,
-                                  onSelected:
-                                      _busy ||
-                                          (!_tags.contains(tag.id) &&
-                                              _tags.length >= 5)
-                                      ? null
-                                      : (selected) => setState(() {
-                                          selected
-                                              ? _tags.add(tag.id)
-                                              : _tags.remove(tag.id);
-                                        }),
-                                ),
+                                _tagChip(tag, group.category),
                             ],
                           ),
                         ],

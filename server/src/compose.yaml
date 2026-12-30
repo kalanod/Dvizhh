@@ -17,15 +17,61 @@ services:
       - "${NGINX_HTTPS_PORT:-8021}:443"
     volumes:
       - ./certs:/etc/nginx/certs:ro
-    depends_on:
-      web-app:
-        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
       interval: 10s
       timeout: 3s
       retries: 5
       start_period: 10s
+    restart: unless-stopped
+
+  app-updates-init:
+    build:
+      context: ./minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-dvizh}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-please}
+    volumes:
+      - ./app-updates/init.sh:/init.sh:ro
+      - updates-credentials:/credentials
+      - updates-publish:/publisher
+    entrypoint: ["/bin/sh", "/init.sh"]
+    restart: "no"
+
+  app-updates:
+    build: ./app-updates
+    logging: *service-logging
+    depends_on:
+      app-updates-init:
+        condition: service_completed_successfully
+    volumes:
+      - updates-credentials:/credentials:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  app-publisher:
+    build: ./app-updates
+    logging: *service-logging
+    command: ["uvicorn", "updates.publish:app", "--host", "0.0.0.0", "--port", "8005", "--no-access-log"]
+    environment:
+      APP_PUBLISH_TOKEN: ${APP_PUBLISH_TOKEN:-}
+    depends_on:
+      app-updates-init:
+        condition: service_completed_successfully
+    volumes:
+      - updates-publish:/publisher:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8005), timeout=1).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   web-app:
@@ -53,6 +99,7 @@ services:
     logging: *service-logging
     environment:
       APP_NAME: Dvizh API
+      APP_UPDATES_URL: http://app-updates:8004
       REQUIRE_DATABASE: "true"
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dvizh_app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-dvizh_data}
       VECTOR_DATABASE_URL: postgresql+asyncpg://${VECTOR_USER:-dvizh}:${VECTOR_PASSWORD:-change-me}@pgvector:5432/${VECTOR_DB:-dvizh_vectors}
@@ -293,3 +340,5 @@ volumes:
   pgvector-data:
   redis-data:
   minio-data:
+  updates-credentials:
+  updates-publish:

@@ -1,7 +1,7 @@
 /** Варианты меток шаблона, переосмысленные для событий. */
 import { tagColorStyle } from "../../../utils/tags";
 
-export type TagVariant = "topic" | "format" | "price" | "free" | "policy" | "muted";
+export type TagVariant = "topic" | "format" | "price" | "policy" | "muted";
 
 interface TagProps {
     label: string;
@@ -15,7 +15,6 @@ const variantClassMap: Record<TagVariant, string> = {
     topic: "bg-taggenre text-textthird",
     format: "bg-tagtrops text-textthird",
     price: "bg-tagauthor text-textthird",
-    free: "bg-tagtype text-textthird",
     policy: "bg-taglanguage text-textthird",
     muted: "bg-secondary text-textthird",
 };

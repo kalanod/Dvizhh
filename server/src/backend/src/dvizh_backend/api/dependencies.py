@@ -15,7 +15,10 @@ from dvizh_backend.api.security import (
 )
 from dvizh_backend.config import Settings, get_settings
 from dvizh_backend.database.database_service import DatabaseService
-from dvizh_backend.database.services.event_read_scope import hide_private_events
+from dvizh_backend.database.services.event_read_scope import (
+    allow_author_private_events,
+    hide_private_events,
+)
 from dvizh_backend.services.account_context import AccountRequestContext
 from dvizh_backend.services.account_gateway import (
     AccountCommandError,
@@ -63,39 +66,14 @@ def get_user_service(
     return UserService(session, AccountGateway(settings.auth_url))
 
 
-def get_event_service(session: DatabaseSession, request: Request) -> EventService:
-    from dvizh_backend.services.place_geocoding import ProfileCityGeocoder
-
-    cities = ProfileCityGeocoder.from_settings(
-        get_settings(), request.headers.get("referer", str(request.base_url)),
-    )
-    return EventService(session, cities)
-
-
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
-EventServiceDep = Annotated[EventService, Depends(get_event_service)]
+
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 def get_media_storage(request: Request) -> MediaStorage:
     return request.app.state.media_storage
-
-
-def get_media_service(
-    session: DatabaseSession,
-    storage: Annotated[MediaStorage, Depends(get_media_storage)],
-    settings: SettingsDep,
-) -> MediaService:
-    return MediaService(session, storage, settings)
-
-
-def get_notification_service(session: DatabaseSession) -> NotificationService:
-    return NotificationService(session)
-
-
-MediaServiceDep = Annotated[MediaService, Depends(get_media_service)]
-NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
 
 
 def get_tag_service(session: DatabaseSession) -> TagService:
@@ -181,6 +159,42 @@ async def get_discovery_viewer(account: OptionalAccountDep) -> UUID | None:
 OptionalActorDep = Annotated[UUID | None, Depends(get_discovery_viewer)]
 
 
+def get_event_db_session(session: DatabaseSession, actor: OptionalActorDep) -> AsyncSession:
+    allow_author_private_events(session, actor)
+    return session
+
+
+EventDatabaseSession = Annotated[AsyncSession, Depends(get_event_db_session)]
+
+
+def get_event_service(session: EventDatabaseSession, request: Request) -> EventService:
+    from dvizh_backend.services.place_geocoding import ProfileCityGeocoder
+
+    cities = ProfileCityGeocoder.from_settings(
+        get_settings(), request.headers.get("referer", str(request.base_url)),
+    )
+    return EventService(session, cities)
+
+
+EventServiceDep = Annotated[EventService, Depends(get_event_service)]
+
+
+def get_media_service(
+    session: EventDatabaseSession,
+    storage: Annotated[MediaStorage, Depends(get_media_storage)],
+    settings: SettingsDep,
+) -> MediaService:
+    return MediaService(session, storage, settings)
+
+
+def get_notification_service(session: EventDatabaseSession) -> NotificationService:
+    return NotificationService(session)
+
+
+MediaServiceDep = Annotated[MediaService, Depends(get_media_service)]
+NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
+
+
 def require_actor(request: Request, response: Response, actor: OptionalActorDep) -> UUID:
     if actor is None:
         raise authentication_required()
@@ -197,7 +211,9 @@ def check_actor(actor: UUID, claimed: UUID | None) -> None:
         raise HTTPException(403, "Requested user does not match the authenticated account")
 
 
-async def get_discovery_service(session: DatabaseSession, settings: SettingsDep, request: Request):
+async def get_discovery_service(
+    session: EventDatabaseSession, settings: SettingsDep, request: Request,
+):
     from dvizh_backend.database.services.discovery import DiscoveryRepository
     from dvizh_backend.services.discovery_service import EventDiscoveryService
     await DiscoveryRepository.begin_snapshot(session)

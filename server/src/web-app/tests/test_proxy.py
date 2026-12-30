@@ -59,25 +59,18 @@ class ProxyTests(unittest.TestCase):
         cls.network_created = False
         cls.addClassCleanup(cls.cleanup)
         root = Path(__file__).resolve().parents[2]
-        web_image = cls.network + "-web"
+        cls.web_image = cls.network + "-web"
         edge_image = cls.network + "-edge"
-        for name, context in ((web_image, "web-app"), (edge_image, "nginx")):
+        for name, context in ((cls.web_image, "web-app"), (edge_image, "nginx")):
             print(f"Building isolated {context} test image...", flush=True)
             docker("build", "--tag", name, str(root / context))
             cls.images.append(name)
         docker("network", "create", cls.network)
         cls.network_created = True
         for alias, port in (("backend", 8000), ("auth-api", 8003)):
-            cls.start(
-                alias, "python:3.12-slim",
-                [
-                    "--mount",
-                    f"type=bind,source={Path(__file__).resolve()},target=/test_proxy.py,readonly",
-                ],
-                ["python", "/test_proxy.py", "--upstream", str(port)],
-            )
+            cls.start_upstream(alias, port)
         cls.ports = []
-        for alias, image, port in (("web-app", web_image, 8002), ("edge", edge_image, 80)):
+        for alias, image, port in (("web-app", cls.web_image, 8002), ("edge", edge_image, 80)):
             name = cls.start(
                 alias, image,
                 ["--env", "MEDIA_MAX_MIB=1", "--publish", f"127.0.0.1::{port}"], [],
@@ -99,8 +92,19 @@ class ProxyTests(unittest.TestCase):
                 raise RuntimeError("Isolated proxy chain did not become ready")
 
     @classmethod
-    def start(cls, alias: str, image: str, options: list[str], command: list[str]) -> str:
-        name = cls.network + "-" + alias
+    def start_upstream(cls, alias: str, port: int, *, suffix: str = "") -> str:
+        return cls.start(
+            alias, "python:3.12-slim",
+            ["--mount", f"type=bind,source={Path(__file__).resolve()},target=/test_proxy.py,readonly"],
+            ["python", "/test_proxy.py", "--upstream", str(port)],
+            suffix=suffix,
+        )
+
+    @classmethod
+    def start(
+        cls, alias: str, image: str, options: list[str], command: list[str], *, suffix: str = "",
+    ) -> str:
+        name = cls.network + "-" + alias + suffix
         docker(
             "run", "--detach", "--rm", "--pull", "never", "--name", name,
             "--network", cls.network, "--network-alias", alias, *options, image, *command,
@@ -118,8 +122,10 @@ class ProxyTests(unittest.TestCase):
             subprocess.run(["docker", "image", "rm", image], capture_output=True)
 
     @staticmethod
-    def request(port: int, method: str, path: str, body=None, headers=None, *, chunked=False):
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    def request(
+        port: int, method: str, path: str, body=None, headers=None, *, chunked=False, timeout=10,
+    ):
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
         try:
             connection.request(method, path, body, headers or {}, encode_chunked=chunked)
             response = connection.getresponse()
@@ -131,6 +137,48 @@ class ProxyTests(unittest.TestCase):
         status, body = self.request(port, "GET", "/api/received")
         self.assertEqual(status, 200)
         return json.loads(body)["posts"]
+
+    def test_upstreams_recover_after_address_changes(self) -> None:
+        edge = self.ports[1]
+        cases = (
+            ("backend", "/api/health", 8000),
+            ("auth-api", "/api/auth/probe", 8003),
+            ("web-app", "/health", None),
+        )
+        for alias, path, upstream_port in cases:
+            with self.subTest(alias=alias):
+                original = self.network + "-" + alias
+                self.assertEqual(self.request(edge, "GET", path)[0], 200)
+
+                # Keep the original container attached until the replacement has its own IP.
+                if upstream_port is None:
+                    replacement = self.start(
+                        alias, self.web_image, ["--env", "MEDIA_MAX_MIB=1"], [],
+                        suffix="-replacement",
+                    )
+                else:
+                    replacement = self.start_upstream(
+                        alias, upstream_port, suffix="-replacement",
+                    )
+                ip_format = "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}"
+                self.assertNotEqual(
+                    docker("inspect", "--format", ip_format, original),
+                    docker("inspect", "--format", ip_format, replacement),
+                )
+                docker("stop", original)
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline:
+                    try:
+                        status, body = self.request(edge, "GET", path, timeout=2)
+                    except (TimeoutError, http.client.RemoteDisconnected):
+                        status = None
+                    if status == 200:
+                        if upstream_port is not None:
+                            self.assertEqual(json.loads(body)["port"], upstream_port)
+                        break
+                    time.sleep(0.25)
+                else:
+                    self.fail(f"{alias} did not recover through the running nginx")
 
     def test_spa_routes_health_and_missing_assets(self) -> None:
         for port in self.ports:

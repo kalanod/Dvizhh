@@ -28,7 +28,6 @@ extension MapPointQueryProjection on MapPointQuery {
       tagId: null,
       dateFrom: filters.dateFrom,
       dateTo: filters.dateTo,
-      freeOnly: false,
       availableOnly: filters.availableOnly,
       sort: switch (filters.sort) {
         'start' || 'title' => 'novelty',
@@ -40,9 +39,8 @@ extension MapPointQueryProjection on MapPointQuery {
 
   bool includes(EventMapPoint point) {
     final event = point.event;
-    return (filters.tagId == null ||
-            event.tags.any((tag) => tag.id == filters.tagId)) &&
-        (!filters.freeOnly || event.priceType == 'FREE');
+    return filters.tagId == null ||
+        event.tags.any((tag) => tag.id == filters.tagId);
   }
 
   int compare(EventMapPoint a, EventMapPoint b) {
@@ -157,19 +155,47 @@ MapViewport mapCellViewport(MapCell cell) {
   );
 }
 
-Set<MapCell> mapCells(MapViewport viewport, {int padding = 0}) {
-  final zoom = (viewport.zoom.floor() - 2).clamp(0, 16);
-  final size = 1 << zoom;
-  final left = _column(viewport.west, size);
-  final right =
-      _column(viewport.east, size) + (viewport.east < viewport.west ? size : 0);
-  final top = math.max(0, _row(viewport.north, size) - padding);
-  final bottom = math.min(size - 1, _row(viewport.south, size) + padding);
-  return {
-    for (var y = top; y <= bottom; y++)
-      for (var x = left - padding; x <= right + padding; x++)
-        (zoom: zoom, x: x % size, y: y),
-  };
+typedef _CellRange = ({int zoom, int left, int right, int top, int bottom});
+
+/// Shared by local discovery and loading. Only crossing a tile boundary
+/// changes the sets, even though the exact visible events can change sooner.
+class MapCellWindow {
+  MapCellWindow._(this._range);
+
+  final _CellRange _range;
+  late final visible = _cells(0);
+  late final buffered = _cells(1);
+  late final surrounding = Set<MapCell>.unmodifiable(
+    buffered.difference(visible),
+  );
+
+  factory MapCellWindow(MapViewport viewport, {MapCellWindow? previous}) {
+    final zoom = (viewport.zoom.floor() - 2).clamp(0, 16);
+    final size = 1 << zoom;
+    final range = (
+      zoom: zoom,
+      left: _column(viewport.west, size),
+      right:
+          _column(viewport.east, size) +
+          (viewport.east < viewport.west ? size : 0),
+      top: _row(viewport.north, size),
+      bottom: _row(viewport.south, size),
+    );
+    return previous != null && previous._range == range
+        ? previous
+        : MapCellWindow._(range);
+  }
+
+  Set<MapCell> _cells(int padding) {
+    final (:zoom, :left, :right, :top, :bottom) = _range;
+    final size = 1 << zoom;
+    final lastRow = math.min(size - 1, bottom + padding);
+    return Set.unmodifiable({
+      for (var y = math.max(0, top - padding); y <= lastRow; y++)
+        for (var x = left - padding; x <= right + padding; x++)
+          (zoom: zoom, x: x % size, y: y),
+    });
+  }
 }
 
 bool mapContainsPoint(MapViewport area, double latitude, double longitude) =>

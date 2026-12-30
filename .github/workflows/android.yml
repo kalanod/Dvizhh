@@ -1,0 +1,128 @@
+name: Android
+
+on:
+  push:
+    tags: ['app-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: ${{ !github.event.deleted }}
+    uses: ./.github/workflows/flutter.yml
+
+  build:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: release
+        run: python3 .github/ci/android_release.py
+      - uses: subosito/flutter-action@835556bdbcaad4a6dc140fd68af2662b10a53df4 # v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Build unsigned directRelease
+        working-directory: app/src
+        env:
+          DVIZZH_EXTERNAL_SIGNING: 'true'
+          MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
+          VERSION: ${{ steps.release.outputs.version }}
+          BUILD: ${{ steps.release.outputs.build }}
+        run: |
+          test -n "$MAPKIT_API_KEY"
+          flutter pub get --enforce-lockfile
+          flutter build apk --no-pub --release --flavor direct \
+            --build-name="$VERSION" --build-number="$BUILD" \
+            --dart-define-from-file=config/live.json \
+            --dart-define="MAPKIT_API_KEY=$MAPKIT_API_KEY"
+          cp build/app/outputs/flutter-apk/app-direct-release.apk ../../unsigned.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-unsigned
+          path: |
+            unsigned.apk
+            release.json
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: android-beta
+    concurrency:
+      group: android-beta-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      # No source checkout or Gradle in the job with the signing key.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android-unsigned
+      - name: Validate release and align the APK
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then sdkmanager 'build-tools;36.0.0'; fi
+          echo "$tools" >> "$GITHUB_PATH"
+          version=$(jq -er '.version' release.json)
+          build=$(jq -er '.latest_build' release.json)
+          test "app-v$version" = "$GITHUB_REF_NAME"
+          "$tools/aapt" dump badging unsigned.apk > badging.txt
+          grep -F "package: name='app.dvizzh.dvizzh_app' versionCode='$build' versionName='$version'" badging.txt
+          grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' badging.txt
+          "$tools/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
+      - name: Sign and verify pinned release certificate
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY_B64" | base64 --decode > "$key"
+          apksigner sign --ks "$key" --ks-type PKCS12 --ks-key-alias dvizzh \
+            --ks-pass env:KEY_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out signed.apk aligned.apk
+          apksigner verify --print-certs signed.apk > signer.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: e239c0f6f62f8e5a51dcf5c4f86f60c2ffa3c799baf2ff228d2b962d1f3eb1c7' signer.txt
+      - name: Publish to app-updates and verify public manifest
+        env:
+          TOKEN: ${{ secrets.APP_PUBLISH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$TOKEN"
+          size=$(stat -c %s signed.apk)
+          digest=$(sha256sum signed.apk | cut -d ' ' -f1)
+          jq -c --arg sha "$digest" --argjson size "$size" \
+            '. + {sha256:$sha, size_bytes:$size}' release.json > request.bin
+          cat signed.apk >> request.bin
+          base=https://dvizzh.space/updates/v1
+          curl --silent --show-error --fail --max-time 900 --upload-file request.bin \
+            --request POST -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/octet-stream' "$base/publish" -o published.json
+          curl -fsS --max-time 20 "$base/check" -o live.json
+          jq -e --arg sha "$digest" --slurpfile meta release.json \
+            '.sha256 == $sha and .latest_build == $meta[0].latest_build and .version == $meta[0].version' live.json
+          jq -r '.release_notes[]' live.json > notes.md
+          printf '\n[Скачать APK](https://dvizzh.space%s)\n\nSHA-256 %s\n' \
+            "$(jq -r '.download_url' live.json)" "$digest" >> notes.md
+      - name: Record published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+              --title "Android $GITHUB_REF_NAME" --notes-file notes.md --prerelease
+          fi

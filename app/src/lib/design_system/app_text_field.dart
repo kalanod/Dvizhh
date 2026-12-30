@@ -9,6 +9,7 @@ class AppTextField extends StatelessWidget {
     super.key,
     required this.controller,
     required this.label,
+    this.focusNode,
     this.labelMode = AppFieldLabel.floating,
     this.enabled = true,
     this.autocorrect = true,
@@ -26,6 +27,7 @@ class AppTextField extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String label;
   final AppFieldLabel labelMode;
   final bool enabled, autocorrect, obscureText;
@@ -69,6 +71,7 @@ class AppTextField extends StatelessWidget {
         label: floating ? null : label,
         child: TextFormField(
           controller: controller,
+          focusNode: focusNode,
           enabled: enabled,
           autocorrect: autocorrect,
           obscureText: obscureText,

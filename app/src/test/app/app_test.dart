@@ -149,7 +149,7 @@ void main() {
       await tester.pumpAndSettle();
       final sheet = find.byType(EventFiltersSheet);
       expect(Theme.of(tester.element(sheet)).brightness, Brightness.dark);
-      await tester.tap(find.text('Бесплатно'));
+      await tester.tap(find.text('Есть места'));
       await tester.pumpAndSettle();
 
       system.platformBrightnessTestValue = Brightness.light;
@@ -158,7 +158,7 @@ void main() {
       expect(
         tester
             .widget<AppSegmentedControl<bool>>(
-              find.widgetWithText(AppSegmentedControl<bool>, 'Бесплатно'),
+              find.widgetWithText(AppSegmentedControl<bool>, 'Есть места'),
             )
             .value,
         isTrue,
@@ -401,11 +401,17 @@ void main() {
     expect(markerAt(eventId)?.point, parent);
 
     await tester.pump(const Duration(milliseconds: 100));
+    final motion = tester.widget<TestEventMap>(map).surface.markerMotion;
+    final paths = motion.value.paths;
+    expect(paths, contains(eventId));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(motion.value.paths, same(paths));
     final splitting = markerAt(eventId)!.point;
     expect(splitting, isNot(parent));
     await tester.pumpAndSettle();
     final destination = markerAt(eventId)!.point;
     expect(destination, isNot(splitting));
+    expect(motion.value.paths, isEmpty);
     expect(markerAt(group.id), isNull);
 
     controller.move(center, initialZoom);
@@ -472,6 +478,83 @@ void main() {
     expect(find.text('Приглашений пока нет.'), findsOneWidget);
   });
 
+  testWidgets(
+    'Profile actions fit a narrow screen and stay scoped to their owner',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 680));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.binding.platformDispatcher.platformBrightnessTestValue =
+          Brightness.dark;
+      addTearDown(
+        tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
+      );
+      final container = createApiTestContainer(
+        interceptor: InterceptorsWrapper(
+          onResponse: (response, handler) {
+            if (response.realUri.path == '/api/users/demo-user') {
+              response.data = {
+                ...response.data as Map<String, dynamic>,
+                'display_name': 'Длинное отображаемое имя пользователя',
+                'city': 'Санкт-Петербург',
+                'bio': 'Люблю походы и настольные игры.',
+              };
+            }
+            handler.next(response);
+          },
+        ),
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const DvizzhApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.pumpAndSettle();
+      expect(find.text('Войдите, чтобы открыть профиль.'), findsOneWidget);
+      await tester.tap(find.text('Войти'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).at(0), 'demo');
+      await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
+      await tester.tap(find.text('Войти'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Длинное отображаемое имя пользователя'),
+        findsOneWidget,
+      );
+      expect(find.text('ДО'), findsOneWidget);
+      expect(find.text('@demo'), findsOneWidget);
+      expect(find.text('Санкт-Петербург'), findsOneWidget);
+      expect(find.text('Люблю походы и настольные игры.'), findsOneWidget);
+      expect(find.byTooltip('Уведомления'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip('Редактировать профиль'));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(AppBar, 'Редактировать профиль'),
+        findsOneWidget,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      final friends = find.text('Друзья');
+      await tester.ensureVisible(friends);
+      await tester.pumpAndSettle();
+      await tester.tap(friends);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Друзья'), findsOneWidget);
+
+      container.read(appRouterProvider).go('/users/friend');
+      await tester.pumpAndSettle();
+      expect(find.text('@maria'), findsOneWidget);
+      expect(find.byTooltip('Редактировать профиль'), findsNothing);
+      expect(find.text('Выйти'), findsNothing);
+      expect(find.text('Удалить из друзей'), findsOneWidget);
+    },
+  );
+
   testWidgets('A private event is unavailable by its direct route', (
     tester,
   ) async {
@@ -529,6 +612,8 @@ void main() {
                 response.data = {
                   ...response.data as Map<String, dynamic>,
                   'format': 'HYBRID',
+                  'price': '1250.50',
+                  'price_type': 'PAID',
                 };
               }
               handler.next(response);
@@ -553,6 +638,9 @@ void main() {
     expect(cover.width, greaterThan(cover.height));
     expect(find.text('Весь день'), findsNothing);
     expect(find.textContaining('Часовой пояс:'), findsNothing);
+    expect(find.text('Формат'), findsNothing);
+    expect(find.text('Тип участия'), findsNothing);
+    expect(find.text('Тематики (до пяти)'), findsNothing);
     final format = find.byType(AppSegmentedControl<String>);
     expect(tester.widget<AppSegmentedControl<String>>(format).options.keys, [
       'OFFLINE',
@@ -600,6 +688,19 @@ void main() {
     expect(find.text('Загрузить обложку'), findsNothing);
     expect(find.text('Досуг'), findsOneWidget);
     expect(find.text('Общение'), findsOneWidget);
+    final tag = find.widgetWithText(FilterChip, 'Культура');
+    FilterChip chip() => tester.widget<FilterChip>(tag);
+    await tester.ensureVisible(tag);
+    await tester.pumpAndSettle();
+    expect(chip().selected, isFalse);
+    expect(chip().backgroundColor, Colors.transparent);
+    expect(chip().side?.color, const Color(0xFF7166C1));
+    await tester.tap(tag);
+    await tester.pumpAndSettle();
+    expect(chip().selected, isTrue);
+    expect(chip().selectedColor, isNot(Colors.transparent));
+    expect(chip().side, BorderSide.none);
+    expect(chip().showCheckmark, isFalse);
     const title = 'Демо-встреча на набережной';
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Название события'),
@@ -629,13 +730,7 @@ void main() {
       findsOneWidget,
     );
     final price = find.widgetWithText(TextFormField, 'Цена');
-    expect(price, findsOneWidget);
-    expect(find.text('Цена от'), findsNothing);
-    expect(find.text('Цена до'), findsNothing);
-    expect(find.text('Валюта'), findsNothing);
-    await tester.enterText(price, '1250,50');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
+    expect(price, findsNothing);
     final save = find.text('Сохранить черновик');
     await tester.ensureVisible(save);
     await tester.pumpAndSettle();
@@ -649,19 +744,20 @@ void main() {
     expect(draft.timezone, 'Europe/Moscow');
     expect(draft.allDay, isFalse);
     expect(draft.endsAt, isNull);
-    expect(draft.price, '1250.50');
-    expect(draft.priceType, 'PAID');
+    expect(num.parse(draft.price), 0);
+    expect(draft.priceType, 'FREE');
     expect(draft.participationType, ParticipationType.friends);
     expect(
       find.text('Друзья организатора могут присоединиться сразу.'),
       findsOneWidget,
     );
-    expect(find.text('1250.50'), findsOneWidget);
-    expect(find.textContaining('₽'), findsNothing);
+    expect(find.text('Бесплатно'), findsNothing);
+    expect(find.text(draft.price), findsNothing);
     expect(find.text('Открыть черновик'), findsNothing);
     legacyEventId = id;
     container.invalidate(eventDetailProvider(id));
     await tester.pumpAndSettle();
+    expect(find.text('1250.50'), findsOneWidget);
     await tester.tap(find.byTooltip('Открыть черновик'));
     await tester.pumpAndSettle();
     expect(tester.widget<AppSegmentedControl<String>>(format).value, isNull);
@@ -674,7 +770,7 @@ void main() {
     await tester.tap(find.text('Очное'));
     await tester.pumpAndSettle();
     legacyEventId = null;
-    expect(tester.widget<TextFormField>(price).controller!.text, '1250.50');
+    expect(price, findsNothing);
     final publish = find.text('Опубликовать');
     await tester.ensureVisible(publish);
     await tester.pumpAndSettle();
@@ -682,6 +778,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Черновик'), findsNothing);
     expect(find.text(title), findsOneWidget);
+    expect(find.text('1250.50'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.explore_outlined));
@@ -828,7 +925,8 @@ void main() {
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(400, 760);
+    // The short title must fit even when a fixture crosses New Year (dd.mm.yyyy).
+    tester.view.physicalSize = const Size(440, 760);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     await _pumpApp(tester);
@@ -877,6 +975,14 @@ void main() {
     expect(tester.getSize(longRow).height, greaterThan(compactHeight));
     expect(tester.getSize(cover).width, greaterThan(compactCover));
     final inFlightHeight = tester.getSize(longRow).height;
+    final textWidth = tester.getSize(description).width;
+    final movingTitle = tester.widget(title);
+    final movingDescription = tester.widget(description);
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(tester.getSize(longRow).height, greaterThan(inFlightHeight));
+    expect(tester.getSize(description).width, closeTo(textWidth, .001));
+    expect(tester.widget(title), same(movingTitle));
+    expect(tester.widget(description), same(movingDescription));
     expect(tester.widget<SliverFixedExtentList>(list).delegate, same(delegate));
     expect(tester.widget(longRow), same(rowWidget));
     expect(tester.widget(cover), same(artworkWidget));
@@ -970,8 +1076,9 @@ void main() {
         tester.getRect(fields.at(0)).bottom,
         lessThan(tester.getRect(fields.at(1)).top),
       );
-      await tester.ensureVisible(find.text('Бесплатно'));
-      await tester.tap(find.text('Бесплатно'));
+      expect(find.text('Бесплатно'), findsNothing);
+      await tester.ensureVisible(find.text('Есть места'));
+      await tester.tap(find.text('Есть места'));
       await tester.pumpAndSettle();
       final resting = tester.getRect(sheet);
       final handle = resting.topCenter + const Offset(0, 20);
@@ -985,7 +1092,10 @@ void main() {
       await drag.moveBy(const Offset(0, -55));
       await tester.pump();
       expect(tester.getRect(sheet).top, inExclusiveRange(resting.top, pulled));
-      expect(options.read(discoveryOptionsProvider).query.freeOnly, isFalse);
+      expect(
+        options.read(discoveryOptionsProvider).query.availableOnly,
+        isFalse,
+      );
 
       await drag.moveBy(Offset(0, resting.height * .6));
       await tester.pump();
@@ -994,7 +1104,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(sheet, findsNothing);
-      expect(options.read(discoveryOptionsProvider).query.freeOnly, isTrue);
+      expect(
+        options.read(discoveryOptionsProvider).query.availableOnly,
+        isTrue,
+      );
       expect(
         tester.widget<TextField>(_toolbarSearchField).controller!.text,
         'настольных',
@@ -1014,7 +1127,10 @@ void main() {
       await tester.tap(reset);
       await tester.pumpAndSettle();
       expect(sheet, findsNothing);
-      expect(options.read(discoveryOptionsProvider).query.freeOnly, isFalse);
+      expect(
+        options.read(discoveryOptionsProvider).query.availableOnly,
+        isFalse,
+      );
       expect(options.read(discoveryOptionsProvider).query.text, 'настольных');
     },
   );
@@ -1092,7 +1208,7 @@ void main() {
     expect(find.text(title), findsOneWidget);
   });
 
-  testWidgets('Event detail wraps grouped tags with category borders', (
+  testWidgets('Event detail wraps grouped tags with category colors', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(320, 760));
@@ -1128,13 +1244,11 @@ void main() {
     container.read(appRouterProvider).go('/events/event-1');
     await tester.pumpAndSettle();
 
-    Color borderOf(String label) {
+    BoxDecoration decorationOf(String label) {
       final badge = find
           .ancestor(of: find.text(label), matching: find.byType(DecoratedBox))
           .first;
-      final decoration =
-          tester.widget<DecoratedBox>(badge).decoration as BoxDecoration;
-      return (decoration.border! as Border).top.color;
+      return tester.widget<DecoratedBox>(badge).decoration as BoxDecoration;
     }
 
     expect(find.text('Культура'), findsNothing);
@@ -1146,9 +1260,14 @@ void main() {
     expect(first.dy, second.dy);
     expect(third.dy, greaterThan(second.dy));
     expect(third.dx, first.dx);
-    expect(borderOf('Кино'), const Color(0xFF357A52));
-    expect(borderOf('Театр'), const Color(0xFF357A52));
-    expect(borderOf('Городские прогулки'), const Color(0xFF7949AB));
+    final movies = decorationOf('Кино');
+    final theatre = decorationOf('Театр');
+    final walks = decorationOf('Городские прогулки');
+    expect((movies.border! as Border).top.color, const Color(0xFF357A52));
+    expect((theatre.border! as Border).top.color, const Color(0xFF357A52));
+    expect((walks.border! as Border).top.color, const Color(0xFF7949AB));
+    expect(movies.color, theatre.color);
+    expect(movies.color, isNot(walks.color));
   });
 
   testWidgets('Opening event details preserves the map and its preview', (
@@ -1638,80 +1757,91 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Drag-release on a held marker saves or hides the event', (
-    tester,
-  ) async {
-    await _pumpApp(tester);
-    await tester.pumpAndSettle();
-    await _searchMap(tester, 'набережным');
-
-    const title = 'Городская прогулка по набережным';
-    final marker = find.byTooltip(title);
-    final peek = find.byType(MapEventPeek);
-    final map = find.byType(FlutterMap);
-    Future<TestGesture> hold() async {
-      final gesture = await tester.startGesture(tester.getCenter(marker));
-      await tester.pump(kLongPressTimeout);
+  for (final (username, shouldHide) in [('demo', true), ('maria', false)]) {
+    testWidgets('Drag-release updates map visibility for $username', (
+      tester,
+    ) async {
+      await _pumpApp(tester);
       await tester.pumpAndSettle();
-      expect(peek, findsOneWidget);
-      return gesture;
-    }
+      await _searchMap(tester, 'набережным');
 
-    final save = await hold();
-    final favorite = find.byTooltip('В избранное');
-    final dismiss = find.byTooltip('Не нравится');
-    expect(
-      tester.getCenter(favorite).dy,
-      greaterThan(tester.getCenter(map).dy),
-    );
-    expect(tester.getCenter(dismiss).dy, tester.getCenter(favorite).dy);
-    await save.moveTo(tester.getCenter(favorite));
-    await tester.pumpAndSettle();
-    expect(tester.widget<MapEventPeek>(peek).hovered, MapPeekTarget.favorite);
-    expect(find.text('Вход'), findsNothing);
-    await save.up();
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Вход'), findsOneWidget);
+      const title = 'Городская прогулка по набережным';
+      final marker = find.byTooltip(title);
+      final peek = find.byType(MapEventPeek);
+      final map = find.byType(FlutterMap);
+      Future<TestGesture> hold() async {
+        final gesture = await tester.startGesture(tester.getCenter(marker));
+        await tester.pump(kLongPressTimeout);
+        await tester.pumpAndSettle();
+        expect(peek, findsOneWidget);
+        return gesture;
+      }
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'demo');
-    await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
-    await tester.tap(find.text('Войти'));
-    await tester.pumpAndSettle();
-    expect(marker, findsOneWidget);
+      final save = await hold();
+      final favorite = find.byTooltip('В избранное');
+      final dismiss = find.byTooltip('Не нравится');
+      expect(
+        tester.getCenter(favorite).dy,
+        greaterThan(tester.getCenter(map).dy),
+      );
+      expect(tester.getCenter(dismiss).dy, tester.getCenter(favorite).dy);
+      await save.moveTo(tester.getCenter(favorite));
+      await tester.pumpAndSettle();
+      expect(tester.widget<MapEventPeek>(peek).hovered, MapPeekTarget.favorite);
+      expect(find.text('Вход'), findsNothing);
+      await save.up();
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Вход'), findsOneWidget);
 
-    final icon = tester.widget<MapMarkerIcon>(
-      find.descendant(of: marker, matching: find.byType(MapMarkerIcon)),
-    );
-    expect(icon.appearance.badge?.kind, MapMarkerBadgeKind.favorite);
+      await tester.enterText(find.byType(TextFormField).at(0), username);
+      await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
+      await tester.tap(find.text('Войти'));
+      await tester.pumpAndSettle();
+      expect(marker, findsOneWidget);
 
-    final hide = await hold();
-    expect(find.byTooltip('В избранном'), findsOneWidget);
-    await hide.moveTo(tester.getCenter(dismiss));
-    await tester.pumpAndSettle();
-    expect(tester.widget<MapEventPeek>(peek).hovered, MapPeekTarget.dismiss);
-    expect(marker, findsOneWidget);
-    await hide.up();
-    await tester.pumpAndSettle();
-    expect(marker, findsNothing);
-    expect(peek, findsNothing);
+      final icon = tester.widget<MapMarkerIcon>(
+        find.descendant(of: marker, matching: find.byType(MapMarkerIcon)),
+      );
+      expect(icon.appearance.badge?.kind, MapMarkerBadgeKind.favorite);
 
-    await tester.tap(find.text('Движи рядом'));
-    await tester.pumpAndSettle();
-    final list = tester.widget<EventMapList>(find.byType(EventMapList));
-    expect(list.entries, isEmpty);
-    expect(find.text('В этой области нет событий'), findsOneWidget);
-  });
+      final hide = await hold();
+      expect(find.byTooltip('В избранном'), findsOneWidget);
+      await hide.moveTo(tester.getCenter(dismiss));
+      await tester.pumpAndSettle();
+      expect(tester.widget<MapEventPeek>(peek).hovered, MapPeekTarget.dismiss);
+      expect(marker, findsOneWidget);
+      await hide.up();
+      await tester.pumpAndSettle();
+      expect(marker, shouldHide ? findsNothing : findsOneWidget);
+      expect(peek, findsNothing);
+      if (!shouldHide) {
+        final icon = tester.widget<MapMarkerIcon>(
+          find.descendant(of: marker, matching: find.byType(MapMarkerIcon)),
+        );
+        expect(icon.appearance.badge, isNull);
+      }
+
+      await tester.tap(find.text('Движи рядом'));
+      await tester.pumpAndSettle();
+      final list = tester.widget<EventMapList>(find.byType(EventMapList));
+      expect(list.entries, hasLength(shouldHide ? 0 : 1));
+    });
+  }
 
   testWidgets('A map hold claims the gesture while ordinary drags still pan', (
     tester,
   ) async {
     var holds = 0;
     var pans = 0;
+    var hitTests = 0;
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
         child: MapHoldDetector(
-          hitTest: (_) => null,
+          hitTest: (_) {
+            hitTests++;
+            return null;
+          },
           pointAt: (_) => defaultMapCenter,
           onMarkerHold: (_) => fail('Expected an empty map hold'),
           onMapHold: (_) => holds++,
@@ -1738,6 +1868,8 @@ void main() {
     await drag.up();
     expect(pans, 1);
     expect(holds, 1);
+    await tester.tapAt(const Offset(250, 250));
+    expect(hitTests, 1);
   });
 
   testWidgets('Drag-release on empty map creates a draft at the held point', (

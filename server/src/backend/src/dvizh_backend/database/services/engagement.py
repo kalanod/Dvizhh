@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,7 +33,18 @@ class EngagementService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def add_favorite(self, user_id: UUID, event_id: UUID) -> EventFavorite:
+    async def _lock_preference(self, user_id: UUID, event_id: UUID) -> None:
+        key = f"event-preference:{user_id}:{event_id}"
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
+        )
+
+    async def set_favorite(self, user_id: UUID, event_id: UUID, *, enabled: bool) -> None:
+        await self._lock_preference(user_id, event_id)
+        if not enabled:
+            await self._remove_favorite(user_id, event_id)
+            return
+        await self._undo_dismissal(user_id, event_id)
         inserted = await self.session.scalar(
             insert(EventFavorite)
             .values(user_id=user_id, event_id=event_id)
@@ -44,9 +55,8 @@ class EngagementService:
             await self.record_interaction(
                 user_id=user_id, event_id=event_id, interaction_type=InteractionType.FAVORITE_ADD
             )
-        return await self.session.get(EventFavorite, (user_id, event_id))
 
-    async def remove_favorite(self, user_id: UUID, event_id: UUID) -> None:
+    async def _remove_favorite(self, user_id: UUID, event_id: UUID) -> None:
         removed = await self.session.scalar(
             delete(EventFavorite)
             .where(
@@ -62,7 +72,12 @@ class EngagementService:
                 interaction_type=InteractionType.FAVORITE_REMOVE,
             )
 
-    async def dismiss(self, user_id: UUID, event_id: UUID) -> EventDismissal:
+    async def set_dismissed(self, user_id: UUID, event_id: UUID, *, enabled: bool) -> None:
+        await self._lock_preference(user_id, event_id)
+        if not enabled:
+            await self._undo_dismissal(user_id, event_id)
+            return
+        await self._remove_favorite(user_id, event_id)
         inserted = await self.session.scalar(
             insert(EventDismissal)
             .values(user_id=user_id, event_id=event_id)
@@ -73,9 +88,8 @@ class EngagementService:
             await self.record_interaction(
                 user_id=user_id, event_id=event_id, interaction_type=InteractionType.NOT_INTERESTED
             )
-        return await self.session.get(EventDismissal, (user_id, event_id))
 
-    async def undo_dismissal(self, user_id: UUID, event_id: UUID) -> None:
+    async def _undo_dismissal(self, user_id: UUID, event_id: UUID) -> None:
         await self.session.execute(
             delete(EventDismissal).where(
                 EventDismissal.user_id == user_id,

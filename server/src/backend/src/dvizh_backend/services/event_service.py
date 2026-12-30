@@ -12,6 +12,7 @@ from dvizh_backend.api.schemas.event import (
     EventSort,
     LocationDTO,
     ParticipantDTO,
+    PersonalEventSort,
     UpdateEventDTO,
     UserSummaryDTO,
 )
@@ -136,27 +137,24 @@ class EventService:
         kind: Literal["organized", "participating", "requested", "favorites", "dismissed"],
         offset: int = 0,
         limit: int = 20,
+        sort: PersonalEventSort | None = None,
     ) -> list[EventDTO]:
         await self._require_active_profile(user_id)
-        rows = await self.queries.list_personal(user_id, kind=kind, offset=offset, limit=limit)
+        rows = await self.queries.list_personal(
+            user_id, kind=kind, offset=offset, limit=limit, sort=sort,
+        )
         return await self.presenter.to_dtos(rows, viewer_id=user_id)
 
     async def set_favorite(self, event_id: UUID, user_id: UUID, *, enabled: bool) -> EventDTO:
         await self._require_active_profile(user_id)
         row = await self._require_visible_row(event_id, user_id)
-        if enabled:
-            await self.engagement.add_favorite(user_id, event_id)
-        else:
-            await self.engagement.remove_favorite(user_id, event_id)
+        await self.engagement.set_favorite(user_id, event_id, enabled=enabled)
         return (await self.presenter.to_dtos([row], viewer_id=user_id))[0]
 
     async def set_dismissed(self, event_id: UUID, user_id: UUID, *, enabled: bool) -> EventDTO:
         await self._require_active_profile(user_id)
         row = await self._require_visible_row(event_id, user_id)
-        if enabled:
-            await self.engagement.dismiss(user_id, event_id)
-        else:
-            await self.engagement.undo_dismissal(user_id, event_id)
+        await self.engagement.set_dismissed(user_id, event_id, enabled=enabled)
         return (await self.presenter.to_dtos([row], viewer_id=user_id))[0]
 
     async def invite(self, event_id: UUID, data: CreateInvitationDTO) -> InvitationDTO:
@@ -255,11 +253,13 @@ class EventService:
         return await self.get_event(event.id, viewer_id=data.organizer_id)
 
     async def list_drafts(
-        self, user_id: UUID, *, offset: int = 0, limit: int = 20
+        self, user_id: UUID, *, offset: int = 0, limit: int = 20,
+        sort: PersonalEventSort | None = None,
     ) -> list[EventDTO]:
         await self._require_active_profile(user_id)
         return await self.presenter.to_dtos(
-            await self.queries.list_drafts(user_id, offset=offset, limit=limit), viewer_id=user_id
+            await self.queries.list_drafts(user_id, offset=offset, limit=limit, sort=sort),
+            viewer_id=user_id,
         )
 
     async def publish(self, event_id: UUID, actor_id: UUID) -> EventDTO:
@@ -279,10 +279,11 @@ class EventService:
         return await self.get_event(event_id, viewer_id=actor_id)
 
     async def update_event(self, event_id: UUID, data: UpdateEventDTO, actor_id: UUID) -> EventDTO:
-        self._require_supported_participation_type(data.participation_type)
         await self._require_active_profile(actor_id)
         locked = await self.events._get_locked(event_id)
         await self.events._require_manager(locked, actor_id)
+        if locked.participation_type != data.participation_type:
+            self._require_supported_participation_type(data.participation_type)
         if locked.status not in {EventStatus.DRAFT, EventStatus.PUBLISHED}:
             raise InvalidStateTransitionError("Only drafts and published events can be edited")
         before = await self.get_event(event_id, viewer_id=actor_id)

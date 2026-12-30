@@ -87,7 +87,7 @@ class _EventMapListState extends State<EventMapList> {
       sliver: SliverMainAxisGroup(
         slivers: [
           ListenableBuilder(
-            listenable: widget.panel,
+            listenable: widget.panel.dockingChanges,
             builder: (context, _) => SliverFixedExtentList(
               itemExtent: EventMapList.rowHeightOf(
                 context,
@@ -186,11 +186,18 @@ class _MapListRow extends ConsumerWidget {
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final expansion = _rowExpansion(constraints, lineHeight);
-                      return Center(
-                        widthFactor: 1,
-                        child: SizedBox.square(
-                          dimension: 36 + 36 * expansion,
-                          child: artwork,
+                      // Grow the slot by exactly the width gained by the sheet.
+                      // The cover also consumes the spare space in its slot.
+                      const full = 72.0;
+                      const growth =
+                          2 * FloatingListPanelController.previewInset;
+                      return SizedBox(
+                        width: full - growth * (1 - expansion),
+                        child: Center(
+                          child: SizedBox.square(
+                            dimension: 36 + 36 * expansion,
+                            child: artwork,
+                          ),
                         ),
                       );
                     },
@@ -230,22 +237,49 @@ class _MapListCopy extends StatelessWidget {
     final naturalTitleWidth = _textWidth(context, event.title, titleStyle);
     final description = event.description.trim();
 
+    // Keep paragraphs mounted while the reveal changes only their clip height.
+    Widget paragraph(String text, TextStyle style, int lines) => SizedBox(
+      height: lineHeight * lines,
+      child: Text(
+        text,
+        style: style,
+        maxLines: lines,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+    final compactTitle = paragraph(event.title, titleStyle, 1);
+    final fullTitle = paragraph(event.title, titleStyle, 2);
+    final descriptions = [
+      for (var lines = 1; lines <= 3; lines++)
+        paragraph(description, detailStyle, lines),
+    ];
+    final dateLabel = Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: Text(
+        date,
+        style: detailStyle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final expansion = _rowExpansion(constraints, lineHeight);
         final dateWidth = math.min(naturalDateWidth, constraints.maxWidth / 2);
         const gap = 8.0;
-        final titleWidth = math.max(
-          0.0,
-          constraints.maxWidth - dateWidth - gap,
+        final wrap =
+            expansion > 0 &&
+            naturalTitleWidth > constraints.maxWidth - dateWidth - gap;
+        final descriptionLines = expansion == 0 ? 1 : (wrap ? 2 : 3);
+
+        Widget reveal(Widget paragraph, int lines) => ClipRect(
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            heightFactor: (1 + (lines - 1) * expansion) / lines,
+            child: paragraph,
+          ),
         );
-        final titleLines = expansion > 0 && naturalTitleWidth > titleWidth
-            ? 2
-            : 1;
-        final titleHeight = lineHeight * (1 + (titleLines - 1) * expansion);
-        final descriptionLines = expansion == 0 ? 1 : 4 - titleLines;
-        final descriptionHeight =
-            lineHeight * (1 + (descriptionLines - 1) * expansion);
 
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -256,76 +290,20 @@ class _MapListCopy extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               spacing: gap,
               children: [
-                Expanded(
-                  child: _RevealingText(
-                    text: event.title,
-                    style: titleStyle,
-                    lines: titleLines,
-                    lineHeight: lineHeight,
-                    height: titleHeight,
-                  ),
-                ),
+                Expanded(child: wrap ? reveal(fullTitle, 2) : compactTitle),
                 SizedBox(
                   width: dateWidth,
                   height: lineHeight,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Text(
-                      date,
-                      style: detailStyle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+                  child: dateLabel,
                 ),
               ],
             ),
-            _RevealingText(
-              text: description,
-              style: detailStyle,
-              lines: descriptionLines,
-              lineHeight: lineHeight,
-              height: descriptionHeight,
-            ),
+            reveal(descriptions[descriptionLines - 1], descriptionLines),
           ],
         );
       },
     );
   }
-}
-
-class _RevealingText extends StatelessWidget {
-  const _RevealingText({
-    required this.text,
-    required this.style,
-    required this.lines,
-    required this.lineHeight,
-    required this.height,
-  });
-
-  final String text;
-  final TextStyle style;
-  final int lines;
-  final double lineHeight;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: height,
-    child: ClipRect(
-      child: OverflowBox(
-        alignment: AlignmentDirectional.topStart,
-        minHeight: lineHeight * lines,
-        maxHeight: lineHeight * lines,
-        child: Text(
-          text,
-          style: style,
-          maxLines: lines,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ),
-  );
 }
 
 const _rowGap = 6.0;

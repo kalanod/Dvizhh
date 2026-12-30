@@ -31,6 +31,7 @@ dev_dependencies:
   latlong2: ^0.10.1
 
 flutter:
+  default-flavor: direct
   uses-material-design: true
   assets:
     - assets/icons/

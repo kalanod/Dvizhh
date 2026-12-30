@@ -7,7 +7,6 @@ Json encodeDiscoveryFilters(EventQuery query, {String? viewerId}) => {
   'tag_id': query.tagId,
   'date_from': query.dateFrom,
   'date_to': query.dateTo,
-  'free_only': query.freeOnly,
   'available_only': query.availableOnly,
 };
 

@@ -41,7 +41,6 @@ class DiscoveryOptionsController extends Notifier<DiscoveryOptions> {
         dateFrom: state.query.dateFrom,
         dateTo: state.query.dateTo,
         availableOnly: state.query.availableOnly,
-        freeOnly: state.query.freeOnly,
         sort: 'distance',
       ),
       viewport: state.viewport,

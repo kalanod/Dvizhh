@@ -6,22 +6,53 @@ import 'package:dio/io.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
+import '../config/installed_build.dart';
 import 'api_client.dart';
 import 'globalsign_root_r46.dart';
 import 'mobile_session.dart';
 import 'secure_refresh_token_store.dart';
 
-final _apiTransportProvider = Provider<Dio>((ref) {
+final buildRejectedProvider = NotifierProvider<BuildRejected, bool>(
+  BuildRejected.new,
+);
+
+class BuildRejected extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void reject() => state = true;
+}
+
+final apiTransportProvider = Provider<Dio>((ref) {
+  final build = ref.watch(installedBuildProvider);
   final config = ref.watch(appConfigProvider);
   final origin = config.origin;
   final dio = Dio(
     BaseOptions(
       baseUrl: origin.toString(),
+      headers: build?.headers,
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 20),
       followRedirects: false,
     ),
   );
+  if (build?.updateDirectory != null) {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) {
+          final response = error.response;
+          if (ref.mounted &&
+              response?.statusCode == 409 &&
+              error.requestOptions.uri.path.startsWith('/api/') &&
+              response?.data is Map &&
+              response?.data['code'] == 'APP_UPDATE_REQUIRED') {
+            ref.read(buildRejectedProvider.notifier).reject();
+          }
+          handler.next(error);
+        },
+      ),
+    );
+  }
   // Keep the additional public CA scoped to the production API on Android.
   if (Platform.isAndroid && origin.origin == 'https://dvizzh.space') {
     final context = SecurityContext(withTrustedRoots: true)
@@ -37,7 +68,7 @@ final _apiTransportProvider = Provider<Dio>((ref) {
 final mobileSessionProvider = Provider<MobileSession>((ref) {
   final config = ref.watch(appConfigProvider);
   final session = MobileSession(
-    ApiClient(ref.watch(_apiTransportProvider)),
+    ApiClient(ref.watch(apiTransportProvider)),
     SecureRefreshTokenStore(config.origin),
   );
   ref.onDispose(session.dispose);
@@ -46,7 +77,7 @@ final mobileSessionProvider = Provider<MobileSession>((ref) {
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   return ApiClient(
-    ref.watch(_apiTransportProvider),
+    ref.watch(apiTransportProvider),
     ref.watch(mobileSessionProvider),
   );
 });

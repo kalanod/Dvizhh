@@ -1,7 +1,8 @@
 from functools import lru_cache
 from secrets import token_urlsafe
+from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, HttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +29,7 @@ class Settings(BaseSettings):
     def discovery_default_when_blank(cls, value):
         return token_urlsafe(48) if isinstance(value, str) and not value.strip() else value
 
+    app_updates_url: HttpUrl | Literal[""] = ""
     auth_url: str = "http://auth-api:8003"
     yandex_maps_api_key: str = ""
     yandex_suggest_api_key: str = ""

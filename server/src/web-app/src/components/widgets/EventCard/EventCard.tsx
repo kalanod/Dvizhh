@@ -34,7 +34,7 @@ export const EventCard = ({ event: initial, onTagClick, onPersonalChange, collap
     const [updated, setUpdated] = useState<{ from: DvizhEvent; to: DvizhEvent } | null>(null);
     const event = updated?.from === initial ? updated.to : initial;
     const seats = seatsLeft(event);
-    const isFree = event.price_type === "FREE";
+    const price = formatPrice(event);
     const { types } = useParticipationTypes();
     const participationType = types?.find(({ id }) => id === event.participation_type);
 
@@ -76,7 +76,7 @@ export const EventCard = ({ event: initial, onTagClick, onPersonalChange, collap
 
                     <div className="flex w-full flex-col gap-2 py-1 sm:w-[160px]">
                         {event.status !== "PUBLISHED" && <Tag label={EVENT_STATUS_LABELS[event.status]} variant="muted" />}
-                        <Tag label={formatPrice(event)} variant={isFree ? "free" : "price"} />
+                        {price !== null && <Tag label={price} variant="price" />}
                         {event.format !== "OFFLINE" && <Tag label={FORMAT_LABELS[event.format]} variant="format" />}
                         {participationType && participationType.id !== "OPEN" && <Tag label={participationType.name} variant="policy" />}
                         <span className="text-small text-textsecondary">

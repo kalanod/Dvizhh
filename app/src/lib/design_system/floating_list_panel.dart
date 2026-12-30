@@ -7,11 +7,14 @@ import 'tab_swipe.dart';
 
 class FloatingListPanelController extends DraggableScrollableController {
   FloatingListPanelController() {
-    addListener(_publishWidth);
+    addListener(_publishLayout);
   }
 
-  final _widthChanges = ValueNotifier((opening: 0.0, docking: 0.0));
-  bool _widthUpdateScheduled = false;
+  static const previewInset = 12.0;
+  final _toolbar = ValueNotifier((expanded: false, docking: 0.0));
+  final _docking = ValueNotifier(0.0);
+  final _headerOpen = ValueNotifier(false);
+  bool _layoutUpdateScheduled = false;
   double _compact = 0;
   double _preview = 0;
   List<double> _snapSizes = const [];
@@ -29,20 +32,21 @@ class FloatingListPanelController extends DraggableScrollableController {
     if (snapSize != previousSnapSize) {
       _snapSizes = snapSize == null ? const [] : List.unmodifiable([snapSize]);
     }
-    _publishWidth();
+    _publishLayout();
   }
 
   bool get isExpanded => isAttached && size > _compact;
 
   double get dockingProgress => isAttached ? _dockingAt(size) : 0;
 
-  Listenable get layoutChanges => _widthChanges;
+  Listenable get layoutChanges => _toolbar;
+  Listenable get dockingChanges => _docking;
 
   ({double opening, double docking}) get _widthProgress =>
       (opening: isAttached ? _openingAt(size) : 0.0, docking: dockingProgress);
 
   double widthFor(double availableWidth) {
-    final previewWidth = math.max(0.0, availableWidth - 24);
+    final previewWidth = math.max(0.0, availableWidth - 2 * previewInset);
     final compactWidth = math.min(previewWidth, 236.0);
     final progress = _widthProgress;
     return compactWidth +
@@ -50,28 +54,34 @@ class FloatingListPanelController extends DraggableScrollableController {
         (availableWidth - previewWidth) * progress.docking;
   }
 
-  void _publishWidth() {
-    final progress = _widthProgress;
-    if (progress == _widthChanges.value) return;
+  void _publishLayout() {
+    final docking = dockingProgress;
+    final toolbar = (expanded: isExpanded, docking: docking);
+    final open = isAttached && size > _compact + .01;
+    if (toolbar == _toolbar.value && open == _headerOpen.value) return;
     if (SchedulerBinding.instance.schedulerPhase !=
         SchedulerPhase.persistentCallbacks) {
-      _widthChanges.value = progress;
+      _toolbar.value = toolbar;
+      _docking.value = docking;
+      _headerOpen.value = open;
       return;
     }
     // Extent updates during sheet layout cannot rebuild sibling widgets yet.
-    if (_widthUpdateScheduled) return;
-    _widthUpdateScheduled = true;
+    if (_layoutUpdateScheduled) return;
+    _layoutUpdateScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_widthUpdateScheduled) return;
-      _widthUpdateScheduled = false;
-      _widthChanges.value = _widthProgress;
+      if (!_layoutUpdateScheduled) return;
+      _layoutUpdateScheduled = false;
+      _publishLayout();
     });
   }
 
   @override
   void dispose() {
-    _widthUpdateScheduled = false;
-    _widthChanges.dispose();
+    _layoutUpdateScheduled = false;
+    _toolbar.dispose();
+    _docking.dispose();
+    _headerOpen.dispose();
     super.dispose();
   }
 
@@ -246,6 +256,14 @@ class FloatingListPanel extends StatelessWidget {
             builder: (context, child) {
               final extent = controller.isAttached ? controller.size : compact;
               final docking = controller._dockingAt(extent);
+              final width = controller.widthFor(constraints.maxWidth);
+              // Reveal the preview inside the clipped surface without reflowing
+              // every paragraph as the compact handle widens.
+              final contentWidth = math.max(
+                width,
+                constraints.maxWidth -
+                    2 * FloatingListPanelController.previewInset,
+              );
               return Padding(
                 padding: EdgeInsets.only(
                   bottom: restingBottomInset * (1 - docking),
@@ -253,7 +271,7 @@ class FloatingListPanel extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: SizedBox(
-                    width: controller.widthFor(constraints.maxWidth),
+                    width: width,
                     height: double.infinity,
                     child: Material(
                       key: const ValueKey('floating-list-surface'),
@@ -263,7 +281,11 @@ class FloatingListPanel extends StatelessWidget {
                       shadowColor: colors.shadow.withValues(alpha: .28),
                       borderRadius: BorderRadius.circular(26.0 * (1 - docking)),
                       clipBehavior: Clip.antiAlias,
-                      child: child,
+                      child: OverflowBox(
+                        minWidth: contentWidth,
+                        maxWidth: contentWidth,
+                        child: child,
+                      ),
                     ),
                   ),
                 ),
@@ -275,23 +297,32 @@ class FloatingListPanel extends StatelessWidget {
                 PinnedHeaderSliver(
                   child: AnimatedBuilder(
                     animation: controller,
-                    builder: (context, _) {
-                      final open =
-                          controller.isAttached &&
-                          controller.size > compact + .01;
-                      return _PanelHeader(
-                        title: title,
-                        filter: open ? filter : null,
-                        open: open,
-                        onTap: () {
-                          if (open) {
-                            controller.collapse(context);
-                          } else {
-                            controller.showPreview(context);
-                          }
-                        },
-                      );
-                    },
+                    builder: (context, header) => Center(
+                      child: SizedBox(
+                        width: controller.widthFor(constraints.maxWidth),
+                        child: header,
+                      ),
+                    ),
+                    child: AnimatedBuilder(
+                      animation: controller._headerOpen,
+                      builder: (context, _) {
+                        final open =
+                            controller.isAttached &&
+                            controller.size > compact + .01;
+                        return _PanelHeader(
+                          title: title,
+                          filter: open ? filter : null,
+                          open: open,
+                          onTap: () {
+                            if (open) {
+                              controller.collapse(context);
+                            } else {
+                              controller.showPreview(context);
+                            }
+                          },
+                        );
+                      },
+                    ),
                   ),
                 ),
                 ...slivers,

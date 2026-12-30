@@ -19,7 +19,6 @@ export const listEvents = (filters: EventFilters = {}, signal?: AbortSignal) =>
             tag_id: filters.tagId,
             from: filters.from,
             to: filters.to,
-            free_only: filters.freeOnly,
             available_only: filters.availableOnly,
             friends_of: filters.friendsOf,
             sort: filters.sort,

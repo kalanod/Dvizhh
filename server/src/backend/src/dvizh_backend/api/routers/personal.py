@@ -12,7 +12,7 @@ from dvizh_backend.api.dependencies import (
     check_actor,
 )
 from dvizh_backend.api.schemas.account import ChangePasswordCommand
-from dvizh_backend.api.schemas.event import EventDTO
+from dvizh_backend.api.schemas.event import EventDTO, PersonalEventSort
 from dvizh_backend.api.schemas.invitation import (
     CreateInvitationDTO,
     InvitationCardDTO,
@@ -62,9 +62,10 @@ async def list_my_events(
     kind: Literal["organized", "participating", "requested"] = "organized",
     offset: Offset = 0,
     limit: Limit = 20,
+    sort: PersonalEventSort | None = None,
 ) -> list[EventDTO]:
     check_actor(actor, user_id)
-    return await events.list_personal(actor, kind=kind, offset=offset, limit=limit)
+    return await events.list_personal(actor, kind=kind, offset=offset, limit=limit, sort=sort)
 
 
 @router.get("/users/{user_id}/favorites", tags=["personal"], summary="Избранные события.")
@@ -74,9 +75,12 @@ async def list_favorites(
     actor: RequiredActorDep,
     offset: Offset = 0,
     limit: Limit = 20,
+    sort: PersonalEventSort | None = None,
 ) -> list[EventDTO]:
     check_actor(actor, user_id)
-    return await events.list_personal(actor, kind="favorites", offset=offset, limit=limit)
+    return await events.list_personal(
+        actor, kind="favorites", offset=offset, limit=limit, sort=sort,
+    )
 
 
 @router.put(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/network/api_providers.dart';
 import '../design_system/app_theme.dart';
 import '../features/auth/presentation/session_provider.dart';
+import '../features/updates/presentation/update_gate.dart';
 import 'app_router.dart';
 
 class DvizzhApp extends ConsumerWidget {
@@ -42,7 +43,7 @@ class DvizzhApp extends ConsumerWidget {
             systemNavigationBarIconBrightness: icons,
             systemNavigationBarContrastEnforced: false,
           ),
-          child: child!,
+          child: UpdateGate(child: child!),
         );
       },
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

@@ -14,6 +14,11 @@ flutter run -d <device-id> --dart-define-from-file=config/live.json --dart-defin
 
 Для проверки кода используйте `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` и `flutter test`. Команда `flutter build apk --debug --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json` собирает отладочный APK с публичным API и картой.
 
+## Обновления Android
+
+Тег `app-vX.Y.Z` запускает выпуск через GitHub Actions. Для APK тестировщиков используйте [инструкцию по подписи и публикации](../../server/src/app-updates/README.md).
+Вариант по умолчанию — `direct`. Установка пакетов доступна только в `directRelease`.
+
 ## Конфигурация API
 
 По умолчанию приложение обращается к `https://dvizzh.space`. Файл `config/live.json` задаёт адрес API для публичной сборки.
@@ -44,7 +49,7 @@ flutter build apk --release --dart-define-from-file=config/live.json --dart-defi
 
 ```sh
 flutter run --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json
-flutter build appbundle --release --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json
+flutter build appbundle --release --flavor googlePlay --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json
 ```
 
 Ключ MapKit доступен из собранного приложения. Пароли, серверные API-ключи и ключи подписи хранятся и используются отдельно от Dart defines.

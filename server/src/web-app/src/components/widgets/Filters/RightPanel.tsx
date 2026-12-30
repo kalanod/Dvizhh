@@ -130,9 +130,8 @@ export const RightPanel = ({
 
             <AccordionFilter
                 title="Параметры"
-                activeCount={[filters.freeOnly, filters.availableOnly, filters.withFriends].filter(Boolean).length}
+                activeCount={[filters.availableOnly, filters.withFriends].filter(Boolean).length}
             >
-                <Toggle label="Только бесплатные" checked={filters.freeOnly} onChange={(freeOnly) => onChange({ freeOnly })} />
                 <Toggle
                     label="Есть свободные места"
                     checked={filters.availableOnly}

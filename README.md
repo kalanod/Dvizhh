@@ -24,6 +24,8 @@ API изображений, черновиков и уведомлений: [MED
 
 [Подключение Flutter и каталог мобильного API](server/src/backend/docs/FLUTTER_API.md).
 
+[Подпись, публикация и обновления Android](server/src/app-updates/README.md).
+
 Контракт динамических настроек администратора: [вкладки, карточки и действия v2](server/src/backend/docs/SETTINGS_CONTRACT.md).
 
 Создание событий: [единое место и автоматический часовой пояс](server/src/backend/docs/EVENT_PLACE_CONTRACT.md).

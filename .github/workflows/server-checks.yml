@@ -1,0 +1,108 @@
+name: Server checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  services:
+    uses: ./.github/workflows/python.yml
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server/src/web-app
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/src/web-app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+      - run: python3 tests/test_proxy.py
+
+  updates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: python3 server/src/app-updates/tests/test_delivery.py
+
+  mlflow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Test MLflow when its stack or dependencies change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -n "$BASE" ]] && git diff --quiet "$BASE" HEAD -- \
+              server/src/{mlflow*,minio*,postgres,compose*,.env.example} .github; then
+            exit 0
+          fi
+          python3 server/src/mlflow/tests/test_integration.py
+
+  gateway:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: server/src
+    env:
+      COMPOSE_PROJECT_NAME: gateway-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_ENV_FILES: .env.example
+      UV_PYTHON: '3.12'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Validate Compose configurations
+        env:
+          MLFLOW_AUTH_ADMIN_PASSWORD: local-only-ci-admin
+          MLFLOW_FLASK_SERVER_SECRET_KEY: local-only-ci-session-secret-for-validation
+          MLFLOW_DOMAIN: mlflow.example.test
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.mlflow.prod.yaml --profile ml config --quiet
+      - name: Build and start disposable API stack
+        run: |
+          docker compose build
+          docker compose up --no-build -d --wait --wait-timeout 240 nginx web-app app-updates app-publisher
+      - name: Test Flutter API through nginx
+        working-directory: server/src/backend
+        env:
+          MOBILE_GATEWAY_TEST_URL: http://127.0.0.1:8080
+        run: |
+          pipx install --force uv==0.12.19
+          uv run --locked pytest -q tests/test_mobile_gateway_integration.py
+      - uses: subosito/flutter-action@835556bdbcaad4a6dc140fd68af2662b10a53df4 # v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Run Flutter repositories against the same gateway
+        working-directory: app/src
+        env:
+          DVIZZH_TEST_GATEWAY: http://127.0.0.1:8080
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter test --no-pub test/core/network/mobile_gateway_test.dart
+      - if: failure()
+        run: docker compose ps --all
+      - if: always()
+        run: docker compose down --volumes --remove-orphans

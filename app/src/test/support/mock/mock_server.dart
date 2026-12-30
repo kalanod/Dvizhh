@@ -56,7 +56,8 @@ class MockServer {
     if (isFlutter &&
         path.length >= 2 &&
         path.first == 'events' &&
-        events[path[1]]?['participation_type'] == 'PRIVATE') {
+        events[path[1]]?['participation_type'] == 'PRIVATE' &&
+        !_isOrganizer(path[1], userId)) {
       return missing();
     }
     if (headers.containsKey('authorization') && userId == null) {
@@ -127,7 +128,9 @@ class MockServer {
         final kind = uri.queryParameters['kind'];
         final ids = events.keys.where((id) {
           final event = events[id]!;
-          if (isFlutter && event['participation_type'] == 'PRIVATE') {
+          if (isFlutter &&
+              event['participation_type'] == 'PRIVATE' &&
+              !_isOrganizer(id, userId)) {
             return false;
           }
           final status = _participation[id]?[uid];
@@ -142,23 +145,25 @@ class MockServer {
           };
         });
         final items = ids.map((id) => eventFor(id, uid)).toList();
-        return reply(resource == 'calendar' ? items : offsetPage(items, uri));
+        return reply(resource == 'calendar' ? items : personalPage(items, uri));
       case ('GET', ['users', final uid, 'favorites']) when uid == userId:
         final items = (_favorites[uid] ?? <String>{})
             .where(
               (id) =>
                   events.containsKey(id) &&
                   (!isFlutter ||
-                      events[id]!['participation_type'] != 'PRIVATE'),
+                      events[id]!['participation_type'] != 'PRIVATE' ||
+                      _isOrganizer(id, userId)),
             )
             .map((id) => eventFor(id, uid))
             .toList();
-        return reply(offsetPage(items, uri));
+        return reply(personalPage(items, uri));
       case ('PUT' || 'DELETE', ['users', final uid, 'favorites', final id])
           when uid == userId && events.containsKey(id):
         final favorites = _favorites.putIfAbsent(uid, () => {});
         if (method == 'PUT') {
           favorites.add(id);
+          _dismissed[uid]?.remove(id);
         } else {
           favorites.remove(id);
         }
@@ -168,6 +173,7 @@ class MockServer {
         final dismissed = _dismissed.putIfAbsent(uid, () => {});
         if (method == 'PUT') {
           dismissed.add(id);
+          _favorites[uid]?.remove(id);
         } else {
           dismissed.remove(id);
         }
@@ -188,6 +194,7 @@ class MockServer {
         data,
         events.keys
             .where((id) {
+              if (_isOrganizer(id, userId)) return true;
               if (_dismissed[userId]?.contains(id) == true) return false;
               final event = events[id]!;
               return switch (event['participation_type']) {
@@ -278,6 +285,19 @@ class MockServer {
         'read_at': null,
       });
     }
+  }
+
+  List<Json> personalPage(List<Json> events, Uri uri) {
+    if (uri.queryParameters['sort'] == 'start_desc') {
+      events.sort((left, right) {
+        final startsAt = DateTime.parse(right['starts_at'] as String)
+            .compareTo(DateTime.parse(left['starts_at'] as String));
+        return startsAt != 0
+            ? startsAt
+            : (left['id'] as String).compareTo(right['id'] as String);
+      });
+    }
+    return offsetPage(events, uri);
   }
 
   List<T> offsetPage<T>(List<T> items, Uri uri) => items

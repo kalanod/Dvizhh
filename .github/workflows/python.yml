@@ -1,0 +1,90 @@
+name: Python services
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: server/src
+    env:
+      UV_PYTHON: '3.12'
+      COMPOSE_PROJECT_NAME: python-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_ENV_FILES: .env.example
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install locked Python environments
+        run: |
+          pipx install --force uv==0.12.19
+          for service in backend auth-api recommendation-service; do
+            uv sync --directory "$service" --locked
+          done
+
+      - name: Build fixtures and verify repeatable database startup
+        run: |
+          # Both integration runners expect these local dvizh-* image names.
+          docker compose -p dvizh build postgres pgvector database-init minio
+          uv run --no-project python database-init/tests/test_startup.py
+
+      - name: Backend migrations, tests and Ruff with disposable PostGIS and MinIO
+        working-directory: server/src/backend
+        run: uv run --locked python tests/run_integration.py
+
+      - name: Prepare isolated databases and Redis for auth and recommendations
+        run: |
+          cat > "$RUNNER_TEMP/ci-db.yaml" <<'YAML'
+          services:
+            postgres:
+              image: dvizh-postgres
+              ports: ["127.0.0.1:15432:5432"]
+            pgvector:
+              image: dvizh-pgvector
+              ports: ["127.0.0.1:15433:5432"]
+            redis:
+              ports: ["127.0.0.1:16379:6379"]
+            database-init:
+              image: dvizh-database-init
+          YAML
+          export COMPOSE_FILE="compose.yaml:$RUNNER_TEMP/ci-db.yaml"
+          docker compose up --no-build -d --wait postgres pgvector redis
+          docker compose run --rm --no-deps database-init
+          docker compose exec -T postgres createdb -U dvizh_app auth_roles_test
+          DATABASE_URL=postgresql+asyncpg://dvizh_app:change-me@127.0.0.1:15432/dvizh_data \
+            uv run --directory backend --locked alembic upgrade head
+
+      - name: Auth migrations, tests and Ruff
+        working-directory: server/src/auth-api
+        env:
+          DATABASE_URL: postgresql+asyncpg://dvizh_app:change-me@127.0.0.1:15432/auth_roles_test
+        run: |
+          export TEST_DATABASE_URL="$DATABASE_URL"
+          uv run --locked alembic upgrade head
+          uv run --locked alembic check
+          uv run --locked ruff check src tests
+          uv run --locked pytest -q
+
+      - name: Recommendation protocol, tests and Ruff
+        working-directory: server/src/recommendation-service
+        env:
+          TEST_SOURCE_DATABASE_URL: postgresql://recsys_reader:change-me@127.0.0.1:15432/dvizh_data
+          TEST_SOURCE_ADMIN_DATABASE_URL: postgresql://dvizh_app:change-me@127.0.0.1:15432/dvizh_data
+          TEST_VECTOR_DATABASE_URL: postgresql://dvizh:change-me@127.0.0.1:15433/dvizh_vectors
+          TEST_REDIS_URL: redis://127.0.0.1:16379/0
+        run: |
+          uv run --locked python generate_proto.py --check
+          uv run --locked ruff check .
+          uv run --locked pytest -q
+
+      - name: Remove isolated databases and Redis
+        if: always()
+        run: docker compose down --volumes --remove-orphans

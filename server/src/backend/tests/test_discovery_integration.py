@@ -145,9 +145,12 @@ def test_bootstrap_nearest_uses_shared_visibility_filters_and_personal_exclusion
         assert result.nearest.event_id == matching
         assert result.nearest.point.latitude == 61
         assert result.nearest.point.longitude == 31
-        # Distance is exact, with stable ties, and excludes personally dismissed events.
-        await EventService(catalog.session).set_dismissed(matching, organizer, enabled=True)
-        assert (await service.bootstrap(request, organizer)).nearest is None
+        # Personal dismissals still exclude events for viewers other than the author.
+        viewer = await catalog.profile()
+        await EventService(catalog.session).set_dismissed(matching, viewer, enabled=True)
+        assert (await service.bootstrap(request, viewer)).nearest is None
+        await EventService(catalog.session).set_dismissed(unlisted, organizer, enabled=True)
+        assert (await service.bootstrap(request, organizer)).nearest.event_id == unlisted
         assert (await service.bootstrap(request.model_copy(update={
             "filters": request.filters.model_copy(update={"q": "#нет_такого"}),
         }), None)).nearest is None

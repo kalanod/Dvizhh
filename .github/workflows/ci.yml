@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  push:
+    branches: [main]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      flutter: ${{ steps.paths.outputs.flutter }}
+      server: ${{ steps.paths.outputs.server }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 .github/ci/scope.py
+
+  flutter:
+    needs: scope
+    if: needs.scope.outputs.flutter == 'true'
+    uses: ./.github/workflows/flutter.yml
+
+  server:
+    needs: scope
+    if: needs.scope.outputs.server == 'true'
+    uses: ./.github/workflows/server-checks.yml
+
+  required:
+    name: PR checks
+    if: always()
+    needs: [scope, flutter, server]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require success for every selected suite
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          jobs = json.loads(os.environ["RESULTS"])
+          if jobs["scope"]["result"] != "success":
+              raise SystemExit("Cannot determine required suites")
+          for suite in ("flutter", "server"):
+              selected = jobs["scope"]["outputs"][suite]
+              expected = {"true": "success", "false": "skipped"}[selected]
+              actual = jobs[suite]["result"]
+              if actual != expected:
+                  raise SystemExit(f"{suite}: expected {expected}, got {actual}")
+          PY
