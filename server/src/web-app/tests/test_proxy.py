@@ -1,4 +1,4 @@
-"""Build and test the isolated nginx -> web-app proxy routes."""
+"""Build and test the isolated web-app HTTP proxy on port 8002."""
 
 import http.client
 import json
@@ -30,13 +30,21 @@ class Upstream(BaseHTTPRequestHandler):
             "path": self.path,
             "port": self.server.server_port,
             "request_id": self.headers.get("X-Request-ID"),
+            "has_auth": "Authorization" in self.headers,
+            "has_cookie": "Cookie" in self.headers,
             "traceparent": self.headers.get("traceparent"),
         })
 
     def do_POST(self) -> None:
         size = len(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
         Upstream.posts += 1
-        self.respond({"bytes": size, "path": self.path})
+        self.respond({
+            "bytes": size,
+            "path": self.path,
+            "port": self.server.server_port,
+            "has_auth": "Authorization" in self.headers,
+            "has_cookie": "Cookie" in self.headers,
+        })
 
     def respond(self, value: dict) -> None:
         data = json.dumps(value).encode()
@@ -54,42 +62,35 @@ class ProxyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.containers = []
-        cls.images = []
         cls.network = "dvizh-proxy-test-" + uuid4().hex
-        cls.network_created = False
-        cls.addClassCleanup(cls.cleanup)
-        root = Path(__file__).resolve().parents[2]
-        cls.web_image = cls.network + "-web"
-        edge_image = cls.network + "-edge"
-        for name, context in ((cls.web_image, "web-app"), (edge_image, "nginx")):
-            print(f"Building isolated {context} test image...", flush=True)
-            docker("build", "--tag", name, str(root / context))
-            cls.images.append(name)
+        web_image = cls.network + "-web"
+        print("Building isolated web-app test image...", flush=True)
+        docker("build", "--tag", web_image, str(Path(__file__).resolve().parents[1]))
+        cls.addClassCleanup(subprocess.run, ["docker", "image", "rm", web_image], capture_output=True)
         docker("network", "create", cls.network)
-        cls.network_created = True
-        for alias, port in (("backend", 8000), ("auth-api", 8003)):
+        cls.addClassCleanup(cls.cleanup)
+        for alias, port in (
+            ("backend", 8000), ("auth-api", 8003), ("app-updates", 8004), ("app-publisher", 8005),
+        ):
             cls.start_upstream(alias, port)
-        cls.ports = []
-        for alias, image, port in (("web-app", cls.web_image, 8002), ("edge", edge_image, 80)):
-            name = cls.start(
-                alias, image,
-                ["--env", "MEDIA_MAX_MIB=1", "--publish", f"127.0.0.1::{port}"], [],
-            )
-            mapping = docker("port", name, f"{port}/tcp")
-            if not mapping.startswith("127.0.0.1:") or "\n" in mapping:
-                raise RuntimeError(f"Unexpected test port mapping: {mapping}")
-            cls.ports.append(int(mapping.rsplit(":", 1)[1]))
-        for port in cls.ports:
-            for _attempt in range(75):
-                try:
-                    status, _body = cls.request(port, "GET", "/api/health")
-                    if status == 200:
-                        break
-                except OSError:
-                    pass
-                time.sleep(0.2)
-            else:
-                raise RuntimeError("Isolated proxy chain did not become ready")
+        name = cls.start(
+            "web-app", web_image,
+            ["--env", "MEDIA_MAX_MIB=1", "--publish", "127.0.0.1::8002"], [],
+        )
+        mapping = docker("port", name, "8002/tcp")
+        if not mapping.startswith("127.0.0.1:") or "\n" in mapping:
+            raise RuntimeError(f"Unexpected test port mapping: {mapping}")
+        cls.port = int(mapping.rsplit(":", 1)[1])
+        for _attempt in range(75):
+            try:
+                status, _body = cls.request("GET", "/api/health")
+                if status == 200:
+                    break
+            except OSError:
+                pass
+            time.sleep(0.2)
+        else:
+            raise RuntimeError("Isolated web-app proxy did not become ready")
 
     @classmethod
     def start_upstream(cls, alias: str, port: int, *, suffix: str = "") -> str:
@@ -106,7 +107,7 @@ class ProxyTests(unittest.TestCase):
     ) -> str:
         name = cls.network + "-" + alias + suffix
         docker(
-            "run", "--detach", "--rm", "--pull", "never", "--name", name,
+            "run", "--detach", "--rm", "--name", name,
             "--network", cls.network, "--network-alias", alias, *options, image, *command,
         )
         cls.containers.append(name)
@@ -116,16 +117,13 @@ class ProxyTests(unittest.TestCase):
     def cleanup(cls) -> None:
         for name in reversed(cls.containers):
             subprocess.run(["docker", "stop", name], capture_output=True)
-        if cls.network_created:
-            subprocess.run(["docker", "network", "rm", cls.network], capture_output=True)
-        for image in cls.images:
-            subprocess.run(["docker", "image", "rm", image], capture_output=True)
+        subprocess.run(["docker", "network", "rm", cls.network], capture_output=True)
 
-    @staticmethod
+    @classmethod
     def request(
-        port: int, method: str, path: str, body=None, headers=None, *, chunked=False, timeout=10,
+        cls, method: str, path: str, body=None, headers=None, *, chunked=False, timeout=10,
     ):
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+        connection = http.client.HTTPConnection("127.0.0.1", cls.port, timeout=timeout)
         try:
             connection.request(method, path, body, headers or {}, encode_chunked=chunked)
             response = connection.getresponse()
@@ -133,33 +131,24 @@ class ProxyTests(unittest.TestCase):
         finally:
             connection.close()
 
-    def posts(self, port: int) -> int:
-        status, body = self.request(port, "GET", "/api/received")
+    def posts(self) -> int:
+        status, body = self.request("GET", "/api/received")
         self.assertEqual(status, 200)
         return json.loads(body)["posts"]
 
     def test_upstreams_recover_after_address_changes(self) -> None:
-        edge = self.ports[1]
         cases = (
             ("backend", "/api/health", 8000),
             ("auth-api", "/api/auth/probe", 8003),
-            ("web-app", "/health", None),
+            ("app-updates", "/updates/v1/check", 8004),
         )
         for alias, path, upstream_port in cases:
             with self.subTest(alias=alias):
                 original = self.network + "-" + alias
-                self.assertEqual(self.request(edge, "GET", path)[0], 200)
+                self.assertEqual(self.request("GET", path)[0], 200)
 
                 # Keep the original container attached until the replacement has its own IP.
-                if upstream_port is None:
-                    replacement = self.start(
-                        alias, self.web_image, ["--env", "MEDIA_MAX_MIB=1"], [],
-                        suffix="-replacement",
-                    )
-                else:
-                    replacement = self.start_upstream(
-                        alias, upstream_port, suffix="-replacement",
-                    )
+                replacement = self.start_upstream(alias, upstream_port, suffix="-replacement")
                 ip_format = "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}"
                 self.assertNotEqual(
                     docker("inspect", "--format", ip_format, original),
@@ -169,36 +158,34 @@ class ProxyTests(unittest.TestCase):
                 deadline = time.monotonic() + 20
                 while time.monotonic() < deadline:
                     try:
-                        status, body = self.request(edge, "GET", path, timeout=2)
+                        status, body = self.request("GET", path, timeout=2)
                     except (TimeoutError, http.client.RemoteDisconnected):
                         status = None
                     if status == 200:
-                        if upstream_port is not None:
-                            self.assertEqual(json.loads(body)["port"], upstream_port)
+                        self.assertEqual(json.loads(body)["port"], upstream_port)
                         break
                     time.sleep(0.25)
                 else:
                     self.fail(f"{alias} did not recover through the running nginx")
 
     def test_spa_routes_health_and_missing_assets(self) -> None:
-        for port in self.ports:
-            with self.subTest(port=port):
-                status, index = self.request(port, "GET", "/")
-                self.assertEqual(status, 200)
-                self.assertIn(b'id="root"', index)
-                self.assertEqual(self.request(port, "GET", "/events/example"), (200, index))
-                self.assertEqual(self.request(port, "GET", "/health")[0], 200)
-                self.assertEqual(self.request(port, "GET", "/assets/missing.js")[0], 404)
+        status, index = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn(b'id="root"', index)
+        self.assertEqual(self.request("GET", "/events/example"), (200, index))
+        self.assertEqual(self.request("GET", "/health")[0], 200)
+        self.assertEqual(self.request("GET", "/assets/missing.js")[0], 404)
 
     def test_exact_limit_and_actor_query_reach_backend(self) -> None:
-        for port in self.ports:
-            with self.subTest(port=port):
-                path = "/api/media?user_id=owner&filename=image.png"
-                status, body = self.request(port, "POST", path, b"x" * (1024 * 1024))
-                self.assertEqual(status, 200)
-                self.assertEqual(json.loads(body), {"bytes": 1024 * 1024, "path": path})
-                path = "/api/events/event?actor_id=owner&viewer_id=owner"
-                self.assertEqual(json.loads(self.request(port, "GET", path)[1])["path"], path)
+        path = "/api/media?user_id=owner&filename=image.png"
+        status, body = self.request("POST", path, b"x" * (1024 * 1024))
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["bytes"], 1024 * 1024)
+        self.assertEqual(result["path"], path)
+        self.assertEqual(result["port"], 8000)
+        path = "/api/events/event?actor_id=owner&viewer_id=owner"
+        self.assertEqual(json.loads(self.request("GET", path)[1])["path"], path)
 
     def test_auth_proxy_routes_and_propagates_request_id(self) -> None:
         request_id = uuid4().hex
@@ -207,48 +194,64 @@ class ProxyTests(unittest.TestCase):
             "X-Request-ID": request_id,
             "traceparent": f"00-{uuid4().hex}-{uuid4().hex[:16]}-01",
         }
-        for port in self.ports:
-            with self.subTest(port=port):
-                status, body = self.request(port, "GET", path, headers=headers)
-                self.assertEqual(status, 200)
-                result = json.loads(body)
-                self.assertEqual(result["path"], path)
-                self.assertEqual(result["port"], 8003)
-                self.assertIsNone(result["traceparent"])
-                self.assertRegex(result["request_id"], r"^[0-9a-f]{32}$")
-                if port == self.ports[0]:
-                    self.assertEqual(result["request_id"], request_id)
-                else:
-                    self.assertNotEqual(result["request_id"], request_id)
+        status, body = self.request("GET", path, headers=headers)
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["path"], path)
+        self.assertEqual(result["port"], 8003)
+        self.assertIsNone(result["traceparent"])
+        self.assertRegex(result["request_id"], r"^[0-9a-f]{32}$")
+        self.assertEqual(result["request_id"], request_id)
+        for headers in ({}, {"X-Request-ID": "invalid"}):
+            status, body = self.request("GET", path, headers=headers)
+            self.assertEqual(status, 200)
+            self.assertRegex(json.loads(body)["request_id"], r"^[0-9a-f]{32}$")
+
+    def test_update_downloads_and_publish_are_separate(self) -> None:
+        headers = {"Authorization": "Bearer test", "Cookie": "example=test"}
+        for path in ("/updates/v1/check", "/updates/android/123.apk"):
+            status, body = self.request("GET", path, headers=headers)
+            self.assertEqual(status, 200)
+            result = json.loads(body)
+            self.assertEqual(result["port"], 8004)
+            self.assertEqual(result["path"], path)
+            self.assertFalse(result["has_auth"])
+            self.assertFalse(result["has_cookie"])
+            self.assertEqual(self.request("POST", path)[0], 403)
+
+        publish = "/updates/v1/publish"
+        self.assertEqual(self.request("GET", publish)[0], 403)
+        status, body = self.request("POST", publish, b"release", headers)
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["port"], 8005)
+        self.assertEqual(result["path"], publish)
+        self.assertTrue(result["has_auth"])
+        self.assertFalse(result["has_cookie"])
 
     def test_declared_overflow_never_reaches_backend(self) -> None:
-        for port in self.ports:
-            with self.subTest(port=port):
-                before = self.posts(port)
-                status, _body = self.request(port, "POST", "/api/media", b"x" * (1024 * 1024 + 1))
-                self.assertEqual(status, 413)
-                self.assertEqual(self.posts(port), before)
+        before = self.posts()
+        status, _body = self.request("POST", "/api/media", b"x" * (1024 * 1024 + 1))
+        self.assertEqual(status, 413)
+        self.assertEqual(self.posts(), before)
 
     def test_chunked_overflow_never_reaches_backend(self) -> None:
-        for port in self.ports:
-            with self.subTest(port=port):
-                before = self.posts(port)
-                status, _body = self.request(
-                    port, "POST", "/api/media", [b"x" * 524288, b"x" * 524289], chunked=True
-                )
-                self.assertEqual(status, 413)
-                self.assertEqual(self.posts(port), before)
+        before = self.posts()
+        status, _body = self.request(
+            "POST", "/api/media", [b"x" * 524288, b"x" * 524289], chunked=True
+        )
+        self.assertEqual(status, 413)
+        self.assertEqual(self.posts(), before)
 
     def test_invalid_content_length_never_reaches_backend(self) -> None:
-        for port in self.ports:
-            for length in ("-1", "bad"):
-                with self.subTest(port=port, length=length):
-                    before = self.posts(port)
-                    status, _body = self.request(
-                        port, "POST", "/api/media", b"x", {"Content-Length": length}
-                    )
-                    self.assertEqual(status, 400)
-                    self.assertEqual(self.posts(port), before)
+        for length in ("-1", "bad"):
+            with self.subTest(length=length):
+                before = self.posts()
+                status, _body = self.request(
+                    "POST", "/api/media", b"x", {"Content-Length": length}
+                )
+                self.assertEqual(status, 400)
+                self.assertEqual(self.posts(), before)
 
 
 if __name__ == "__main__":

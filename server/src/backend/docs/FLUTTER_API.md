@@ -12,7 +12,7 @@ Flutter и веб используют один сервер и одни про�
 
 Flutter запускается с `--dart-define-from-file=config/android-local.json`
 или `--dart-define-from-file=config/live.json`. Из Docker наружу запросы
-принимает `nginx`. Прокси `web-app` направляет `/api/auth/*` в `auth-api`,
+принимает `web-app`. Он направляет `/api/auth/*` в `auth-api`,
 остальные `/api/*` в `backend`. Порты контейнеров в приложении не нужны.
 
 ## OpenAPI

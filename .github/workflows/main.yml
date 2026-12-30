@@ -1,0 +1,61 @@
+name: Main
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Serialize complete pushes, including their checks. Never cancel a deployment in progress.
+concurrency:
+  group: release-main
+  queue: max
+
+jobs:
+  checks:
+    if: github.repository == 'kalanod/Dvizhh' && !github.event.deleted
+    uses: ./.github/workflows/ci.yml
+
+  versions:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      app: ${{ steps.plan.outputs.app }}
+      server: ${{ steps.plan.outputs.server }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/ci/auto_release.py
+
+  server:
+    needs: versions
+    if: needs.versions.outputs.server != ''
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/server.yml
+    with:
+      tag: ${{ needs.versions.outputs.server }}
+
+  android:
+    needs: [versions, server]
+    if: >-
+      !cancelled() && needs.versions.result == 'success' && needs.versions.outputs.app != '' &&
+      (needs.server.result == 'success' ||
+      (needs.versions.outputs.server == '' && needs.server.result == 'skipped'))
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android.yml
+    with:
+      tag: ${{ needs.versions.outputs.app }}
+    secrets:
+      MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}

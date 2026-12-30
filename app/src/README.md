@@ -16,7 +16,7 @@ flutter run -d <device-id> --dart-define-from-file=config/live.json --dart-defin
 
 ## Обновления Android
 
-Тег `app-vX.Y.Z` запускает выпуск через GitHub Actions. Для APK тестировщиков используйте [инструкцию по подписи и публикации](../../server/src/app-updates/README.md).
+GitHub Actions выпускает Android после merge изменений приложения в `main`. Для ручного выпуска доступен тег `app-vX.Y.Z`. Для APK тестировщиков используйте [инструкцию по подписи и публикации](../../server/src/app-updates/README.md).
 Вариант по умолчанию — `direct`. Установка пакетов доступна только в `directRelease`.
 
 ## Конфигурация API

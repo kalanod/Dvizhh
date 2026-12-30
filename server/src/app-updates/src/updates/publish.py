@@ -1,4 +1,4 @@
-"""Private HTTPS publisher. nginx streams one JSON line, LF, and the signed APK."""
+"""Authenticated publisher. web-app streams one JSON line, LF, and the signed APK."""
 
 import fcntl
 import hashlib
@@ -111,7 +111,7 @@ def publish(release: Release, file: BinaryIO) -> Release:
             content_type="application/vnd.android.package-archive",
         )
     # Verify the exact bytes through the download route before changing policy.
-    with urllib.request.urlopen(f"http://nginx/updates/{key}", timeout=30) as data:
+    with urllib.request.urlopen(f"http://web-app:8002/updates/{key}", timeout=30) as data:
         if (
             int(data.headers.get("Content-Length", "0")) != release.size_bytes
             or hashlib.file_digest(data, "sha256").hexdigest() != release.sha256

@@ -82,15 +82,13 @@ curl.exe --noproxy localhost,127.0.0.1 -X POST "http://localhost:8080/api/media?
 
 | Переменная | По умолчанию | Назначение |
 | --- | --- | --- |
-| MEDIA_MAX_MIB | 10 | Размер тела загрузки; общий для nginx, web-app и backend |
+| MEDIA_MAX_MIB | 10 | Размер тела загрузки; общий для web-app и backend |
 | MEDIA_MAX_PIXELS | 25000000 | Ограничение числа пикселей до декодирования |
 | MINIO_SECURE | false | TLS между backend и MinIO |
 | MINIO_TIMEOUT_SECONDS | 10 | Таймаут подключения/чтения SDK |
 
 Публичные ограничения: `GET /api/media/config`. В ответе нет секретов.
-Nginx использует официальный envsubst-шаблон; переменная задаётся через Compose.
-В web-app React-сборку раздаёт nginx; его envsubst-шаблон использует тот же лимит.
-Оба nginx ограничивают обычные и chunked-загрузки до передачи тела в backend.
+В web-app nginx получает лимит через envsubst из Compose и ограничивает обычные и chunked-загрузки до передачи тела в backend.
 SDK MinIO и обработка изображений выполняются вне ASGI event loop.
 
 Метаданные и READY-статус фиксируются только после успешной записи объекта. Откат
@@ -171,14 +169,14 @@ HTTP-сценарии personal и media, их совместную работу 
 Проверки React-клиента: `cd web-app; npm ci; npm test; npm run lint; npm run build`.
 Прокси проверяется отдельно из `server/src`: `python web-app/tests/test_proxy.py`.
 Нужны Python 3.12+, Docker и локальный образ `python:3.12-slim`. Скрипт собирает
-тестовые образы nginx/web-app, поднимает отдельную сеть и backend-заглушку,
-проверяет маршруты SPA, передачу query-параметров и лимиты тела на обоих прокси.
+тестовый образ web-app, поднимает отдельную сеть и backend-заглушку,
+проверяет маршруты SPA, передачу query-параметров и лимиты тела.
 После проверки удаляет только свои контейнеры, сеть и теги образов.
 
 После объединения веток из `server/src`:
 
 ```powershell
-docker compose up -d --build --no-deps backend web-app nginx
+docker compose up -d --build --no-deps backend web-app
 ```
 
 Карточки во всех личных списках и приглашениях включают обложку вместе с personal_state.

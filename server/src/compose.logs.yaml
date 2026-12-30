@@ -2,10 +2,6 @@ x-monitoring-logging: &monitoring-logging
   driver: local
 
 services:
-  nginx:
-    environment:
-      NGINX_OTEL_TRACE: "on"
-
   web-app:
     environment:
       NGINX_OTEL_TRACE: "on"

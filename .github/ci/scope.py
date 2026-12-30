@@ -37,7 +37,7 @@ def suites(paths: list[str]) -> tuple[bool, bool]:
                     "server/src/backend/",
                     "server/src/auth-api/",
                     "server/src/app-updates/",
-                    "server/src/nginx/",
+                    "server/src/compose.yaml",
                     "server/src/web-app/nginx.conf",
                 )
             ):

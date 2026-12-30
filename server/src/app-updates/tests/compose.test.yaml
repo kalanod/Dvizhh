@@ -3,11 +3,8 @@ services:
     ports: !override []
     volumes: !override
       - test-data:/data
-  nginx:
+  web-app:
     ports: !override
-      - "127.0.0.1::80"
-      - "127.0.0.1::443"
-    volumes: !override
-      - ${TEST_UPDATE_CERTS:?}:/etc/nginx/certs:ro
+      - "127.0.0.1::8002"
 volumes:
   test-data:

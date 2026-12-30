@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test release metadata
-        run: python3 -m unittest discover -s .github/ci
+        run: python3 -m unittest discover -s .github/ci -p 'test_android_release.py'
       - uses: subosito/flutter-action@835556bdbcaad4a6dc140fd68af2662b10a53df4 # v2
         with:
           flutter-version: '3.50.1'

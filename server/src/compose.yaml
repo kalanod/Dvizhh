@@ -6,25 +6,6 @@ x-service-logging: &service-logging
     mode: non-blocking
 
 services:
-  nginx:
-    build:
-      context: ./nginx
-    logging: *service-logging
-    environment:
-      MEDIA_MAX_MIB: ${MEDIA_MAX_MIB:-10}
-    ports:
-      - "${NGINX_PORT:-8080}:80"
-      - "${NGINX_HTTPS_PORT:-8021}:443"
-    volumes:
-      - ./certs:/etc/nginx/certs:ro
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-      start_period: 10s
-    restart: unless-stopped
-
   app-updates-init:
     build:
       context: ./minio-init
@@ -77,6 +58,8 @@ services:
   web-app:
     build:
       context: ./web-app
+    ports:
+      - "${APP_BIND_HOST:-0.0.0.0}:${APP_PORT:-8080}:8002"
     logging: *service-logging
     environment:
       MEDIA_MAX_MIB: ${MEDIA_MAX_MIB:-10}

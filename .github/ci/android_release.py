@@ -46,7 +46,7 @@ def metadata(tag: str, message: str, api_version: str) -> dict:
 
 
 def main() -> None:
-    tag = os.environ["GITHUB_REF_NAME"]
+    tag = os.environ["RELEASE_TAG"]
     ref = f"refs/tags/{tag}"
     revision = subprocess.check_output(
         ["git", "rev-parse", f"{ref}^{{commit}}"], text=True

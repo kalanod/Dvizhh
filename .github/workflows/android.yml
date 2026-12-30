@@ -1,19 +1,40 @@
 name: Android
 
 on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      MAPKIT_API_KEY:
+        required: true
+      # Supplied by android-beta on the signing job, never passed by main.
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      APP_PUBLISH_TOKEN:
+        required: false
   push:
     tags: ['app-v*']
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: read
 
 jobs:
   check:
-    if: ${{ !github.event.deleted }}
+    if: github.ref_type == 'tag' && !github.event.deleted
     uses: ./.github/workflows/flutter.yml
 
   build:
-    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    if: >-
+      !cancelled() && github.event_name == 'push' && !github.event.deleted &&
+      (needs.check.result == 'success' ||
+      (github.ref == 'refs/heads/main' && inputs.tag != '' && needs.check.result == 'skipped'))
     needs: check
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -56,6 +77,7 @@ jobs:
 
   publish:
     needs: build
+    if: "!cancelled() && needs.build.result == 'success'"
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: android-beta
@@ -77,7 +99,7 @@ jobs:
           echo "$tools" >> "$GITHUB_PATH"
           version=$(jq -er '.version' release.json)
           build=$(jq -er '.latest_build' release.json)
-          test "app-v$version" = "$GITHUB_REF_NAME"
+          test "app-v$version" = "$RELEASE_TAG"
           "$tools/aapt" dump badging unsigned.apk > badging.txt
           grep -F "package: name='app.dvizzh.dvizzh_app' versionCode='$build' versionName='$version'" badging.txt
           grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' badging.txt
@@ -122,7 +144,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
-              --title "Android $GITHUB_REF_NAME" --notes-file notes.md --prerelease
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --verify-tag --repo "$GITHUB_REPOSITORY" \
+              --title "Android $RELEASE_TAG" --notes-file notes.md --prerelease
           fi

@@ -1,13 +1,10 @@
-"""Exercise HTTPS publishing through isolated nginx, MinIO and update services."""
+"""Exercise update delivery through the isolated web app, publisher and MinIO."""
 
 import hashlib
 import json
 import os
 import secrets
-import shutil
-import ssl
 import subprocess
-import tempfile
 import time
 import unittest
 import urllib.error
@@ -40,48 +37,20 @@ class DeliveryTest(unittest.TestCase):
 
     def setUp(self):
         self.project = "updates-test-" + uuid4().hex[:12]
-        certs = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        openssl = shutil.which("openssl") or "C:/Program Files/Git/usr/bin/openssl.exe"
-        subprocess.run(
-            [
-                openssl,
-                "req",
-                "-x509",
-                "-nodes",
-                "-newkey",
-                "rsa:2048",
-                "-days",
-                "1",
-                "-subj",
-                "/CN=127.0.0.1",
-                "-addext",
-                "subjectAltName=IP:127.0.0.1",
-                "-keyout",
-                "certificate.key",
-                "-out",
-                "certificate.crt",
-            ],
-            cwd=certs,
-            check=True,
-            capture_output=True,
-        )
-        shutil.copyfile(certs / "certificate.crt", certs / "certificate_ca.crt")
-        context = ssl.create_default_context(cafile=str(certs / "certificate.crt"))
-        self.opener = urllib.request.build_opener(
-            urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=context)
-        )
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self.token = secrets.token_hex(32)
-        self.env = os.environ | {
-            "APP_PUBLISH_TOKEN": self.token,
-            "TEST_UPDATE_CERTS": certs.as_posix(),
-        }
+        self.env = os.environ | {"APP_PUBLISH_TOKEN": self.token}
         self.addCleanup(self.compose, "down", "--volumes", "--timeout", "3")
-        self.compose("build", "minio", "app-updates-init", "nginx", "app-publisher", "app-updates")
+        self.compose(
+            "build", "minio", "app-updates-init", "web-app", "app-publisher", "app-updates"
+        )
         self.compose("up", "-d", "--wait", "app-updates", "app-publisher")
         self.compose("run", "--rm", "--no-deps", "-T", "app-updates-init")
-        self.compose("up", "-d", "nginx")
-        self.base = "https://" + self.compose("port", "nginx", "443").decode().strip()
-        self.http = "http://" + self.compose("port", "nginx", "80").decode().strip()
+        # Exercise the distribution routes without starting the main API stack.
+        self.compose("up", "-d", "--no-deps", "--wait", "web-app")
+        address = self.compose("port", "web-app", "8002").decode().strip()
+        self.assertTrue(address.startswith("127.0.0.1:"))
+        self.base = "http://" + address
         self.check = self.base + "/updates/v1/check"
         for attempt in range(25):
             try:
@@ -93,7 +62,7 @@ class DeliveryTest(unittest.TestCase):
                     raise
                 time.sleep(1)
 
-    def publish(self, build, content, *, status=200, token=None, base=None, **fields):
+    def publish(self, build, content, *, status=200, token=None, **fields):
         meta = {
             "version": "0.2.0",
             "latest_build": build,
@@ -103,7 +72,7 @@ class DeliveryTest(unittest.TestCase):
             **fields,
         }
         request = urllib.request.Request(
-            (base or self.base) + "/updates/v1/publish",
+            self.base + "/updates/v1/publish",
             data=json.dumps(meta).encode() + b"\n" + content,
             headers={
                 "Content-Type": "application/octet-stream",
@@ -121,19 +90,28 @@ class DeliveryTest(unittest.TestCase):
                     error.close()
                     time.sleep(1)
                     continue
-                self.assertEqual(error.code, status, error.read())
+                with error:
+                    self.assertEqual(error.code, status, error.read())
                 return
 
     def test_delivery(self):
         payload = b"fixture" * 1000000  # exercise multipart storage
-        self.publish(3, b"test", base=self.http, status=403)
+        with self.assertRaises(urllib.error.HTTPError) as forbidden:
+            self.opener.open(self.check, data=b"test", timeout=3)
+        with forbidden.exception as response:
+            self.assertEqual(response.code, 403)
+        with self.assertRaises(urllib.error.HTTPError) as forbidden:
+            self.opener.open(self.base + "/updates/v1/publish", timeout=3)
+        with forbidden.exception as response:
+            self.assertEqual(response.code, 403)
         self.publish(3, b"test", token="invalid", status=401)
         self.publish(3, b"test", size_bytes=5, status=422)
         self.publish(3, b"test", minimum_build=4, status=422)
         self.publish(3, b"test", sha256="0" * 64, status=422)
         with self.assertRaises(urllib.error.HTTPError) as missing:
             self.opener.open(self.base + "/updates/android/3.apk", timeout=3)
-        self.assertEqual(missing.exception.code, 404)
+        with missing.exception as response:
+            self.assertEqual(response.code, 404)
         first = self.publish(3, payload)
         self.assertEqual(first["minimum_build"], 1)
         self.assertEqual(first["api_version"], 1)
