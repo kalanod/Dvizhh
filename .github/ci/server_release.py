@@ -1,6 +1,7 @@
 """Build the same Compose services used in development and freeze their registry digests."""
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -79,6 +80,27 @@ def digest(image):
     return matches.pop()
 
 
+def push_image(image):
+    try:
+        result = subprocess.run(
+            ["docker", "push", image], check=True, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+    except subprocess.CalledProcessError as error:
+        output = error.stdout or ""
+        print(output, flush=True)
+        if os.getenv("GITHUB_OUTPUT"):
+            statuses = re.findall(
+                r"(?m)^([a-f0-9]{12}): (Pushed|Layer already exists|Mounted from [a-z0-9._/-]+)$",
+                output,
+            )
+            with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as out:
+                print(f"failed_image={image}", file=out)
+                print(f"layers={json.dumps(dict(statuses))}", file=out)
+        raise
+    print(result.stdout, flush=True)
+
+
 def publish(config, images, directory):
     override = directory / "images.json"
     override.write_text(json.dumps({"services": images}))
@@ -100,8 +122,10 @@ def publish(config, images, directory):
     for spec in config["services"].values():
         image = spec["image"]
         if image not in pinned:
-            push = image.startswith(REGISTRY + "/")
-            subprocess.run(["docker", "push" if push else "pull", image], check=True)
+            if image.startswith(REGISTRY + "/"):
+                push_image(image)
+            else:
+                subprocess.run(["docker", "pull", image], check=True)
             pinned[image] = digest(image)
         spec["image"] = pinned[image]
 
