@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../design_system/action_button.dart';
 import '../../auth/presentation/session_provider.dart';
-import '../../calendar/presentation/calendar_screen.dart';
+import '../../calendar/presentation/calendar_providers.dart';
 import '../../my_events/domain/my_events_repository.dart';
 import '../../my_events/presentation/my_events_providers.dart';
 import '../domain/event.dart';
 import '../domain/participation_type.dart';
+import 'event_editor_providers.dart';
 import 'event_providers.dart';
 
 class ParticipationActions extends ConsumerWidget {
@@ -35,12 +35,7 @@ class ParticipationActions extends ConsumerWidget {
         event.status == 'PUBLISHED' && account?.id != event.organizerId;
 
     Future<void> changeParticipation({required bool leave}) async {
-      var viewer = ref.read(sessionProvider).value;
-      if (viewer == null) {
-        final signedIn = await context.pushNamed<bool>('login');
-        if (!context.mounted || signedIn != true) return;
-        viewer = ref.read(sessionProvider).value;
-      }
+      final viewer = ref.read(sessionProvider).value;
       if (viewer == null || viewer.id == event.organizerId) return;
       final repository = ref.read(eventRepositoryProvider);
       if (leave) {
@@ -50,6 +45,7 @@ class ParticipationActions extends ConsumerWidget {
       }
       if (!context.mounted) return;
       ref.invalidate(eventDetailProvider(event.id));
+      ref.invalidate(eventParticipantsProvider(event.id));
       ref.invalidate(calendarProvider(viewer.id));
       ref.invalidate(
         personalEventsProvider((
@@ -69,21 +65,6 @@ class ParticipationActions extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        Row(
-          spacing: 10,
-          children: [
-            Icon(
-              Icons.people_outline_rounded,
-              size: 19,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            Expanded(
-              child: Text(
-                'Участников: ${event.participantsCount}${event.capacity == null ? '' : ' / ${event.capacity}'}',
-              ),
-            ),
-          ],
-        ),
         if (option != null) ...[
           Text(option.name, style: Theme.of(context).textTheme.titleSmall),
           Text(option.description),

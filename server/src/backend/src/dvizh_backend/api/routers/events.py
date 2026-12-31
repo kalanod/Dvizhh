@@ -14,6 +14,7 @@ from dvizh_backend.api.dependencies import (
 )
 from dvizh_backend.api.schemas.event import (
     CreateEventDTO,
+    EventDetailDTO,
     EventDTO,
     EventSort,
     JoinEventDTO,
@@ -172,7 +173,7 @@ async def get_event(
     actor: OptionalActorDep,
     response: Response,
     viewer_id: uuid.UUID | None = None,
-) -> EventDTO:
+) -> EventDetailDTO:
     check_viewer_filters(actor, viewer_id, None)
     response.headers["Cache-Control"] = "private, no-store"
     return await events.get_event(event_id, viewer_id=actor)

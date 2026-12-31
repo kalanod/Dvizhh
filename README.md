@@ -6,16 +6,23 @@
 
 Серверный стек и Compose находятся в `server/src`. Инструкции для Flutter находятся в [app/src](app/src/README.md).
 
-Запуск серверного стека из корня репозитория:
+Для первого локального запуска перейдите в каталог сервера и создайте файл настроек, если его ещё нет.
 
 ```shell
 cd server/src
-docker compose up --build
+cp -n .env.example .env_local
+docker compose --env-file .env_local up --build
 ```
+
+В PowerShell для первого копирования используйте `if (!(Test-Path .env_local)) { Copy-Item .env.example .env_local }`.
+Для перехода со старого локального `.env` перенесите свои настройки в `.env_local` по новому шаблону.
+Сохраните `COMPOSE_PROFILES=local-db,local-s3`. SeaweedFS использует отдельный том.
+Если нужны старые файлы, сначала [перенесите объекты](server/deploy/README.md#storage).
+Указывайте `--env-file .env_local` и для остальных команд, например `docker compose --env-file .env_local down`.
 
 Сайт: **http://localhost:8080**. 
 
-Для карты места события и подсказок адреса заполните ключи Яндекса в `server/src/.env`:
+Для карты места события и подсказок адреса заполните ключи Яндекса в `server/src/.env_local`:
 [подключение Яндекс Карт](server/src/web-app/docs/yandex-maps.md). Дальше используется та же команда запуска.
 
 API изображений, черновиков и уведомлений: [MEDIA_LIFECYCLE_API.md](server/src/backend/docs/MEDIA_LIFECYCLE_API.md).
@@ -42,9 +49,9 @@ API изображений, черновиков и уведомлений: [MED
 - [recommendation-service](server/src/recommendation-service/docs/README.md) — отдельный gRPC-сервис рекомендаций;
 - `postgres` — основная реляционная база;
 - `pgvector` — отдельный PostgreSQL с расширением pgvector;
-- `database-init` — подготовка роли рекомендаций и схемы pgvector перед запуском API;
-- `minio` — S3-совместимое файловое хранилище;
-- `minio-init` — одноразовый контейнер для создания bucket в MinIO.
+- `database-init` — подготовка баз, ролей, прав, PostGIS и pgvector;
+- `s3-init` — создание бакетов, пользователей IAM, политик и ключей доступа для сервисов;
+- `seaweed` — локальное S3-хранилище SeaweedFS с отдельными бакетами медиа, обновлений и MLflow.
 
 ## Структура
 
@@ -55,8 +62,7 @@ API изображений, черновиков и уведомлений: [MED
 auth-api/
 backend/
 database-init/
-minio/
-minio-init/
+seaweed/
 app-updates/
 pgvector/
 postgres/
@@ -129,7 +135,7 @@ Docker-образ `web-app` собирается в два этапа: на Node
 
 Compose публикует порт 8002 контейнера web-app на `APP_BIND_HOST:APP_PORT`
 (по умолчанию `0.0.0.0:8080`). Чтобы открыть сайт в локальной сети,
-используйте адрес хоста и опубликованный порт. Настройки задаются в server/src/.env.
+используйте адрес хоста и опубликованный порт. Локальные настройки задаются в `server/src/.env_local`.
 
 Для публичного доступа направьте HTTPS с внешнего прокси на этот HTTP-вход.
 Сохраняйте Host, передавайте X-Forwarded-Proto и разрешите тело до 513 МиБ

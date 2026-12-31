@@ -212,6 +212,10 @@ class EventDTO(BaseModel):
     )
 
 
+class EventDetailDTO(EventDTO):
+    co_organizers: list[UserSummaryDTO] = Field(default_factory=list)
+
+
 class JoinEventDTO(BaseModel):
     user_id: UUID = Field(description="Идентификатор пользователя, который хочет пойти.")
 

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 from secrets import token_urlsafe
 from typing import Literal
 
@@ -12,12 +13,13 @@ class Settings(BaseSettings):
     # Если False, приложение стартует и без БД — удобно, чтобы локально открыть Swagger.
     require_database: bool = False
     vector_database_url: str = "postgresql+asyncpg://dvizh:change-me@localhost:5433/dvizh_vectors"
-    minio_endpoint: str = "localhost:9000"
-    minio_access_key: str = "dvizh"
-    minio_secret_key: str = "change-me-please"
-    minio_bucket: str = "media"
-    minio_secure: bool = False
-    minio_timeout_seconds: float = Field(10, gt=0, le=120)
+    s3_endpoint: str = "localhost:8333"
+    s3_credentials_dir: Path | None = None
+    s3_access_key: str = ""
+    s3_secret_key: str = Field("", repr=False)
+    s3_bucket: str = "media"
+    s3_secure: bool = False
+    s3_timeout_seconds: float = Field(10, gt=0, le=120)
     media_max_mib: int = Field(10, ge=1, le=128)
     media_max_pixels: int = Field(25_000_000, ge=1, le=100_000_000)
     recommendation_url: str = "http://recommendation-service:8001"

@@ -7,9 +7,8 @@ import '../../../design_system/app_segmented_control.dart';
 import '../../../design_system/app_date.dart';
 import '../../../design_system/async_content.dart';
 import '../../../design_system/page_controls.dart';
-import '../../auth/presentation/auth_screen.dart';
 import '../../auth/presentation/session_provider.dart';
-import '../../calendar/presentation/calendar_screen.dart';
+import '../../calendar/presentation/calendar_providers.dart';
 import '../../events/presentation/event_providers.dart';
 import '../../my_events/domain/my_events_repository.dart';
 import '../../my_events/presentation/my_events_providers.dart';
@@ -25,9 +24,7 @@ class InboxScreen extends ConsumerWidget {
       value: ref.watch(sessionProvider),
       retry: () => ref.invalidate(sessionProvider),
       builder: (account) => account == null
-          ? const LoginPrompt(
-              message: 'Войдите, чтобы увидеть уведомления и приглашения.',
-            )
+          ? const SizedBox.shrink()
           : _Inbox(key: ValueKey(account.id), userId: account.id),
     ),
   );

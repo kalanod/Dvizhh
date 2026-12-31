@@ -10,8 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2] / "server/src"
 REGISTRY = "ghcr.io/kalanod/dvizhh"
-FILES = ("app-updates/init.sh", "compose.mlflow.prod.yaml", "mlflow/Caddyfile")
-COMPOSE = ["docker", "compose", "--env-file", ".env.example", "--profile", "ml"]
+FILES = ("compose.mlflow.prod.yaml", "mlflow/Caddyfile")
+COMPOSE = ["docker", "compose", "--env-file", ".env.example", "--profile", "*"]
 
 
 def source():

@@ -43,33 +43,34 @@ pgvector/
     └── README.md   # описание и эксплуатация
 ```
 
-`init.sql` выполняется только при первом запуске с пустым volume. Чтобы применить изменения схемы, нужно пересоздать volume (см. «Сброс базы»).
+`init.sql` выполняет [database-init](../../database-init/README.md) при каждой подготовке базы.
+Существующие таблицы и данные сохраняются.
 
 ## Быстрый старт
 
 ```shell
-docker compose up -d --build pgvector
-docker compose ps pgvector          # статус должен быть healthy
+docker compose --env-file .env_local run --rm --build database-init
+docker compose --env-file .env_local ps pgvector          # статус должен быть healthy
 ```
 
 Проверка, что расширение и таблица созданы:
 
 ```shell
-docker compose exec pgvector psql -U dvizh -d dvizh_vectors -c "\dx"
-docker compose exec pgvector psql -U dvizh -d dvizh_vectors -c "\d event_embeddings"
+docker compose --env-file .env_local exec pgvector psql -U dvizh -d dvizh_vectors -c "\dx"
+docker compose --env-file .env_local exec pgvector psql -U dvizh -d dvizh_vectors -c "\d event_embeddings"
 ```
 
 В списке расширений должен быть `vector`.
 
 ## Конфигурация
 
-Переменные из `.env` (значения по умолчанию заданы в `compose.yaml`):
+Переменные из `.env_local` (значения по умолчанию заданы в `compose.yaml`):
 
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
 | `VECTOR_DB` | `dvizh_vectors` | имя базы |
 | `VECTOR_USER` | `dvizh` | пользователь |
-| `VECTOR_PASSWORD` | `change-me` | пароль (замените в `.env`) |
+| `VECTOR_PASSWORD` | `change-me` | пароль (замените в `.env_local`) |
 
 Настройка при подключении из сервиса, чтобы фильтры не обрезали выдачу:
 
@@ -180,7 +181,7 @@ DELETE FROM event_embeddings WHERE event_id = $1;
 Три события с вручную заданными векторами. Всё выполняется в транзакции и откатывается, таблица остаётся пустой.
 
 ```shell
-docker compose exec -T pgvector psql -U dvizh -d dvizh_vectors <<'SQL'
+docker compose --env-file .env_local exec -T pgvector psql -U dvizh -d dvizh_vectors <<'SQL'
 BEGIN;
 
 -- вектор из первых координат, остальные нули (всего 384)
@@ -216,7 +217,7 @@ SQL
       - "5433:5432"
 ```
 
-и перезапустите `docker compose up -d pgvector`. После проверки уберите эти строки.
+и перезапустите `docker compose --env-file .env_local up -d pgvector`. После проверки уберите эти строки.
 
 Зависимости ставятся в локальный venv (в кавычках, иначе zsh воспримет `[binary]` как шаблон):
 
@@ -244,14 +245,13 @@ PGVECTOR_DSN="postgresql://dvizh:change-me@localhost:5433/dvizh_vectors" uv run 
 
 Тесты очищают `event_embeddings`, поэтому запускайте их только на локальной базе.
 
-## Сброс базы
+## Повторная подготовка базы
 
-Данные можно пересчитать из `postgres`. Чтобы пересоздать базу и заново выполнить `init.sql`:
+Чтобы повторно выполнить `init.sql`, пересоберите инициализатор и запустите его:
 
 ```shell
-docker compose rm -sf pgvector
-docker volume rm dvizh_pgvector-data
-docker compose up -d --build pgvector
+docker compose --env-file .env_local build database-init
+docker compose --env-file .env_local run --rm database-init
 ```
 
 ## Типичные проблемы
@@ -259,6 +259,6 @@ docker compose up -d --build pgvector
 | Симптом | Причина и решение |
 |---|---|
 | `no pq wrapper available` | Установлен `psycopg` без бинарной части: `pip install "psycopg[binary]"`. |
-| Изменил `init.sql`, ничего не поменялось | Скрипт выполняется только на пустом volume: см. «Сброс базы». |
+| Изменил `init.sql`, ничего не поменялось | Пересоберите и запустите `database-init`. Для изменения существующей структуры требуется миграция. |
 | `different vector dimensions` | Размерность вектора не равна 384: проверьте модель и колонку. |
 | Подключение с машины отказывает | Порт не опубликован: временно добавьте `5433:5432` (см. выше). |

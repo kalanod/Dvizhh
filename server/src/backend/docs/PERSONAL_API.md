@@ -221,9 +221,9 @@ uv sync --locked
 uv run python tests/run_integration.py
 ```
 
-Скрипт требует Docker и готовые образы `dvizh-postgres:latest`, `dvizh-minio:latest`
-(сборка из `server/src`: `docker compose build postgres minio`). Он запускает отдельные
-PostgreSQL и MinIO с автоматически удаляемыми тестовыми данными, применяет миграции,
+Скрипт требует Docker и готовые образы `dvizh-postgres:latest`, `chrislusf/seaweedfs:4.55`
+(сборка из `server/src`: `docker compose --env-file .env_local build postgres`). Он запускает отдельные
+PostgreSQL и SeaweedFS с автоматически удаляемыми тестовыми данными, применяет миграции,
 выполняет тесты и останавливает только свои контейнеры.
 Рабочую БД не использует. Проверяемые HTTP-сценарии находятся в
 `tests/test_personal_scenarios.py` и `tests/test_personal_edge_cases.py`.
@@ -234,7 +234,7 @@ PostgreSQL и MinIO с автоматически удаляемыми тест�
 Применить код к локальному запущенному backend из `server/src`:
 
 ```powershell
-docker compose up -d --build --no-deps backend
+docker compose --env-file .env_local up -d --build --no-deps backend
 ```
 
 
@@ -246,3 +246,7 @@ docker compose up -d --build --no-deps backend
 Сортировка: сначала новые, затем по ID; `limit` от 1 до 100.
 Фронтенд использует этот список для просмотра и отзыва приглашений после
 перезагрузки страницы через `DELETE /api/invitations/{id}?actor_id={user_id}`.
+
+## Организаторы в карточке события
+
+`GET /api/events/{event_id}` возвращает основного организатора в `organizer` и активных назначенных менеджеров без него в `co_organizers`. Оба используют формат профиля участника. В `participants_count` учитываются только записи `GOING`.

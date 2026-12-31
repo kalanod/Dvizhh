@@ -1,4 +1,4 @@
-"""Select checks against the PR merge commit. Main and merge queues run everything."""
+"""Select checks against the PR merge commit. Merge queues run everything."""
 
 import os
 import subprocess

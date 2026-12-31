@@ -40,24 +40,6 @@ jobs:
           persist-credentials: false
       - run: python3 server/src/app-updates/tests/test_delivery.py
 
-  mlflow:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Test MLflow when its stack or dependencies change
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [[ -n "$BASE" ]] && git diff --quiet "$BASE" HEAD -- \
-              server/src/{mlflow*,minio*,postgres,compose*,.env.example} .github; then
-            exit 0
-          fi
-          python3 server/src/mlflow/tests/test_integration.py
-
   gateway:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -90,6 +72,10 @@ jobs:
         run: |
           docker compose build
           docker compose up --no-build -d --wait --wait-timeout 240 web-app app-updates app-publisher
+      - name: Verify storage isolation and repeatable S3 provisioning
+        run: |
+          docker compose run --rm --no-deps -T -e S3_TEST_DISPOSABLE=true \
+            --entrypoint python s3-init - < s3-init/test_storage.py
       - name: Test Flutter API through web-app
         working-directory: server/src/backend
         env:

@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../profile/data/api_profile_repository.dart';
 import '../domain/event.dart';
 import '../domain/participation_type.dart';
 import 'event_tag_dto.dart';
@@ -29,7 +30,11 @@ class EventDto {
       participationType: ParticipationType.fromId(
         json['participation_type'] as String,
       ),
-      organizerId: organizer?['id'] as String?,
+      organizer: organizer == null ? null : decodeProfile(organizer),
+      coOrganizers: decodeList(
+        json['co_organizers'] ?? const [],
+        decodeProfile,
+      ),
       isFavorite: personal?['is_favorite'] as bool? ?? false,
       participationStatus: personal?['participation_status'] as String?,
       participantsCount: json['participants_count'] as int,

@@ -6,7 +6,6 @@ import '../../../design_system/action_button.dart';
 import '../../../design_system/app_segmented_control.dart';
 import '../../../design_system/async_content.dart';
 import '../../../design_system/tab_swipe.dart';
-import '../../auth/presentation/auth_screen.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../../events/presentation/event_card.dart';
 import '../domain/my_events_repository.dart';
@@ -34,9 +33,7 @@ class MyEventsScreen extends ConsumerWidget {
       retry: () => ref.invalidate(sessionProvider),
       builder: (account) {
         if (account == null) {
-          return const LoginPrompt(
-            message: 'Войдите, чтобы увидеть свои события.',
-          );
+          return const SizedBox.shrink();
         }
         final preference = ref.watch(defaultPersonalTabProvider(account.id));
         if (preference.isLoading && !preference.hasValue) {

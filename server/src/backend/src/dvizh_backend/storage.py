@@ -14,14 +14,22 @@ class MediaStorage:
     """Blocking MinIO SDK work is isolated from the ASGI event loop."""
 
     def __init__(self, settings: Settings) -> None:
+        directory = settings.s3_credentials_dir
+        access_key, secret_key = settings.s3_access_key, settings.s3_secret_key
+        if directory is not None:
+            access_key = (directory / "access_key").read_text().strip()
+            secret_key = (directory / "secret_key").read_text().strip()
+            if not access_key or not secret_key:
+                raise ValueError("Missing media S3 credentials")
         self.client = Minio(
-            settings.minio_endpoint,
-            access_key=settings.minio_access_key,
-            secret_key=settings.minio_secret_key,
-            secure=settings.minio_secure,
+            settings.s3_endpoint,
+            access_key=access_key,
+            secret_key=secret_key,
+            secure=settings.s3_secure,
+            region="us-east-1",
             http_client=urllib3.PoolManager(
                 timeout=urllib3.Timeout(
-                    connect=settings.minio_timeout_seconds, read=settings.minio_timeout_seconds
+                    connect=settings.s3_timeout_seconds, read=settings.s3_timeout_seconds
                 ),
                 retries=False,
             ),
@@ -29,7 +37,7 @@ class MediaStorage:
 
     async def put(self, bucket: str, key: str, data: bytes) -> None:
         def upload() -> None:
-            with log_dependency("minio", "put_object"):
+            with log_dependency("s3", "put_object"):
                 self.client.put_object(
                     bucket, key, BytesIO(data), len(data), content_type="image/webp"
                 )
@@ -48,7 +56,7 @@ class MediaStorage:
 
     async def read(self, bucket: str, key: str, limit: int) -> bytes:
         def download() -> bytes:
-            with log_dependency("minio", "get_object"):
+            with log_dependency("s3", "get_object"):
                 response = self.client.get_object(bucket, key)
                 try:
                     data = response.read(limit + 1)
@@ -66,7 +74,7 @@ class MediaStorage:
 
     async def remove(self, bucket: str, key: str) -> None:
         def delete() -> None:
-            with log_dependency("minio", "remove_object"):
+            with log_dependency("s3", "remove_object"):
                 self.client.remove_object(bucket, key)
 
         await asyncio.to_thread(delete)

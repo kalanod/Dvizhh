@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../design_system/app_segmented_control.dart';
 import '../../../design_system/async_content.dart';
 import '../../../design_system/page_controls.dart';
-import '../../auth/presentation/auth_screen.dart';
 import '../../auth/presentation/session_provider.dart';
 import 'friends_providers.dart';
 import 'friendship_actions.dart';
@@ -22,7 +21,7 @@ class FriendsScreen extends ConsumerWidget {
       value: ref.watch(sessionProvider),
       retry: () => ref.invalidate(sessionProvider),
       builder: (account) => account == null
-          ? const LoginPrompt(message: 'Войдите, чтобы увидеть друзей.')
+          ? const SizedBox.shrink()
           : _Friends(key: ValueKey(account.id), id: account.id),
     ),
   );

@@ -338,7 +338,7 @@ Json _event(int index, String title) {
     'status': 'PUBLISHED',
     'participation_type': index.isEven ? 'OPEN' : 'REQUEST',
     'participants_count': 0,
-    'organizer': {'id': 'friend', 'name': 'Мария'},
+    'organizer': {'id': 'friend', 'display_name': 'Мария', 'username': 'maria'},
     'personal_state': null,
   };
 }

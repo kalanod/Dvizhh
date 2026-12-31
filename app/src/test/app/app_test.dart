@@ -7,6 +7,8 @@ import 'package:dvizzh_app/core/platform/device_location.dart';
 import 'package:dvizzh_app/design_system/app_segmented_control.dart';
 import 'package:dvizzh_app/design_system/app_text_field.dart';
 import 'package:dvizzh_app/design_system/floating_list_panel.dart';
+import 'package:dvizzh_app/features/auth/presentation/session_provider.dart';
+import 'package:dvizzh_app/features/calendar/presentation/calendar_grid.dart';
 import 'package:dvizzh_app/features/events/domain/participation_type.dart';
 import 'package:dvizzh_app/features/events/presentation/discovery_options.dart';
 import 'package:dvizzh_app/features/events/presentation/event_detail_screen.dart';
@@ -35,19 +37,33 @@ import 'package:material_ui/material_ui.dart';
 import '../support/test_api.dart';
 import '../support/test_event_map.dart';
 
+Future<ProviderContainer> _signedIn(
+  WidgetTester tester,
+  ProviderContainer container, [
+  String username = 'demo',
+]) async {
+  await tester.runAsync(() async {
+    await container.read(sessionProvider.future);
+    await container.read(sessionProvider.notifier).login(username, 'demo12345');
+  });
+  return container;
+}
+
 Future<void> _pumpApp(
   WidgetTester tester, {
   bool clusterEvents = false,
   DeviceLocationSource? location,
-}) => tester.pumpWidget(
-  UncontrolledProviderScope(
-    container: createApiTestContainer(
-      clusterEvents: clusterEvents,
-      location: location,
-    ),
-    child: const DvizzhApp(),
-  ),
-);
+  String? username = 'demo',
+}) async {
+  final container = createApiTestContainer(
+    clusterEvents: clusterEvents,
+    location: location ?? _TestLocation(authorized: false),
+  );
+  if (username != null) await _signedIn(tester, container, username);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(container: container, child: const DvizzhApp()),
+  );
+}
 
 Finder get _toolbarSearchField => find.descendant(
   of: find.byType(DiscoveryToolbar),
@@ -172,7 +188,10 @@ void main() {
   ) async {
     await tester.pumpWidget(
       UncontrolledProviderScope(
-        container: createApiTestContainer(useTestMap: false),
+        container: await _signedIn(
+          tester,
+          createApiTestContainer(useTestMap: false),
+        ),
         child: const DvizzhApp(),
       ),
     );
@@ -431,14 +450,9 @@ void main() {
   testWidgets('Guests receive and accept invitations through the inbox', (
     tester,
   ) async {
-    await _pumpApp(tester);
+    await _pumpApp(tester, username: null);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.person_outline));
-    await tester.pumpAndSettle();
-
     Future<void> login(String username) async {
-      await tester.tap(find.text('Войти'));
-      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).at(0), username);
       await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
       await tester.tap(find.text('Войти'));
@@ -450,10 +464,12 @@ void main() {
     await tester.pumpAndSettle();
     const eventTitle = 'Городская прогулка по набережным';
     await _openMapEvent(tester, eventTitle);
-    final invitations = find.text('Приглашения на событие');
+    final invitations = find.text('Участники');
     await tester.scrollUntilVisible(invitations, 220);
     await tester.pumpAndSettle();
     await tester.tap(invitations);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Пригласить участника'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Пригласить'));
     await tester.pumpAndSettle();
@@ -463,11 +479,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Выйти'));
     await tester.pumpAndSettle();
     await login('demo');
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Уведомления'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Приглашения'));
@@ -510,14 +530,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.person_outline));
-      await tester.pumpAndSettle();
-      expect(find.text('Войдите, чтобы открыть профиль.'), findsOneWidget);
-      await tester.tap(find.text('Войти'));
-      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).at(0), 'demo');
       await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
       await tester.tap(find.text('Войти'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.person_outline));
       await tester.pumpAndSettle();
       expect(
         find.text('Длинное отображаемое имя пользователя'),
@@ -561,20 +578,23 @@ void main() {
     String? client;
     await tester.pumpWidget(
       UncontrolledProviderScope(
-        container: createApiTestContainer(
-          interceptor: InterceptorsWrapper(
-            onResponse: (response, handler) {
-              if (response.realUri.path == '/api/events/event-1') {
-                client =
-                    response.requestOptions.headers['X-Dvizh-Client']
-                        as String?;
-                response.data = {
-                  ...response.data as Map<String, dynamic>,
-                  'participation_type': 'PRIVATE',
-                };
-              }
-              handler.next(response);
-            },
+        container: await _signedIn(
+          tester,
+          createApiTestContainer(
+            interceptor: InterceptorsWrapper(
+              onResponse: (response, handler) {
+                if (response.realUri.path == '/api/events/event-1') {
+                  client =
+                      response.requestOptions.headers['X-Dvizh-Client']
+                          as String?;
+                  response.data = {
+                    ...response.data as Map<String, dynamic>,
+                    'participation_type': 'PRIVATE',
+                  };
+                }
+                handler.next(response);
+              },
+            ),
           ),
         ),
         child: const DvizzhApp(),
@@ -603,21 +623,24 @@ void main() {
     String? legacyEventId;
     await tester.pumpWidget(
       UncontrolledProviderScope(
-        container: createApiTestContainer(
-          interceptor: InterceptorsWrapper(
-            onResponse: (response, handler) {
-              if (legacyEventId != null &&
-                  response.requestOptions.method == 'GET' &&
-                  response.realUri.path.endsWith('/events/$legacyEventId')) {
-                response.data = {
-                  ...response.data as Map<String, dynamic>,
-                  'format': 'HYBRID',
-                  'price': '1250.50',
-                  'price_type': 'PAID',
-                };
-              }
-              handler.next(response);
-            },
+        container: await _signedIn(
+          tester,
+          createApiTestContainer(
+            interceptor: InterceptorsWrapper(
+              onResponse: (response, handler) {
+                if (legacyEventId != null &&
+                    response.requestOptions.method == 'GET' &&
+                    response.realUri.path.endsWith('/events/$legacyEventId')) {
+                  response.data = {
+                    ...response.data as Map<String, dynamic>,
+                    'format': 'HYBRID',
+                    'price': '1250.50',
+                    'price_type': 'PAID',
+                  };
+                }
+                handler.next(response);
+              },
+            ),
           ),
         ),
         child: const DvizzhApp(),
@@ -625,12 +648,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.bookmark_border));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Войти'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).at(0), 'demo');
-    await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
-    await tester.tap(find.text('Войти'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('создать движ'));
     await tester.pumpAndSettle();
@@ -800,10 +817,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(participate);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).at(0), 'demo');
-    await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
-    await tester.tap(find.text('Войти'));
-    await tester.pumpAndSettle();
     expect(find.text('Участие подтверждено'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -867,15 +880,27 @@ void main() {
     expect(find.text(title).hitTestable(), findsOneWidget);
     await tester.tap(find.byIcon(Icons.calendar_today_outlined));
     await tester.pumpAndSettle();
-    final picker = tester.widget<CalendarDatePicker>(
-      find.byType(CalendarDatePicker),
-    );
-    final tomorrow = DateTime.now().toUtc().add(
-      const Duration(days: 1, hours: 3),
-    );
-    picker.onDateChanged(DateTime(tomorrow.year, tomorrow.month, tomorrow.day));
+    final next = find.byKey(const ValueKey('calendar-next-event'));
+    if (next.evaluate().isNotEmpty) {
+      await tester.ensureVisible(next);
+      await tester.tap(next);
+    }
     await tester.pumpAndSettle();
     expect(find.text(title), findsOneWidget);
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventDetailScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Месяц'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Следующий месяц'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сегодня'));
+    await tester.pumpAndSettle();
+    final calendar = tester.widget<CalendarGrid>(find.byType(CalendarGrid));
+    expect(calendar.selected, calendar.today);
+    expect(calendar.month, isTrue);
   });
 
   testWidgets(
@@ -885,12 +910,6 @@ void main() {
         await _pumpApp(tester);
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.bookmark_border));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Войти'));
-        await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextFormField).at(0), 'demo');
-        await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
-        await tester.tap(find.text('Войти'));
         await tester.pumpAndSettle();
       }
 
@@ -1021,7 +1040,7 @@ void main() {
     expect(bytes, isNotNull);
     await tester.pumpWidget(
       UncontrolledProviderScope(
-        container: createApiTestContainer(),
+        container: await _signedIn(tester, createApiTestContainer()),
         child: ProviderScope(
           overrides: [provider.overrideWith((ref) => bytes)],
           child: const DvizzhApp(),
@@ -1188,16 +1207,12 @@ void main() {
     expect(tester.getSize(grip).width, closeTo(compactWidth, .01));
   });
 
-  testWidgets('Guest logs in and adds the event to favorites', (tester) async {
+  testWidgets('Signed-in user adds the event to favorites', (tester) async {
     await _pumpApp(tester);
     await tester.pumpAndSettle();
     const title = 'Городская прогулка по набережным';
     await _openMapEvent(tester, title);
     await tester.tap(find.byTooltip('В избранное'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).at(0), 'demo');
-    await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
-    await tester.tap(find.text('Войти'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Убрать из избранного'), findsOneWidget);
     await tester.binding.handlePopRoute();
@@ -1239,7 +1254,10 @@ void main() {
       ),
     );
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const DvizzhApp()),
+      UncontrolledProviderScope(
+        container: await _signedIn(tester, container),
+        child: const DvizzhApp(),
+      ),
     );
     container.read(appRouterProvider).go('/events/event-1');
     await tester.pumpAndSettle();
@@ -1761,7 +1779,7 @@ void main() {
     testWidgets('Drag-release updates map visibility for $username', (
       tester,
     ) async {
-      await _pumpApp(tester);
+      await _pumpApp(tester, username: username);
       await tester.pumpAndSettle();
       await _searchMap(tester, 'набережным');
 
@@ -1790,12 +1808,6 @@ void main() {
       expect(tester.widget<MapEventPeek>(peek).hovered, MapPeekTarget.favorite);
       expect(find.text('Вход'), findsNothing);
       await save.up();
-      await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'Вход'), findsOneWidget);
-
-      await tester.enterText(find.byType(TextFormField).at(0), username);
-      await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
-      await tester.tap(find.text('Войти'));
       await tester.pumpAndSettle();
       expect(marker, findsOneWidget);
 
@@ -1933,13 +1945,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(title, findsOneWidget);
 
-    await tester.tap(find.text('Войти'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).at(0), 'demo');
-    await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
-    await tester.tap(find.text('Войти'));
-    await tester.pumpAndSettle();
-
     final place = find.widgetWithText(TextFormField, 'Адрес или заведение');
     const label = 'Санкт-Петербург, Невский проспект, 28';
     expect(tester.widget<TextFormField>(place).controller!.text, label);
@@ -1991,16 +1996,13 @@ void main() {
       ),
     );
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const DvizzhApp()),
+      UncontrolledProviderScope(
+        container: await _signedIn(tester, container),
+        child: const DvizzhApp(),
+      ),
     );
     await tester.pumpAndSettle();
     container.read(appRouterProvider).go('/events/new?lat=59.941&lng=30.312');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Войти'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).at(0), 'demo');
-    await tester.enterText(find.byType(TextFormField).at(1), 'demo12345');
-    await tester.tap(find.text('Войти'));
     await tester.pumpAndSettle();
 
     final place = find.widgetWithText(TextFormField, 'Адрес или заведение');
@@ -2234,26 +2236,29 @@ void main() {
     expect(tab(), 1);
     expect(find.widgetWithText(AppBar, 'Календарь'), findsOneWidget);
 
-    await tester.drag(find.text('Войти'), const Offset(-160, 0));
+    await tester.drag(
+      find.byKey(const ValueKey('calendar-pages')),
+      const Offset(-160, 0),
+    );
     await tester.pumpAndSettle();
     expect(tab(), 1);
 
     await tester.drag(
-      find.text('Войдите, чтобы увидеть календарь участия.'),
+      find.widgetWithText(AppBar, 'Календарь'),
       const Offset(-160, 0),
     );
     await tester.pumpAndSettle();
     expect(tab(), 2);
 
     await tester.drag(
-      find.text('Войдите, чтобы увидеть свои события.'),
+      find.widgetWithText(AppBar, 'Мои события'),
       const Offset(-160, 0),
     );
     await tester.pumpAndSettle();
     expect(tab(), 3);
 
     await tester.drag(
-      find.text('Войдите, чтобы открыть профиль.'),
+      find.widgetWithText(AppBar, 'Профиль'),
       const Offset(160, 0),
     );
     await tester.pumpAndSettle();

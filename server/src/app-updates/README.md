@@ -11,9 +11,10 @@ iOS использует обычный Runner с дополнительной �
 1. Создайте случайный токен командой `openssl rand -hex 32`. Сохраните его как
    `APP_PUBLISH_TOKEN` в серверном `.env` и в окружении GitHub ниже. Без надёжного
    токена запись отключена. Не добавляйте секреты в Git.
-2. В `/srv/projects/dvizh/server/src` проверьте `MINIO_ROOT_USER` и `MINIO_ROOT_PASSWORD`,
-   учтите миграции основного стека и разверните изменения через `docker compose up -d --build`.
-   `app-updates-init` готовит бакет и раздельные права для чтения и публикации.
+2. Задайте отдельный бакет `UPDATES_BUCKET`. Сервис `s3-init` создаёт его, готовит блокировку
+   публикации и выдаёт разные ключи чтения и записи для `android/*`. Приложения получают их
+   в отдельных томах только для чтения. Сохраняйте ключи объектов `android/beta.json` и
+   `android/<build>.apk` при переносе. См. [подготовку хранилищ](../../deploy/README.md#storage).
    Внешний прокси должен пропускать HTTPS POST на `/updates/v1/publish` с телом
    до 513 МиБ и заголовком Authorization. Не кешируйте `/updates/v1/check`.
    Команда `curl -i https://dvizzh.space/updates/v1/check` возвращает 204 до
@@ -43,7 +44,7 @@ git push origin refs/tags/app-v0.2.0
 [Android workflow](../../../.github/workflows/android.yml) проверяет приложение,
 собирает directRelease и в отдельном задании подписывает APK. После проверки
 сертификата он отправляет файл по HTTPS в app-publisher. Сервис сверяет размер
-и SHA-256, сохраняет APK в MinIO и проверяет чтение до смены манифеста.
+и SHA-256, сохраняет APK в SeaweedFS через S3 и проверяет чтение до смены манифеста.
 После проверки публичного манифеста workflow создаёт GitHub prerelease со ссылкой
 на app-updates. Все опубликованные APK доступны без авторизации.
 

@@ -6,30 +6,82 @@ x-service-logging: &service-logging
     mode: non-blocking
 
 services:
-  app-updates-init:
-    build:
-      context: ./minio-init
-    depends_on:
-      minio:
-        condition: service_healthy
+  storage-migration:
+    profiles: [migrate]
+    build: ./storage-migration
+    restart: "no"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-dvizh}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-please}
+      OLD_POSTGRES_HOST: postgres
+      OLD_POSTGRES_PORT: "5432"
+      OLD_POSTGRES_DB: ${OLD_POSTGRES_DB:-dvizh_data}
+      OLD_POSTGRES_USER: ${OLD_POSTGRES_USER:-}
+      OLD_POSTGRES_PASSWORD: ${OLD_POSTGRES_PASSWORD:-}
+      OLD_AUTH_DB: dvizh_auth
+      OLD_VECTOR_HOST: pgvector
+      OLD_VECTOR_PORT: "5432"
+      OLD_VECTOR_DB: ${OLD_VECTOR_DB:-dvizh_vectors}
+      OLD_VECTOR_USER: ${OLD_VECTOR_USER:-}
+      OLD_VECTOR_PASSWORD: ${OLD_VECTOR_PASSWORD:-}
+      OLD_MINIO_USER: ${OLD_MINIO_USER:-}
+      OLD_MINIO_PASSWORD: ${OLD_MINIO_PASSWORD:-}
+      OLD_MEDIA_BUCKET: ${OLD_MEDIA_BUCKET:-media}
+      S3_ENDPOINT: ${S3_ENDPOINT:-seaweed:8333}
+      S3_BUCKET: ${S3_BUCKET:-dvizh-media}
+      S3_SECURE: ${S3_SECURE:-false}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      AUTH_DB: ${AUTH_DB:-dvizh_auth}
+      VECTOR_HOST: ${VECTOR_HOST:-pgvector}
+      VECTOR_PORT: ${VECTOR_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-dvizh_data}
+      POSTGRES_USER: ${POSTGRES_USER:-dvizh_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      VECTOR_DB: ${VECTOR_DB:-dvizh_vectors}
+      VECTOR_USER: ${VECTOR_USER:-dvizh}
+      VECTOR_PASSWORD: ${VECTOR_PASSWORD:?Set VECTOR_PASSWORD}
     volumes:
-      - ./app-updates/init.sh:/init.sh:ro
-      - updates-credentials:/credentials
+      - transfer-state:/state
+      - media-credentials:/credentials:ro
+    depends_on:
+      database-init:
+        condition: service_completed_successfully
+      s3-init:
+        condition: service_completed_successfully
+
+  s3-init:
+    build: ./s3-init
+    environment:
+      SEAWEEDFS_ACCESS_KEY: ${SEAWEEDFS_ACCESS_KEY:?Set SEAWEEDFS_ACCESS_KEY}
+      SEAWEEDFS_SECRET_KEY: ${SEAWEEDFS_SECRET_KEY:?Set SEAWEEDFS_SECRET_KEY}
+      S3_ENDPOINT: ${S3_ENDPOINT:-seaweed:8333}
+      S3_SECURE: ${S3_SECURE:-false}
+      S3_BUCKET: ${S3_BUCKET:-dvizh-media}
+      UPDATES_BUCKET: ${UPDATES_BUCKET:-dvizh-updates}
+      MLFLOW_BUCKET: ${MLFLOW_BUCKET:-dvizh-mlflow}
+    depends_on:
+      seaweed:
+        condition: service_healthy
+        required: false
+    volumes:
+      - media-credentials:/credentials/media
+      - reader-credentials:/credentials/reader
+      - writer-credentials:/credentials/writer
+      - mlflow-credentials:/credentials/mlflow
       - updates-publish:/publisher
-    entrypoint: ["/bin/sh", "/init.sh"]
     restart: "no"
 
   app-updates:
+    volumes:
+      - reader-credentials:/credentials:ro
+    environment:
+      S3_ENDPOINT: ${S3_ENDPOINT:-seaweed:8333}
+      S3_SECURE: ${S3_SECURE:-false}
+      S3_BUCKET: ${UPDATES_BUCKET:-dvizh-updates}
     build: ./app-updates
     logging: *service-logging
     depends_on:
-      app-updates-init:
+      s3-init:
         condition: service_completed_successfully
-    volumes:
-      - updates-credentials:/credentials:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
       interval: 10s
@@ -42,11 +94,15 @@ services:
     logging: *service-logging
     command: ["uvicorn", "updates.publish:app", "--host", "0.0.0.0", "--port", "8005", "--no-access-log"]
     environment:
+      S3_ENDPOINT: ${S3_ENDPOINT:-seaweed:8333}
+      S3_SECURE: ${S3_SECURE:-false}
+      S3_BUCKET: ${UPDATES_BUCKET:-dvizh-updates}
       APP_PUBLISH_TOKEN: ${APP_PUBLISH_TOKEN:-}
     depends_on:
-      app-updates-init:
+      s3-init:
         condition: service_completed_successfully
     volumes:
+      - writer-credentials:/credentials:ro
       - updates-publish:/publisher:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8005), timeout=1).close()"]
@@ -75,6 +131,8 @@ services:
     restart: unless-stopped
 
   backend:
+    volumes:
+      - media-credentials:/credentials:ro
     build:
       context: ./backend
       additional_contexts:
@@ -84,14 +142,13 @@ services:
       APP_NAME: Dvizh API
       APP_UPDATES_URL: http://app-updates:8004
       REQUIRE_DATABASE: "true"
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dvizh_app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-dvizh_data}
-      VECTOR_DATABASE_URL: postgresql+asyncpg://${VECTOR_USER:-dvizh}:${VECTOR_PASSWORD:-change-me}@pgvector:5432/${VECTOR_DB:-dvizh_vectors}
-      MINIO_ENDPOINT: minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-dvizh}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-change-me-please}
-      MINIO_BUCKET: ${MINIO_BUCKET:-media}
-      MINIO_SECURE: ${MINIO_SECURE:-false}
-      MINIO_TIMEOUT_SECONDS: ${MINIO_TIMEOUT_SECONDS:-10}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dvizh_app}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-dvizh_data}
+      VECTOR_DATABASE_URL: postgresql+asyncpg://${VECTOR_USER:-dvizh}:${VECTOR_PASSWORD:?Set VECTOR_PASSWORD}@${VECTOR_HOST:-pgvector}:${VECTOR_PORT:-5432}/${VECTOR_DB:-dvizh_vectors}
+      S3_ENDPOINT: ${S3_ENDPOINT:-seaweed:8333}
+      S3_BUCKET: ${S3_BUCKET:-dvizh-media}
+      S3_CREDENTIALS_DIR: /credentials
+      S3_SECURE: ${S3_SECURE:-false}
+      S3_TIMEOUT_SECONDS: ${S3_TIMEOUT_SECONDS:-10}
       MEDIA_MAX_MIB: ${MEDIA_MAX_MIB:-10}
       MEDIA_MAX_PIXELS: ${MEDIA_MAX_PIXELS:-25000000}
       RECOMMENDATION_URL: http://recommendation-service:8001
@@ -104,13 +161,7 @@ services:
     depends_on:
       database-init:
         condition: service_completed_successfully
-      postgres:
-        condition: service_healthy
-      pgvector:
-        condition: service_healthy
-      minio:
-        condition: service_healthy
-      minio-init:
+      s3-init:
         condition: service_completed_successfully
       recommendation-service:
         condition: service_healthy
@@ -134,7 +185,7 @@ services:
       APP_NAME: Dvizh Auth API
       JWT_SECRET: ${AUTH_JWT_SECRET:-}
       REQUIRE_DATABASE: "true"
-      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-dvizh_app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/dvizh_auth"
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-dvizh_app}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/${AUTH_DB:-dvizh_auth}"
     depends_on:
       database-init:
         condition: service_completed_successfully
@@ -154,18 +205,14 @@ services:
     logging: *service-logging
     environment:
       APP_NAME: Dvizh Recommendation Service
-      SOURCE_DATABASE_URL: postgresql://recsys_reader:${RECSYS_READER_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-dvizh_data}
-      VECTOR_DATABASE_URL: postgresql://${VECTOR_USER:-dvizh}:${VECTOR_PASSWORD:-change-me}@pgvector:5432/${VECTOR_DB:-dvizh_vectors}
+      SOURCE_DATABASE_URL: postgresql://${RECSYS_READER_USER:-recsys_reader}:${RECSYS_READER_PASSWORD:?Set RECSYS_READER_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-dvizh_data}
+      VECTOR_DATABASE_URL: postgresql://${VECTOR_USER:-dvizh}:${VECTOR_PASSWORD:?Set VECTOR_PASSWORD}@${VECTOR_HOST:-pgvector}:${VECTOR_PORT:-5432}/${VECTOR_DB:-dvizh_vectors}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       REDIS_TIMEOUT_SECONDS: ${REDIS_TIMEOUT_SECONDS:-5}
       RECOMMENDATION_TIMEOUT_SECONDS: ${RECOMMENDATION_TIMEOUT_SECONDS:-5}
     depends_on:
       database-init:
         condition: service_completed_successfully
-      postgres:
-        condition: service_healthy
-      pgvector:
-        condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
@@ -181,34 +228,56 @@ services:
       context: .
       dockerfile: database-init/Dockerfile
     environment:
+      PG_ADMIN_USER: ${PG_ADMIN_USER:?Set PG_ADMIN_USER}
+      PG_ADMIN_PASSWORD: ${PG_ADMIN_PASSWORD:?Set PG_ADMIN_PASSWORD}
+      VECTOR_ADMIN_USER: ${VECTOR_ADMIN_USER:-${PG_ADMIN_USER:?Set PG_ADMIN_USER}}
+      VECTOR_ADMIN_PASSWORD: ${VECTOR_ADMIN_PASSWORD:-${PG_ADMIN_PASSWORD:?Set PG_ADMIN_PASSWORD}}
+      MLFLOW_DB: ${MLFLOW_DB:-dvizh_mlflow}
+      MLFLOW_USER: ${MLFLOW_USER:-dvizh_mlflow}
+      MLFLOW_DATABASE_PASSWORD: ${MLFLOW_DATABASE_PASSWORD:?Set MLFLOW_DATABASE_PASSWORD}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      AUTH_DB: ${AUTH_DB:-dvizh_auth}
+      VECTOR_HOST: ${VECTOR_HOST:-pgvector}
+      VECTOR_PORT: ${VECTOR_PORT:-5432}
       POSTGRES_DB: ${POSTGRES_DB:-dvizh_data}
       POSTGRES_USER: ${POSTGRES_USER:-dvizh_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
-      RECSYS_READER_PASSWORD: ${RECSYS_READER_PASSWORD:-change-me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      RECSYS_READER_USER: ${RECSYS_READER_USER:-recsys_reader}
+      RECSYS_READER_PASSWORD: ${RECSYS_READER_PASSWORD:?Set RECSYS_READER_PASSWORD}
       VECTOR_DB: ${VECTOR_DB:-dvizh_vectors}
       VECTOR_USER: ${VECTOR_USER:-dvizh}
-      VECTOR_PASSWORD: ${VECTOR_PASSWORD:-change-me}
+      VECTOR_PASSWORD: ${VECTOR_PASSWORD:?Set VECTOR_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
+        required: false
       pgvector:
         condition: service_healthy
+        required: false
     restart: "no"
 
   mlflow:
+    volumes:
+      - mlflow-credentials:/credentials:ro
     profiles: [ml]
     build:
       context: ./mlflow
     environment:
-      MLFLOW_DATABASE_PASSWORD: ${MLFLOW_DATABASE_PASSWORD:-change-me}
-      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
-      AWS_ACCESS_KEY_ID: mlflow
-      AWS_SECRET_ACCESS_KEY: ${MLFLOW_STORAGE_SECRET_KEY:-change-me-mlflow}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      MLFLOW_USER: ${MLFLOW_USER:-dvizh_mlflow}
+      MLFLOW_DB: ${MLFLOW_DB:-dvizh_mlflow}
+      MLFLOW_DATABASE_PASSWORD: ${MLFLOW_DATABASE_PASSWORD:?Set MLFLOW_DATABASE_PASSWORD}
+      MLFLOW_BUCKET: ${MLFLOW_BUCKET:-dvizh-mlflow}
+      MLFLOW_S3_ENDPOINT_URL: ${MLFLOW_S3_ENDPOINT_URL:-http://seaweed:8333}
       MLFLOW_SERVER_ALLOWED_HOSTS: mlflow:5000,localhost:*,127.0.0.1:*
     ports:
       - "127.0.0.1:${MLFLOW_PORT:-5000}:5000"
     depends_on:
-      mlflow-init:
+      database-init:
+        condition: service_completed_successfully
+      s3-init:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
@@ -218,33 +287,14 @@ services:
       start_period: 10s
     restart: unless-stopped
 
-  mlflow-init:
-    profiles: [ml]
-    build:
-      context: ./mlflow-init
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-dvizh_data}
-      POSTGRES_USER: ${POSTGRES_USER:-dvizh_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
-      MLFLOW_DATABASE_PASSWORD: ${MLFLOW_DATABASE_PASSWORD:-change-me}
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-dvizh}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-please}
-      MLFLOW_STORAGE_SECRET_KEY: ${MLFLOW_STORAGE_SECRET_KEY:-change-me-mlflow}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      minio:
-        condition: service_healthy
-    restart: "no"
-
   postgres:
+    profiles: [local-db]
     build:
       context: ./postgres
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-dvizh_data}
-      POSTGRES_USER: ${POSTGRES_USER:-dvizh_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
-      RECSYS_READER_PASSWORD: ${RECSYS_READER_PASSWORD:-change-me}
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${PG_ADMIN_USER:?Set PG_ADMIN_USER}
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:?Set PG_ADMIN_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -255,12 +305,13 @@ services:
     restart: unless-stopped
 
   pgvector:
+    profiles: [local-db]
     build:
       context: ./pgvector
     environment:
-      POSTGRES_DB: ${VECTOR_DB:-dvizh_vectors}
-      POSTGRES_USER: ${VECTOR_USER:-dvizh}
-      POSTGRES_PASSWORD: ${VECTOR_PASSWORD:-change-me}
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${VECTOR_ADMIN_USER:-${PG_ADMIN_USER:?Set PG_ADMIN_USER}}
+      POSTGRES_PASSWORD: ${VECTOR_ADMIN_PASSWORD:-${PG_ADMIN_PASSWORD:?Set PG_ADMIN_PASSWORD}}
     volumes:
       - pgvector-data:/var/lib/postgresql/data
     healthcheck:
@@ -282,46 +333,29 @@ services:
       retries: 10
     restart: unless-stopped
 
-  minio:
-    build:
-      context: ./minio
-    command: server /data --console-address ":9873"
+  seaweed:
+    profiles: [local-s3]
+    build: ./seaweed
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-dvizh}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-please}
+      SEAWEEDFS_ACCESS_KEY: ${SEAWEEDFS_ACCESS_KEY:?Set SEAWEEDFS_ACCESS_KEY}
+      SEAWEEDFS_SECRET_KEY: ${SEAWEEDFS_SECRET_KEY:?Set SEAWEEDFS_SECRET_KEY}
     volumes:
-      - minio-data:/data
-    ports:
-      - "${MINIO_CONSOLE_PORT:-9873}:9873"
+      - seaweed-data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/status"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
 
-  minio-init:
-    build:
-      context: ./minio-init
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-dvizh}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-please}
-      MINIO_BUCKET: ${MINIO_BUCKET:-media}
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: /bin/sh
-    command:
-      - -c
-      - >-
-        mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" &&
-        mc mb --ignore-existing "local/$${MINIO_BUCKET}"
-    restart: "no"
-
 volumes:
+  transfer-state:
   postgres-data:
   pgvector-data:
   redis-data:
-  minio-data:
-  updates-credentials:
+  seaweed-data:
   updates-publish:
+  media-credentials:
+  reader-credentials:
+  writer-credentials:
+  mlflow-credentials:

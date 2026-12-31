@@ -1,9 +1,9 @@
 """Verify automatic database preparation on disposable containers."""
 
-import json
 import subprocess
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 
@@ -26,7 +26,7 @@ class StartupTests(unittest.TestCase):
                 "run", "--detach", "--rm", "--pull", "never", "--name", name,
                 "--network", self.network, "--network-alias", alias,
                 "--env", "POSTGRES_USER=startup", "--env", "POSTGRES_PASSWORD=startup",
-                "--env", "POSTGRES_DB=startup_test", "--env", "RECSYS_READER_PASSWORD=reader",
+                "--env", "POSTGRES_DB=postgres",
                 image,
             )
             self.containers.append(name)
@@ -47,66 +47,102 @@ class StartupTests(unittest.TestCase):
             subprocess.run(["docker", "stop", name], capture_output=True)
         subprocess.run(["docker", "network", "rm", self.network], capture_output=True)
 
-    def sql(self, container: str, sql: str) -> str:
+    def sql(self, container: str, sql: str, database: str = "postgres") -> str:
         return docker(
-            "exec", container, "psql", "-X", "-U", "startup", "-d", "startup_test",
+            "exec", container, "psql", "-X", "-U", "startup", "-d", database,
             "-At", "-v", "ON_ERROR_STOP=1", "-c", sql,
         )
 
-    def prepare(self) -> None:
+    def prepare(self, **overrides: str) -> None:
+        settings = {
+            "PG_ADMIN_USER": "startup", "PG_ADMIN_PASSWORD": "startup",
+            "POSTGRES_USER": "project_owner", "POSTGRES_PASSWORD": "project_password",
+            "POSTGRES_DB": "project_data", "AUTH_DB": "project_auth",
+            "RECSYS_READER_PASSWORD": "reader",
+            "MLFLOW_USER": "project_ml", "MLFLOW_DB": "project_tracking",
+            "MLFLOW_DATABASE_PASSWORD": "tracking-'@:$!/",
+            "VECTOR_USER": "project_vector", "VECTOR_PASSWORD": "vectors",
+            "VECTOR_DB": "project_vectors",
+            **overrides,
+        }
         output = docker(
             "run", "--rm", "--pull", "never", "--network", self.network,
-            "--env", "POSTGRES_USER=startup", "--env", "POSTGRES_PASSWORD=startup",
-            "--env", "POSTGRES_DB=startup_test", "--env", "RECSYS_READER_PASSWORD=reader",
-            "--env", "VECTOR_USER=startup", "--env", "VECTOR_PASSWORD=startup",
-            "--env", "VECTOR_DB=startup_test", "dvizh-database-init",
+            *(arg for key, value in settings.items() for arg in ("--env", f"{key}={value}")),
+            "dvizh-database-init",
         )
         self.assertIn("Database preparation complete.", output)
 
-    def assert_ready(self) -> None:
-        role = json.loads(self.sql(
-            self.source,
-            "SELECT json_build_object('login', rolcanlogin, 'superuser', rolsuper) "
-            "FROM pg_roles WHERE rolname = 'recsys_reader'",
-        ))
-        self.assertEqual(role, {"login": True, "superuser": False})
+    def test_concurrent_and_repeated_startup(self) -> None:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(lambda _: self.prepare(), range(2)))
+        self.sql(self.source, "SET ROLE project_owner; CREATE TABLE probe (id int); "
+                 "INSERT INTO probe VALUES (123)", "project_data")
         self.assertEqual(self.sql(
             self.source,
-            "SELECT has_table_privilege('recsys_reader', 'startup_probe', 'SELECT') "
-            "AND NOT has_table_privilege('recsys_reader', 'startup_probe', 'INSERT')",
+            "SELECT has_table_privilege('recsys_reader', 'probe', 'SELECT') "
+            "AND NOT has_table_privilege('recsys_reader', 'probe', 'INSERT')",
+            "project_data",
         ), "t")
-        self.assertEqual(self.sql(self.source, "SELECT value FROM startup_probe"), "preserved")
-        self.assertEqual(self.sql(self.vector, "SELECT value FROM startup_probe"), "preserved")
+        self.assertEqual(self.sql(
+            self.source, "SELECT NOT has_database_privilege('recsys_reader', "
+            "'project_auth', 'CONNECT') AND NOT has_database_privilege('project_ml', "
+            "'project_data', 'CONNECT')",
+        ), "t")
+        self.assertEqual(self.sql(
+            self.source, "SELECT count(*) FROM pg_extension WHERE extname='postgis'",
+            "project_data",
+        ), "1")
+        self.assertEqual(self.sql(
+            self.source, "SELECT count(*) FROM pg_roles WHERE rolname IN "
+            "('project_owner','project_ml','recsys_reader') AND rolcanlogin AND NOT "
+            "(rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)",
+        ), "3")
+        with self.assertRaisesRegex(RuntimeError, "password authentication failed"):
+            self.prepare(MLFLOW_DATABASE_PASSWORD="different")
+        self.prepare(POSTGRES_HOST=self.source, VECTOR_HOST=self.vector)
+        self.assertEqual(self.sql(self.source, "SELECT id FROM probe", "project_data"), "123")
         self.assertEqual(self.sql(
             self.vector,
             "SELECT to_regclass('public.event_embeddings') IS NOT NULL "
-            "AND to_regclass('public.indexer_state') IS NOT NULL",
+            "AND to_regclass('public.event_embeddings_hnsw') IS NOT NULL",
+            "project_vectors",
         ), "t")
-        connection = docker(
-            "exec", "--env", "PGPASSWORD=reader", self.source, "psql", "-X",
-            "-h", "127.0.0.1", "-U", "recsys_reader", "-d", "startup_test", "-Atc",
-            "SELECT value FROM startup_probe",
-        )
-        self.assertEqual(connection, "preserved")
+        self.sql(self.source, "GRANT INSERT ON probe TO recsys_reader", "project_data")
+        with self.assertRaisesRegex(RuntimeError, "must not have write privileges"):
+            self.prepare()
 
-    def test_fresh_upgrade_and_repeated_preparation_preserve_data(self) -> None:
-        for container in self.containers:
-            self.sql(
-                container,
-                "CREATE TABLE startup_probe (value text); "
-                "INSERT INTO startup_probe VALUES ('preserved')",
-            )
-        with self.subTest("fresh databases"):
+    def test_preexisting_databases_and_collision_guards(self) -> None:
+        self.sql(self.source, "CREATE ROLE foreign_login LOGIN PASSWORD 'unrelated'")
+        for key in ("POSTGRES_USER", "RECSYS_READER_USER"):
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(RuntimeError, "password authentication failed"):
+                    self.prepare(**{key: "foreign_login"})
+                self.assertEqual(self.sql(
+                    self.source, "SELECT count(*) FROM pg_database WHERE datname='project_data'",
+                ), "0")
+        self.sql(self.source, "CREATE DATABASE project_data")
+        with self.assertRaisesRegex(RuntimeError, "different owner"):
             self.prepare()
-            self.assert_ready()
-        self.sql(self.source, "DROP OWNED BY recsys_reader; DROP ROLE recsys_reader")
-        self.sql(self.vector, "DROP TABLE event_embeddings; DROP TABLE indexer_state")
-        with self.subTest("existing databases without reader role or vector schema"):
-            self.prepare()
-            self.assert_ready()
-        with self.subTest("repeated startup"):
-            self.prepare()
-            self.assert_ready()
+        self.assertEqual(self.sql(
+            self.source, "SELECT pg_get_userbyid(datdba) FROM pg_database "
+            "WHERE datname='project_data'",
+        ), "startup")
+        with self.assertRaisesRegex(RuntimeError, "unprivileged"):
+            self.prepare(POSTGRES_USER="startup")
+        with self.assertRaisesRegex(RuntimeError, "distinct"):
+            self.prepare(AUTH_DB="project_data")
+        self.sql(self.source, "CREATE DATABASE existing OWNER project_owner")
+        self.sql(self.source, "SET ROLE project_owner; CREATE TABLE existing_probe (id int); "
+                 "INSERT INTO existing_probe VALUES (42)", "existing")
+        self.prepare(POSTGRES_DB="existing", POSTGRES_HOST=self.source, VECTOR_HOST=self.vector)
+        self.assertEqual(self.sql(
+            self.source, "SELECT id FROM existing_probe", "existing",
+        ), "42")
+        self.assertEqual(self.sql(
+            self.source, "SELECT has_table_privilege('recsys_reader', 'existing_probe', 'SELECT') "
+            "AND NOT has_table_privilege('recsys_reader', 'existing_probe', 'INSERT')",
+            "existing",
+        ), "t")
 
 
 if __name__ == "__main__":

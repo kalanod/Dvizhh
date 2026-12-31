@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dvizh_backend.api.schemas.event import (
     CreateEventDTO,
+    EventDetailDTO,
     EventDTO,
     EventSort,
     LocationDTO,
@@ -116,11 +117,20 @@ class EventService:
             await self.queries.list_going(user_id), viewer_id=user_id
         )
 
-    async def get_event(self, event_id: UUID, viewer_id: UUID | None = None) -> EventDTO:
+    async def get_event(
+        self, event_id: UUID, viewer_id: UUID | None = None,
+    ) -> EventDetailDTO:
         if viewer_id is not None:
             await self._require_active_profile(viewer_id)
         row = await self._require_visible_row(event_id, viewer_id)
-        return (await self.presenter.to_dtos([row], viewer_id=viewer_id))[0]
+        card = (await self.presenter.to_dtos([row], viewer_id=viewer_id))[0]
+        detail = EventDetailDTO.model_validate(card, from_attributes=True)
+        detail.co_organizers = [
+            UserSummaryDTO.model_validate(profile)
+            for profile in await self.queries.event_managers(row.event.id)
+            if profile.id != row.event.organizer_user_id
+        ]
+        return detail
 
     async def _require_visible_row(self, event_id: UUID, viewer_id: UUID | None) -> EventRow:
         row = await self._require_row(event_id)

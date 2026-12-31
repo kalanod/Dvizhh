@@ -10,6 +10,7 @@ class ApiAuthRepository implements AuthRepository {
 
   @override
   Future<Account?> currentAccount() async {
+    if (await _session.access() == null) return null;
     try {
       final account = await _api.request('/auth/me') as Json;
       return (

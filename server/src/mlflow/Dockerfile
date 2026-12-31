@@ -16,7 +16,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 WORKDIR /app
-COPY --chown=app:app startup.py ./startup.py
+COPY --chown=app:app startup.py artifacts.py ./
 
 USER app
 EXPOSE 5000

@@ -2,11 +2,11 @@
 
 Перейдите в `server/src` перед выполнением команд.
 
-Задать `GRAFANA_ADMIN_PASSWORD` в окружении или локальном `.env`.
+Задать `GRAFANA_ADMIN_PASSWORD` в окружении или локальном `.env_local`.
 Пароль применяется при первом запуске Grafana.
 
 ```shell
-docker compose -f compose.yaml -f compose.logs.yaml up -d --build
+docker compose --env-file .env_local -f compose.yaml -f compose.logs.yaml up -d --build
 ```
 
 Панель «Логи Dvizhh» открывается на `http://127.0.0.1:3000`. Начальный

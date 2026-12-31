@@ -33,10 +33,10 @@ jobs:
       - name: Build fixtures and verify repeatable database startup
         run: |
           # Both integration runners expect these local dvizh-* image names.
-          docker compose -p dvizh build postgres pgvector database-init minio
+          docker compose -p dvizh build postgres pgvector database-init
           uv run --no-project python database-init/tests/test_startup.py
 
-      - name: Backend migrations, tests and Ruff with disposable PostGIS and MinIO
+      - name: Backend migrations, tests and Ruff with disposable PostGIS and SeaweedFS
         working-directory: server/src/backend
         run: uv run --locked python tests/run_integration.py
 
@@ -58,7 +58,7 @@ jobs:
           export COMPOSE_FILE="compose.yaml:$RUNNER_TEMP/ci-db.yaml"
           docker compose up --no-build -d --wait postgres pgvector redis
           docker compose run --rm --no-deps database-init
-          docker compose exec -T postgres createdb -U dvizh_app auth_roles_test
+          docker compose exec -T postgres sh -ec 'createdb -U "$POSTGRES_USER" -O dvizh_app auth_roles_test'
           DATABASE_URL=postgresql+asyncpg://dvizh_app:change-me@127.0.0.1:15432/dvizh_data \
             uv run --directory backend --locked alembic upgrade head
 

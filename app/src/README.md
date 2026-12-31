@@ -4,15 +4,15 @@
 
 ## Запуск
 
-Нужны Flutter 3.50.1 и Dart 3.14. Для Android настройте Android SDK и эмулятор или подключите телефон. Для сборки iOS нужны macOS и Xcode.
+Нужны Flutter 3.50.1 и Dart 3.14. Для Android поддерживается только ARM64 (`arm64-v8a`). Настройте Android SDK и подключите телефон или эмулятор с этой архитектурой. Для сборки iOS нужны macOS и Xcode.
 
 ```sh
 flutter pub get
 flutter devices
-flutter run -d <device-id> --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json
+flutter run --flavor direct -d <device-id> --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json
 ```
 
-Для проверки кода используйте `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` и `flutter test`. Команда `flutter build apk --debug --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json` собирает отладочный APK с публичным API и картой.
+Для проверки кода используйте `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` и `flutter test`. Команда `flutter build apk --flavor direct --target-platform android-arm64 --debug --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json` собирает отладочный APK с публичным API и картой.
 
 ## Обновления Android
 
@@ -26,7 +26,7 @@ GitHub Actions выпускает Android после merge изменений п
 Передайте выбранный файл через `--dart-define-from-file`. Для своего стенда скопируйте `config/live.json` в `config/dev.local.json` и замените `API_ORIGIN` адресом сервиса без `/api`. Релизная сборка требует HTTPS.
 
 ```sh
-flutter build apk --release --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json
+flutter build apk --flavor direct --target-platform android-arm64 --release --dart-define-from-file=config/live.json --dart-define-from-file=config/mapkit.local.json
 ```
 
 Для интеграционного теста укажите адрес отдельного локального Compose-стенда в `DVIZZH_TEST_GATEWAY` и выполните `flutter test test/core/network/mobile_gateway_test.dart`. Тест создаёт тестовый аккаунт и событие. Он принимает только loopback-адрес. Контракт маршрутов описан в [документе FLUTTER_API.md](../../server/src/backend/docs/FLUTTER_API.md).

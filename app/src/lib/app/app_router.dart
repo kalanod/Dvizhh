@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_system/floating_list_panel.dart';
 import '../features/auth/presentation/auth_screen.dart';
+import '../features/auth/presentation/session_provider.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/events/domain/event.dart';
 import '../features/events/presentation/discovery_screen.dart';
 import '../features/events/presentation/event_detail_screen.dart';
 import '../features/events/presentation/event_editor_screen.dart';
-import '../features/events/presentation/event_organizer.dart';
+import '../features/events/presentation/event_participants.dart';
 import '../features/my_events/presentation/my_events_screen.dart';
 import '../features/notifications/presentation/inbox_screen.dart';
 import '../features/notifications/presentation/send_invites_screen.dart';
@@ -24,7 +25,20 @@ const _homeRoute = '/';
 final appRouterProvider = Provider<GoRouter>((ref) {
   final discoveryPanel = FloatingListPanelController();
   ref.onDispose(discoveryPanel.dispose);
+  String? pendingLocation;
   final router = GoRouter(
+    redirect: (context, state) {
+      final signedIn = ref.read(sessionProvider).asData?.value != null;
+      final auth = state.uri.path == '/login' || state.uri.path == '/register';
+      if (signedIn) return auth ? _homeRoute : null;
+      if (auth) return null;
+      if (state.uri.path != _homeRoute &&
+          state.uri.path.startsWith('/') &&
+          !state.uri.hasAuthority) {
+        pendingLocation = state.uri.toString();
+      }
+      return '/login';
+    },
     routes: [
       GoRoute(
         name: 'inbox',
@@ -134,10 +148,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             EventEditorScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
-        name: 'eventRequests',
-        path: '/events/:id/requests',
+        name: 'eventParticipants',
+        path: '/events/:id/participants',
         builder: (context, state) =>
-            EventRequestsScreen(id: state.pathParameters['id']!),
+            EventParticipantsScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         name: 'login',
@@ -160,6 +174,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ),
   );
+  ref.listen(sessionProvider, (previous, next) {
+    final wasSignedIn = previous?.asData?.value != null;
+    final signedIn = next.asData?.value != null;
+    if (wasSignedIn == signedIn) return;
+    final destination = pendingLocation;
+    pendingLocation = null;
+    // Replace the entire stack on login, revocation and logout.
+    router.go(signedIn ? destination ?? _homeRoute : '/login');
+  });
   ref.onDispose(router.dispose);
   return router;
 });

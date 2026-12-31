@@ -1,9 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 class AppFieldFrame extends StatefulWidget {
-  const AppFieldFrame({super.key, required this.enabled, required this.child});
+  const AppFieldFrame({
+    super.key,
+    required this.enabled,
+    required this.child,
+    this.hasError = false,
+  });
 
-  final bool enabled;
+  final bool enabled, hasError;
   final Widget child;
 
   static const spacing = 12.0;
@@ -37,13 +42,25 @@ class _AppFieldFrameState extends State<AppFieldFrame> {
             : const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
+          boxShadow: widget.hasError
+              ? [
+                  BoxShadow(
+                    color: colors.error.withValues(alpha: .28),
+                    offset: const Offset(0, 7),
+                    blurRadius: 14,
+                    spreadRadius: -5,
+                  ),
+                ]
+              : const [],
           color: widget.enabled ? colors.surface : colors.surfaceContainer,
           borderRadius: radius,
         ),
         foregroundDecoration: BoxDecoration(
           borderRadius: radius,
           border: Border.all(
-            color: widget.enabled && _focused
+            color: widget.hasError
+                ? colors.error
+                : widget.enabled && _focused
                 ? colors.primary
                 : colors.outlineVariant,
           ),
