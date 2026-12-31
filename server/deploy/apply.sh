@@ -98,22 +98,17 @@ deployment=$("${compose[@]}" config --format json | python3 -c '
 import json, sys
 from ipaddress import IPv4Address
 config = json.load(sys.stdin)
-if "nginx" in config["services"]:
-    sys.exit("This release requires the old gateway")
-port, = config["services"]["web-app"]["ports"]
+services = config["services"]
+port, = services["web-app"]["ports"]
 host = IPv4Address(port["host_ip"])
 if host.is_unspecified or not 1 <= int(port["published"]) <= 65535:
     sys.exit("Expected a specific APP_BIND_HOST and APP_PORT")
-print(str(host) + ":" + str(port["published"]))
-services = config["services"]
 if "mlflow" in services and "mlflow-gateway" not in services:
     sys.exit("Enable MLflow using deploy/mlflow.enabled")
 db = services["database-init"]["environment"]
 media = services["backend"]["environment"]
-if "S3_ENDPOINT" not in media:
-    sys.exit("This release predates the storage migration")
 for service, host in (("postgres", db["POSTGRES_HOST"]), ("pgvector", db["VECTOR_HOST"]),
-                      ("seaweed", media["S3_ENDPOINT"].split(":")[0])):
+                      ("seaweed", media.get("S3_ENDPOINT", "").split(":")[0])):
     if not host or (service in services) != (host == service):
         sys.exit("Check host and COMPOSE_PROFILES for " + service)
 storage = services["s3-init"]["environment"]
@@ -143,9 +138,8 @@ for service in ("postgres", "pgvector", "seaweed", "redis"):
         sys.exit("Unexpected release volume for " + service)
 ')
 mapfile -t targets <<< "$deployment"
-endpoint=${targets[0]}
 declare -A live
-for service in "${targets[@]:1}"; do
+for service in "${targets[@]}"; do
     id=$("${compose[@]}" ps -q "$service")
     [[ $id =~ ^[0-9a-f]{12,64}$ ]] || fail "Expected one running dvizh $service"
     target=/data
@@ -158,32 +152,6 @@ for service in "${targets[@]:1}"; do
 done
 
 "${compose[@]}" pull
-migrate=false
-if grep -qx 'DVIZH_STORAGE_MIGRATION=1' "$root/.env" && [[ ! -e $deploy/storage-migration.done ]]; then
-    [[ -z ${live[postgres]:-} && -z ${live[seaweed]:-} && ! -f $deploy/mlflow.enabled ]] ||
-        fail "Migration requires external stores and the original non-ML stack"
-    migrate=true
-    "${compose[@]}" --profile migrate pull storage-migration
-    for service in postgres pgvector minio; do
-        id=$(docker ps -q --filter label=com.docker.compose.project=dvizh --filter "label=com.docker.compose.service=$service")
-        [[ $id =~ ^[0-9a-f]{12,64}$ ]] || fail "Expected one running source $service"
-        target=/var/lib/postgresql/data
-        if [[ $service == minio ]]; then target=/data; fi
-        mount=$(docker inspect -f "{{range .Mounts}}{{if eq .Destination \"$target\"}}{{.Name}}{{end}}{{end}}" "$id")
-        [[ $mount == "dvizh_${service}-data" ]] || fail "Unexpected source volume for $service"
-        live[$service]=$id
-    done
-    # Prepare the destination while the old application can still serve traffic.
-    "${compose[@]}" run --rm --no-deps -T database-init
-    "${compose[@]}" run --rm --no-deps -T s3-init
-    echo "Freezing Dvizh writers. On failure keep them stopped until transfer is verified."
-    for service in web-app app-publisher app-updates backend auth-api recommendation-service; do
-        ids=$(docker ps -q --filter label=com.docker.compose.project=dvizh --filter "label=com.docker.compose.service=$service")
-        if [[ -n $ids ]]; then
-            while read -r id; do docker stop --time 60 "$id"; done <<< "$ids"
-        fi
-    done
-fi
 backup=$(mktemp -d "$deploy/backups/$tag-$(date -u +%Y%m%dT%H%M%SZ).XXXXXXXX")
 echo "Saving database dumps in $backup"
 if [[ -n ${live[postgres]:-} ]]; then
@@ -212,33 +180,7 @@ else
     done
 fi
 
-if $migrate; then
-    "${compose[@]}" --profile migrate run --rm --no-deps -T -e WRITERS_STOPPED=yes storage-migration ||
-        fail "Transfer failed. Keep old writers stopped and retry the deployment after diagnosis."
-    printf '%s\n' "$tag" > "$stage/transfer.done"
-    mv -T "$stage/transfer.done" "$deploy/storage-migration.done"
-else
-    "${compose[@]}" run --rm --no-deps -T s3-init || fail "S3 initialization failed"
-fi
-
-# First migration only. Leave unrelated containers and non-conflicting listeners alone.
-legacy=$(docker ps -q --filter label=com.docker.compose.project=dvizh --filter label=com.docker.compose.service=nginx)
-stopped=
-if [[ -n $legacy ]]; then
-    [[ $legacy =~ ^[0-9a-f]{12,64}$ ]] || fail "Ambiguous legacy nginx containers"
-    ports=$(docker port "$legacy" | awk '/\/tcp -> / {print $NF}')
-    if grep -Fqx -e "$endpoint" -e "0.0.0.0:${endpoint##*:}" -e "[::]:${endpoint##*:}" <<< "$ports"; then
-        docker stop "$legacy"
-        stopped=$legacy
-    fi
-fi
-
-# Docker refuses to restart the old listener if the new one already owns the port.
-# Never stop the new application or restore dumps on a failed health check.
 if ! "${compose[@]}" up -d --no-build --wait --wait-timeout 300; then
-    if [[ -n $stopped ]]; then
-        docker start "$stopped" || echo "Could not restart legacy nginx. Check running services." >&2
-    fi
     fail "Deployment failed. Verify containers and database migrations."
 fi
 ln -s "$release" "$stage/current.tmp"

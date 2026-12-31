@@ -40,7 +40,7 @@ class ReleaseTests(unittest.TestCase):
                 ))
                 services = model["services"]
                 self.assertEqual(set(services) & {"postgres", "pgvector", "seaweed"}, expected)
-                self.assertNotIn("storage-migration", services)
+
                 self.assertIn("database-init", services)
                 self.assertIn("@db.test:", services["auth-api"]["environment"]["DATABASE_URL"])
                 self.assertIn("@vector.test:", services["backend"]["environment"]["VECTOR_DATABASE_URL"])
@@ -81,11 +81,10 @@ class ReleaseTests(unittest.TestCase):
         )
         self.assertEqual({name for name in services if name.endswith("-init")},
                          {"database-init", "s3-init"})
-        self.assertIn("storage-migration", images)
-        self.assertEqual(services["storage-migration"]["profiles"], ["migrate"])
-        for name, service in services.items():
-            if name != "storage-migration":
-                self.assertNotIn("OLD_", str(service.get("environment", {})))
+        self.assertEqual(
+            {profile for service in services.values() for profile in service.get("profiles", [])},
+            {"local-db", "local-s3", "ml"},
+        )
         self.assertIn("s3-init", images)
         self.assertIn("database-init", images)
         self.assertIn("mlflow", images)

@@ -33,18 +33,7 @@ docker() {
         *"config --services") python3 -c 'import json, sys; print(*json.load(sys.stdin)["services"], sep="\n")' < "$root/config.json" ;;
         *"config --format json") cat "$root/config.json" ;;
         compose*" ps -q "*) echo "${!#}" > "$root/service"; echo abcdef123456 ;;
-        "ps -q --filter label=com.docker.compose.project=dvizh --filter label=com.docker.compose.service=nginx")
-            if [[ -n ${LEGACY:-} ]]; then echo abc123def456; fi ;;
-        "ps -q --filter label=com.docker.compose.project=dvizh --filter label=com.docker.compose.service="*)
-            echo "${*: -1}" | cut -d= -f3 > "$root/service"
-            echo abcdef123456 ;;
-        "stop --time 60 abcdef123456") return 0 ;;
-        *"pull storage-migration"|*" -T database-init") return 0 ;;
-        *"WRITERS_STOPPED=yes storage-migration") [[ -z ${FAIL_COPY:-} ]] ;;
-        "port abc123def456") echo "80/tcp -> $LEGACY" ;;
-        "stop abc123def456"|"start abc123def456") return 0 ;;
         inspect*) echo "dvizh_$(cat "$root/service")-data${BAD_VOLUME:-}" ;;
-        *" -T s3-init") [[ -z ${FAIL_S3:-} ]] ;;
         *" pull") return 0 ;;
         *"pg_dump"*) [[ -z ${FAIL_DUMP:-} ]] && echo SQL ;;
         *" up -d --no-build --wait"*) [[ -z ${FAIL_UP:-} ]] ;;
@@ -117,7 +106,7 @@ class DeploymentTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode != 0, reject, result.stderr.decode())
 
-    def shared_storage(self):
+    def test_shared_storage(self):
         path = self.root / "config.json"
         config = json.loads(path.read_text())
         services = config["services"]
@@ -135,32 +124,10 @@ class DeploymentTest(unittest.TestCase):
             }}
         path.write_text(json.dumps(config))
 
-    def test_one_time_migration(self):
-        self.shared_storage()
-        with (self.root / ".env").open("a") as out:
-            out.write("DVIZH_STORAGE_MIGRATION=1\n")
-        marker = self.root / "deploy/storage-migration.done"
-        self.deploy("server-v1.2.3", reject=True, FAIL_COPY="1")
-        self.assertFalse(marker.exists())
-        log = self.root / "log"
-        self.assertNotIn(" up -d ", log.read_text())
-        log.write_text("")
-        self.deploy("server-v1.2.3")
-        commands = log.read_text()
-        self.assertLess(commands.index(" -T database-init"), commands.index("stop --time"))
-        self.assertLess(commands.index("stop --time"), commands.index("pg_dumpall"))
-        self.assertLess(commands.rindex("pg_dumpall"), commands.index("WRITERS_STOPPED=yes"))
-        self.assertLess(commands.index("WRITERS_STOPPED=yes"), commands.index(" up -d "))
-        self.assertTrue(marker.exists())
-        log.write_text("")
-        self.deploy("server-v1.2.3")
-        self.assertNotIn("stop --time", log.read_text())
-        self.assertNotIn("storage-migration", log.read_text())
-
-    def test_shared_storage(self):
-        self.shared_storage()
         self.deploy("server-v1.2.3")
         commands = (self.root / "log").read_text()
+        self.assertEqual(commands.count(" up -d "), 1)
+        self.assertLess(commands.rindex("pg_dump"), commands.index(" up -d "))
         self.assertNotIn("pg_dumpall", commands)
         self.assertNotIn("ps -q postgres", commands)
         self.assertIn("ps -q redis", commands)
@@ -185,30 +152,13 @@ class DeploymentTest(unittest.TestCase):
         commands = (self.root / "log").read_text()
         self.assertIn("--profile local-db --profile local-s3 --profile ml", commands)
 
-    def test_first_migration(self):
-        for endpoint, fail in (
-            ("127.0.0.1:9001", ""),
-            ("0.0.0.0:9001", "1"),
-            ("127.0.0.1:9002", ""),
-        ):
-            with self.subTest(endpoint=endpoint):
-                log = self.root / "log"
-                log.write_text("")
-                self.deploy(
-                    "server-v1.2.3", reject=bool(fail), LEGACY=endpoint, FAIL_UP=fail
-                )
-                commands = log.read_text()
-                if endpoint.endswith(":9001"):
-                    self.assertLess(
-                        commands.rindex("pg_dumpall"),
-                        commands.index("stop abc123def456"),
-                    )
-                    self.assertLess(
-                        commands.index("stop abc123def456"), commands.index(" up -d ")
-                    )
-                else:
-                    self.assertNotIn("stop ", commands)
-                self.assertEqual("start abc123def456" in commands, bool(fail))
+    def test_rejects_unspecified_host_before_pull(self):
+        path = self.root / "config.json"
+        config = json.loads(path.read_text())
+        config["services"]["web-app"]["ports"][0]["host_ip"] = "0.0.0.0"
+        path.write_text(json.dumps(config))
+        self.deploy("server-v1.2.3", reject=True)
+        self.assertNotIn(" pull", (self.root / "log").read_text())
 
     def test_installer_preserves_settings(self):
         installer = Path(__file__).with_name("install.sh").read_text()
@@ -245,21 +195,17 @@ class DeploymentTest(unittest.TestCase):
     def test_failure_keeps_previous_release(self):
         self.deploy("server-v1.2.3")
         before = self.current.resolve()
-        for fault in ("BAD_VOLUME", "FAIL_S3", "FAIL_DUMP", "FAIL_UP"):
+        for fault in ("BAD_VOLUME", "FAIL_DUMP", "FAIL_UP"):
             with self.subTest(fault=fault):
                 log = self.root / "log"
                 log.write_text("")
                 self.deploy(
                     "server-v2.0.0",
                     reject=True,
-                    LEGACY="127.0.0.1:9001",
                     **{fault: "1"},
                 )
                 self.assertEqual(self.current.resolve(), before)
                 self.assertEqual(" up -d " in log.read_text(), fault == "FAIL_UP")
-                self.assertEqual(
-                    "stop abc123def456" in log.read_text(), fault == "FAIL_UP"
-                )
 
 
 if __name__ == "__main__":

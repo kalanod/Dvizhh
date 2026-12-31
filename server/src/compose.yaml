@@ -6,48 +6,6 @@ x-service-logging: &service-logging
     mode: non-blocking
 
 services:
-  storage-migration:
-    profiles: [migrate]
-    build: ./storage-migration
-    restart: "no"
-    environment:
-      OLD_POSTGRES_HOST: postgres
-      OLD_POSTGRES_PORT: "5432"
-      OLD_POSTGRES_DB: ${OLD_POSTGRES_DB:-dvizh_data}
-      OLD_POSTGRES_USER: ${OLD_POSTGRES_USER:-}
-      OLD_POSTGRES_PASSWORD: ${OLD_POSTGRES_PASSWORD:-}
-      OLD_AUTH_DB: dvizh_auth
-      OLD_VECTOR_HOST: pgvector
-      OLD_VECTOR_PORT: "5432"
-      OLD_VECTOR_DB: ${OLD_VECTOR_DB:-dvizh_vectors}
-      OLD_VECTOR_USER: ${OLD_VECTOR_USER:-}
-      OLD_VECTOR_PASSWORD: ${OLD_VECTOR_PASSWORD:-}
-      OLD_MINIO_USER: ${OLD_MINIO_USER:-}
-      OLD_MINIO_PASSWORD: ${OLD_MINIO_PASSWORD:-}
-      OLD_MEDIA_BUCKET: ${OLD_MEDIA_BUCKET:-media}
-      S3_ENDPOINT: ${S3_ENDPOINT:-seaweed:8333}
-      S3_BUCKET: ${S3_BUCKET:-dvizh-media}
-      S3_SECURE: ${S3_SECURE:-false}
-      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      AUTH_DB: ${AUTH_DB:-dvizh_auth}
-      VECTOR_HOST: ${VECTOR_HOST:-pgvector}
-      VECTOR_PORT: ${VECTOR_PORT:-5432}
-      POSTGRES_DB: ${POSTGRES_DB:-dvizh_data}
-      POSTGRES_USER: ${POSTGRES_USER:-dvizh_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-      VECTOR_DB: ${VECTOR_DB:-dvizh_vectors}
-      VECTOR_USER: ${VECTOR_USER:-dvizh}
-      VECTOR_PASSWORD: ${VECTOR_PASSWORD:?Set VECTOR_PASSWORD}
-    volumes:
-      - transfer-state:/state
-      - media-credentials:/credentials:ro
-    depends_on:
-      database-init:
-        condition: service_completed_successfully
-      s3-init:
-        condition: service_completed_successfully
-
   s3-init:
     build: ./s3-init
     environment:
@@ -349,7 +307,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  transfer-state:
   postgres-data:
   pgvector-data:
   redis-data:

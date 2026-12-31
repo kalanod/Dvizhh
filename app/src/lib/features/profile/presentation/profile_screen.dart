@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/api_providers.dart';
-import '../../../design_system/action_button.dart';
 import '../../../design_system/async_content.dart';
 import '../../../design_system/tab_swipe.dart';
 import '../../auth/presentation/session_provider.dart';
@@ -33,7 +32,7 @@ class ProfileScreen extends ConsumerWidget {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         actionsPadding: const EdgeInsetsDirectional.only(end: 12),
         actions: [
-          if (id == null)
+          if (id == null) ...[
             TabSwipeBoundary(
               child: IconButton.filledTonal(
                 tooltip: 'Уведомления',
@@ -41,6 +40,14 @@ class ProfileScreen extends ConsumerWidget {
                 icon: const Icon(Icons.notifications_none_rounded),
               ),
             ),
+            TabSwipeBoundary(
+              child: IconButton.filledTonal(
+                tooltip: 'Настройки',
+                onPressed: () => context.pushNamed('settings'),
+                icon: const Icon(Icons.settings_outlined),
+              ),
+            ),
+          ],
         ],
       ),
       body: AsyncContent(
@@ -64,7 +71,6 @@ class ProfileScreen extends ConsumerWidget {
                       Object _,
                     ) {}, // AsyncContent shows the refresh error.
                   ),
-              onLogout: ref.read(sessionProvider.notifier).logout,
             ),
           );
         },
@@ -78,13 +84,11 @@ class _ProfileContent extends StatelessWidget {
     required this.profile,
     required this.viewerId,
     required this.onRefresh,
-    required this.onLogout,
   });
 
   final Profile profile;
   final String? viewerId;
   final Future<void> Function() onRefresh;
-  final Future<void> Function() onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -168,23 +172,6 @@ class _ProfileContent extends StatelessWidget {
                               color: colors.onSurfaceVariant,
                             ),
                             onTap: () => context.pushNamed('friends'),
-                          ),
-                        ),
-                      ),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TabSwipeBoundary(
-                          child: FilledButtonTheme(
-                            data: FilledButtonThemeData(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                foregroundColor: colors.error,
-                              ),
-                            ),
-                            child: ActionButton(
-                              label: 'Выйти',
-                              action: onLogout,
-                            ),
                           ),
                         ),
                       ),

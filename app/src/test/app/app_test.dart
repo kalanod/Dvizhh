@@ -25,6 +25,7 @@ import 'package:dvizzh_app/features/events/presentation/map/map_marker_icon.dart
 import 'package:dvizzh_app/features/events/presentation/map/map_marker_hold_controller.dart';
 import 'package:dvizzh_app/features/events/presentation/map/map_user_dot.dart';
 import 'package:dvizzh_app/features/my_events/domain/my_events_repository.dart';
+import 'package:dvizzh_app/features/settings/presentation/app_theme_mode.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -33,6 +34,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../support/test_api.dart';
 import '../support/test_event_map.dart';
@@ -121,6 +123,55 @@ class _TestLocation implements DeviceLocationSource {
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  testWidgets(
+    'Profile settings persist the theme and display the installed version',
+    (tester) async {
+      PackageInfo.setMockInitialValues(
+        appName: 'Движж',
+        packageName: 'app.dvizzh.dvizzh_app',
+        version: '1.2.3',
+        buildNumber: '45',
+        buildSignature: '',
+      );
+      final system = tester.platformDispatcher;
+      system.platformBrightnessTestValue = Brightness.light;
+      addTearDown(system.clearPlatformBrightnessTestValue);
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await _pumpApp(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Уведомления'), findsOneWidget);
+      expect(find.text('Выйти'), findsNothing);
+      await tester.tap(find.byTooltip('Настройки'));
+      await tester.pumpAndSettle();
+      final version = find.text('Версия 1.2.3 (45)');
+      expect(version, findsOneWidget);
+      expect(find.text('Выйти'), findsOneWidget);
+      Future<void> check(
+        String label,
+        ThemeMode mode,
+        Brightness brightness,
+      ) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(Theme.of(tester.element(version)).brightness, brightness);
+        expect(await AppThemeMode.load(), mode);
+      }
+
+      await check('Тёмная', ThemeMode.dark, Brightness.dark);
+      await check('Светлая', ThemeMode.light, Brightness.light);
+      system.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(Theme.of(tester.element(version)).brightness, Brightness.light);
+      await check('Система', ThemeMode.system, Brightness.dark);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Настройки'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'The app follows the system theme without resetting the map or sheet',
@@ -483,6 +534,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Настройки'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Выйти'));
     await tester.pumpAndSettle();
     await login('demo');
@@ -567,7 +620,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('@maria'), findsOneWidget);
       expect(find.byTooltip('Редактировать профиль'), findsNothing);
-      expect(find.text('Выйти'), findsNothing);
+      expect(find.byTooltip('Настройки'), findsNothing);
       expect(find.text('Удалить из друзей'), findsOneWidget);
     },
   );

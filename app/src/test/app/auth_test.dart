@@ -91,6 +91,8 @@ void main() {
     expect(find.byType(EventDetailScreen), findsOneWidget);
     router.push('/profile');
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Настройки'));
+    await tester.pumpAndSettle();
     await tap(tester, 'Выйти');
     expect(find.text('Вход'), findsOneWidget);
     expect(router.canPop(), isFalse);
