@@ -17,6 +17,7 @@ dependencies:
   geolocator: ^14.1.2
   go_router: ^18.1.0
   image_picker: ^1.2.4
+  package_info_plus: ^10.2.2
   material_ui: ^1.1.0
   timezone: ^0.11.2
   url_launcher: ^6.3.3

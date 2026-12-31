@@ -17,6 +17,7 @@ import '../features/notifications/presentation/send_invites_screen.dart';
 import '../features/profile/presentation/friends_screen.dart';
 import '../features/profile/presentation/profile_edit_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/settings/presentation/settings_screen.dart';
 import 'tab_branch_transition.dart';
 import 'tab_scaffold.dart';
 
@@ -44,6 +45,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'inbox',
         path: '/notifications',
         builder: (context, state) => const InboxScreen(),
+      ),
+      GoRoute(
+        name: 'settings',
+        path: '/profile/settings',
+        builder: (context, state) => const SettingsScreen(),
       ),
       GoRoute(
         name: 'friends',

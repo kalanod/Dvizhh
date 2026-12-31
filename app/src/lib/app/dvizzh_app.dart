@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/network/api_providers.dart';
 import '../design_system/app_theme.dart';
 import '../features/auth/presentation/session_provider.dart';
+import '../features/settings/presentation/app_theme_mode.dart';
 import '../features/updates/presentation/update_gate.dart';
 import 'app_router.dart';
 
@@ -25,7 +26,7 @@ class DvizzhApp extends ConsumerWidget {
       routerConfig: ref.watch(appRouterProvider),
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: ref.watch(appThemeModeProvider),
       // Change native map styling and marker artwork in a single frame.
       themeAnimationStyle: AnimationStyle.noAnimation,
       builder: (context, child) {

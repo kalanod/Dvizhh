@@ -15,9 +15,7 @@ docker compose --env-file .env_local up --build
 ```
 
 В PowerShell для первого копирования используйте `if (!(Test-Path .env_local)) { Copy-Item .env.example .env_local }`.
-Для перехода со старого локального `.env` перенесите свои настройки в `.env_local` по новому шаблону.
-Сохраните `COMPOSE_PROFILES=local-db,local-s3`. SeaweedFS использует отдельный том.
-Если нужны старые файлы, сначала [перенесите объекты](server/deploy/README.md#storage).
+Локально оставьте `COMPOSE_PROFILES=local-db,local-s3`. На сервере с [общими хранилищами](server/deploy/README.md#storage) укажите `COMPOSE_PROFILES=` в `.env`.
 Указывайте `--env-file .env_local` и для остальных команд, например `docker compose --env-file .env_local down`.
 
 Сайт: **http://localhost:8080**. 
@@ -153,4 +151,3 @@ Compose публикует порт 8002 контейнера web-app на `APP_
 - [pgvector](server/src/pgvector/docs/README.md) — назначение векторной БД, схема хранения и настройка.
 - [Alembic сервиса аутентификации](server/src/auth-api/alembic/README) — краткая справка об окружении миграций.
 - [Роли аккаунтов](server/src/auth-api/docs/roles.md) — роли `user`/`admin` и начальный аккаунт администратора.
-
