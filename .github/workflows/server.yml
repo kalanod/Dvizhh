@@ -64,7 +64,15 @@ jobs:
           persist-credentials: false
       - name: Test release packaging
         run: python3 -m unittest discover -s .github/ci
+      - name: Docker and BuildKit versions
+        run: |
+          docker version
+          docker compose version
+          docker buildx version
+          docker buildx ls
+          docker info --format 'storage={{.Driver}}'
       - name: Publish images and versioned Compose bundle
+        id: publish_images
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,6 +86,15 @@ jobs:
           env -u GH_TOKEN python3 .github/ci/server_release.py "$RELEASE_TAG"
           gh release create "$RELEASE_TAG" server.tar.gz --verify-tag \
             --title "Server $RELEASE_TAG" --generate-notes --latest=false
+
+      - name: Diagnose failed GHCR push
+        if: failure() && steps.publish_images.outputs.failed_image != ''
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED_IMAGE: ${{ steps.publish_images.outputs.failed_image }}
+          LAYER_STATUS: ${{ steps.publish_images.outputs.layers }}
+        run: python3 .github/ci/ghcr_diagnostics.py
 
   deploy:
     needs: [verify, publish]

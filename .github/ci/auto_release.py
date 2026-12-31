@@ -15,7 +15,11 @@ def components(paths):
                 ("android/", "lib/", "assets/", "config/", "third_party/")
             ) or relative in ("pubspec.yaml", "pubspec.lock"):
                 selected.add("app")
-        elif path == ".github/workflows/server.yml":
+        elif path in {
+            ".github/workflows/server.yml",
+            ".github/ci/server_release.py",
+            ".github/ci/ghcr_diagnostics.py",
+        }:
             selected.add("server")
         elif path.startswith("server/src/"):
             relative = path.removeprefix("server/src/")
