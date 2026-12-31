@@ -104,6 +104,10 @@ jobs:
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
+          : "${HOST:?Missing DEPLOY_HOST in prod}"
+          : "${USERNAME:?Missing DEPLOY_USER in prod}"
+          : "${SSH_KEY:?Missing DEPLOY_SSH_KEY in prod}"
+          : "${KNOWN_HOSTS:?Missing DEPLOY_KNOWN_HOSTS in prod}"
           umask 077
           dir=$(mktemp -d)
           trap 'rm -rf "$dir"' EXIT
