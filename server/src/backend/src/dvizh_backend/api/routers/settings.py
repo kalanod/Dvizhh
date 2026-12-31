@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter, Depends, Response
 
 from dvizh_backend.api.dependencies import (
@@ -23,11 +22,11 @@ async def get_settings(service: SettingsServiceDep, response: Response) -> Setti
 
 @router.post("/actions/{action_id}", response_model_exclude_none=True)
 async def execute_action(
-    action_id: str,
-    body: SettingsActionRequest,
-    context: AccountContextDep,
-    response: Response,
-    service: SettingsServiceDep,
+        action_id: str,
+        body: SettingsActionRequest,
+        context: AccountContextDep,
+        response: Response,
+        service: SettingsServiceDep,
 ) -> SettingsActionResponse:
     response.headers["Cache-Control"] = "no-store"
     return await service.execute(action_id, body.rows, context)

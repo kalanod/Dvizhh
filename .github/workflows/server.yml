@@ -4,6 +4,8 @@ run-name: Deploy ${{ inputs.tag || github.ref_name }}
 on:
   workflow_call:
     secrets:
+      MAPKIT_API_KEY:
+        required: false
       DEPLOY_HOST:
         required: true
       DEPLOY_PORT:
@@ -15,6 +17,9 @@ on:
       DEPLOY_KNOWN_HOSTS:
         required: true
     inputs:
+      app_tag:
+        type: string
+        default: ''
       tag:
         type: string
         required: true
@@ -96,10 +101,21 @@ jobs:
           gh release create "$RELEASE_TAG" server.tar.gz --verify-tag \
             --title "Server $RELEASE_TAG" --generate-notes --latest=false
 
+  android-build:
+    needs: verify
+    if: inputs.app_tag != ''
+    uses: ./.github/workflows/android-build.yml
+    with:
+      tag: ${{ inputs.app_tag }}
+    secrets:
+      MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
+
   deploy:
-    needs: [verify, publish]
+    needs: [verify, publish, android-build]
     if: >-
       always() && !cancelled() && needs.verify.result == 'success' &&
+      ((inputs.app_tag == '' && needs.android-build.result == 'skipped') ||
+      (inputs.app_tag != '' && needs.android-build.result == 'success')) &&
       (needs.publish.result == 'success' ||
       (github.event_name == 'workflow_dispatch' && needs.publish.result == 'skipped'))
     runs-on: ubuntu-24.04

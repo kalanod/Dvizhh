@@ -41,11 +41,11 @@ async def media_config(settings: SettingsDep) -> MediaConfigDTO:
     },
 )
 async def upload_media(
-    request: Request,
-    user_id: UUID,
-    media: MediaServiceDep,
-    actor: RequiredActorDep,
-    filename: Annotated[str | None, Query(max_length=255)] = None,
+        request: Request,
+        user_id: UUID,
+        media: MediaServiceDep,
+        actor: RequiredActorDep,
+        filename: Annotated[str | None, Query(max_length=255)] = None,
 ) -> MediaDTO:
     check_actor(actor, user_id)
     limit = media.max_upload_bytes
@@ -77,13 +77,13 @@ async def upload_media(
     },
 )
 async def media_content(
-    media_id: UUID,
-    media: MediaServiceDep,
-    actor: OptionalActorDep,
-    viewer_id: Annotated[
-        UUID | None,
-        Query(deprecated=True, description="Ранее использованный идентификатор зрителя."),
-    ] = None,
+        media_id: UUID,
+        media: MediaServiceDep,
+        actor: OptionalActorDep,
+        viewer_id: Annotated[
+            UUID | None,
+            Query(deprecated=True, description="Ранее использованный идентификатор зрителя."),
+        ] = None,
 ) -> Response:
     # Keep accepting legacy image URLs while basing visibility on the actual session.
     data, content_type = await media.content(media_id, actor)
@@ -99,7 +99,7 @@ async def media_content(
 
 @router.put("/users/{user_id}/avatar", summary="Назначить или убрать аватар.")
 async def set_avatar(
-    user_id: UUID, body: MediaSelectionDTO, media: MediaServiceDep, actor: RequiredActorDep,
+        user_id: UUID, body: MediaSelectionDTO, media: MediaServiceDep, actor: RequiredActorDep,
 ) -> ProfileDTO:
     check_actor(actor, user_id)
     return await media.set_avatar(actor, body.media_id)
@@ -107,11 +107,11 @@ async def set_avatar(
 
 @router.put("/events/{event_id}/cover", summary="Назначить или убрать обложку.")
 async def set_cover(
-    event_id: UUID,
-    actor_id: UUID,
-    body: MediaSelectionDTO,
-    media: MediaServiceDep,
-    actor: RequiredActorDep,
+        event_id: UUID,
+        actor_id: UUID,
+        body: MediaSelectionDTO,
+        media: MediaServiceDep,
+        actor: RequiredActorDep,
 ) -> EventDTO:
     check_actor(actor, actor_id)
     return await media.set_cover(event_id, actor, body.media_id)

@@ -15,11 +15,11 @@ class UpdateGate:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         minimum = self.policy.minimum_build
         if (
-            minimum > 1
-            and scope["type"] == "http"
-            and scope["method"] != "OPTIONS"
-            and scope["path"] != "/api/health"
-            and _outdated(Headers(scope=scope), minimum)
+                minimum > 1
+                and scope["type"] == "http"
+                and scope["method"] != "OPTIONS"
+                and scope["path"] != "/api/health"
+                and _outdated(Headers(scope=scope), minimum)
         ):
             response = JSONResponse(
                 {"code": "APP_UPDATE_REQUIRED", "detail": "Обновите приложение Движж."},
@@ -33,11 +33,11 @@ class UpdateGate:
 def _outdated(headers: Headers, minimum: int) -> bool:
     build = headers.get("x-dvizh-build", "")
     return (
-        headers.get("x-dvizh-client") == "flutter"
-        and headers.get("x-dvizh-platform") == "android"
-        and headers.get("x-dvizh-channel") == "beta"
-        and len(build) <= 10
-        and build.isascii()
-        and build.isdecimal()
-        and 0 < int(build) < minimum
+            headers.get("x-dvizh-client") == "flutter"
+            and headers.get("x-dvizh-platform") == "android"
+            and headers.get("x-dvizh-channel") == "beta"
+            and len(build) <= 10
+            and build.isascii()
+            and build.isdecimal()
+            and 0 < int(build) < minimum
     )

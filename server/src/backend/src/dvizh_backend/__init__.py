@@ -1,2 +1,1 @@
 """Dvizh backend service."""
-

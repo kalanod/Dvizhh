@@ -41,7 +41,9 @@ jobs:
     uses: ./.github/workflows/server.yml
     with:
       tag: ${{ needs.versions.outputs.server }}
+      app_tag: ${{ needs.versions.outputs.app }}
     secrets:
+      MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -59,5 +61,6 @@ jobs:
     uses: ./.github/workflows/android.yml
     with:
       tag: ${{ needs.versions.outputs.app }}
+      prebuilt: ${{ needs.versions.outputs.server != '' }}
     secrets:
       MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}

@@ -21,7 +21,7 @@ class AccountCommandError(Exception):
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(
-        self, req: Request, fp: object, code: int, msg: str, headers: object, newurl: str
+            self, req: Request, fp: object, code: int, msg: str, headers: object, newurl: str
     ) -> None:
         return None
 
@@ -31,12 +31,12 @@ class AccountGateway:
         self.auth_url = auth_url.rstrip("/")
 
     async def change_password(
-        self, command: ChangePasswordCommand, context: AccountRequestContext
+            self, command: ChangePasswordCommand, context: AccountRequestContext
     ) -> None:
         await asyncio.to_thread(self._change_password, command, context)
 
     def _change_password(
-        self, command: ChangePasswordCommand, context: AccountRequestContext
+            self, command: ChangePasswordCommand, context: AccountRequestContext
     ) -> None:
         headers = {
             "Content-Type": "application/json",

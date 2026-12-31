@@ -12,6 +12,8 @@ class AutoReleaseTests(unittest.TestCase):
     def test_scopes(self):
         for path in (
             "app/src/android/app/build.gradle.kts",
+            ".github/workflows/android-build.yml",
+            ".github/workflows/android.yml",
             "app/src/lib/main.dart",
             "app/src/pubspec.lock",
             "app/src/assets/icon.png",

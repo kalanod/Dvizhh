@@ -51,11 +51,11 @@ def request_context(**fields: object) -> Iterator[None]:
 
 
 def record_dependency(
-    dependency: str,
-    operation: str,
-    started: float | None,
-    error: BaseException | None = None,
-    **fields: object,
+        dependency: str,
+        operation: str,
+        started: float | None,
+        error: BaseException | None = None,
+        **fields: object,
 ) -> None:
     context = _context.get() or {}
     request_id = context.get("request_id")
@@ -113,7 +113,7 @@ class JsonFormatter(logging.Formatter):
             fields.update(error_fields(record.exc_info[1]))
         status = fields.get("status")
         successful = record.levelno == logging.INFO and (
-            status == "OK" or isinstance(status, int) and 200 <= status < 400
+                status == "OK" or isinstance(status, int) and 200 <= status < 400
         )
         entry = {
             "timestamp": datetime.fromtimestamp(record.created, UTC).isoformat(

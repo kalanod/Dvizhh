@@ -58,7 +58,7 @@ def error_fields(error: BaseException) -> dict[str, object]:
         module = frame.f_globals.get("__package__") or frame.f_globals.get("__name__", "")
         package = module.split(".", 1)[0]
         if package in _SOURCE_ROOTS and package in filename.parts:
-            source_path = filename.parts[filename.parts.index(package) :]
+            source_path = filename.parts[filename.parts.index(package):]
             file = f"{_SOURCE_ROOTS[package]}/{'/'.join(source_path)}"
             location = (file, line, function)
         stack.append({"file": file, "line": line, "function": function})

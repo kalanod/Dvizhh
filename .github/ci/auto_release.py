@@ -15,6 +15,8 @@ def components(paths):
                 ("android/", "lib/", "assets/", "config/", "third_party/")
             ) or relative in ("pubspec.yaml", "pubspec.lock"):
                 selected.add("app")
+        elif path in {".github/workflows/android-build.yml", ".github/workflows/android.yml"}:
+            selected.add("app")
         elif path in {
             ".github/workflows/server.yml",
             ".github/ci/server_release.py",

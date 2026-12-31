@@ -31,8 +31,8 @@ class MapsService:
         logger.error("Yandex Maps browser error", extra={"stage": stage, "online": online})
 
     async def suggest(
-        self, text: str, city: str, latitude: float | None, longitude: float | None,
-        referer: str,
+            self, text: str, city: str, latitude: float | None, longitude: float | None,
+            referer: str,
     ) -> list[dict[str, str | None]]:
         settings = self.settings
         if not settings.yandex_suggest_api_key:
