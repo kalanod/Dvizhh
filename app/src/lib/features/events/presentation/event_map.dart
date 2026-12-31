@@ -76,6 +76,21 @@ class _EventMapState extends ConsumerState<EventMap>
   final _discovery = MapDiscoveryController();
   MapViewport? _discoveryViewport;
   MapDiscoverySnapshot? _snapshot;
+  MapFocus? _shownFocus;
+
+  void _focusEvent(MapFocus focus) {
+    _hold.interruptCamera();
+    _clearFilter();
+    _panel.collapse(context);
+    _panel.scrollToStart();
+    final point = focus.target;
+    _cameraTarget.value = MapCameraTarget(
+      (latitude: point.latitude, longitude: point.longitude),
+      math.max(_currentCamera().zoom, 16.0),
+      animated: !MediaQuery.disableAnimationsOf(context),
+    );
+  }
+
   ({MapSurfaceState surface, EventMapRenderer render, Widget widget})? _mapView;
 
   MapCameraTarget _getInitialCamera() {
@@ -350,6 +365,15 @@ class _EventMapState extends ConsumerState<EventMap>
     final feed = ref.read(eventFeedProvider.notifier);
     final renderer = ref.watch(eventMapRendererProvider);
     final ready = renderer.asData != null;
+    final focus = options.focus;
+    if (ready && focus != _shownFocus) {
+      _shownFocus = focus;
+      if (focus != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _shownFocus == focus) _focusEvent(focus);
+        });
+      }
+    }
     final preview = _hold.preview;
     final cache = ref.watch(mapPointCacheProvider);
     ref.watch(mapPointUpdatesProvider);
@@ -462,13 +486,59 @@ class _EventMapState extends ConsumerState<EventMap>
                     horizontal: 12 * (1 - progress),
                   ),
                   child: TabSwipeBoundary(
-                    child: widget.toolbarBuilder(
-                      progress,
-                      _panel.isExpanded,
-                      _centerOnUser,
-                      _expandForSearch,
-                      _collapsePanel,
-                    ),
+                    child: focus == null
+                        ? widget.toolbarBuilder(
+                            progress,
+                            _panel.isExpanded,
+                            _centerOnUser,
+                            _expandForSearch,
+                            _collapsePanel,
+                          )
+                        : PopScope<void>(
+                            canPop: false,
+                            onPopInvokedWithResult: (didPop, _) {
+                              if (didPop) return;
+                              if (_panel.isExpanded) {
+                                _collapsePanel();
+                              } else {
+                                ref
+                                    .read(discoveryOptionsProvider.notifier)
+                                    .focus(null);
+                              }
+                            },
+                            child: Material(
+                              color: Theme.of(context).colorScheme.surface,
+                              elevation: 3,
+                              borderRadius: BorderRadius.circular(
+                                26 * (1 - progress),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: TextButton.icon(
+                                      onPressed: () => _focusEvent(focus),
+                                      icon: const Icon(
+                                        Icons.location_on_outlined,
+                                      ),
+                                      label: Text(
+                                        focus.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Вернуть обычную карту',
+                                    onPressed: () => ref
+                                        .read(discoveryOptionsProvider.notifier)
+                                        .focus(null),
+                                    icon: const Icon(Icons.close_rounded),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                   ),
                 );
               },

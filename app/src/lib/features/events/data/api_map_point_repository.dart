@@ -42,6 +42,7 @@ class ApiMapPointRepository implements MapPointRepository {
 
 EventMapPoint decodeMapPoint(Json item) => (
   event: decodeEvent(item['event'] as Json),
+  isPast: item['is_past'] as bool? ?? false,
   latitude: (item['latitude'] as num).toDouble(),
   longitude: (item['longitude'] as num).toDouble(),
   borderColor: item['border_color'] as String?,

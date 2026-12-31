@@ -8,11 +8,17 @@ from uuid import uuid4
 
 import asyncpg
 import grpc
-from dvizh_logging import error_fields, request_context
-from dvizh_logging.tracing import finish_span, keep_request_log, record_span_error, server_span
 from google.protobuf.empty_pb2 import Empty
 from google.protobuf.json_format import MessageToDict
 from redis.exceptions import RedisError
+
+from dvizh_recommendation.logging import error_fields, request_context
+from dvizh_recommendation.logging.tracing import (
+    finish_span,
+    keep_request_log,
+    record_span_error,
+    server_span,
+)
 
 from .generated import recommendation_service_pb2 as pb
 from .generated import recommendation_service_pb2_grpc

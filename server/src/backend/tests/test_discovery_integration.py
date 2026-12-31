@@ -12,7 +12,11 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from test_event_sorting import Catalog, run_in_rollback
 
-from dvizh_backend.api.schemas.discovery import DiscoveryBootstrapRequest, DiscoveryRequest
+from dvizh_backend.api.schemas.discovery import (
+    DiscoveryBootstrapRequest,
+    DiscoveryCellRequest,
+    DiscoveryRequest,
+)
 from dvizh_backend.config import Settings
 from dvizh_backend.database.models import (
     Event,
@@ -409,5 +413,41 @@ def test_pagination_freezes_personal_interest_and_profile_origin(sort):
                 assert current["as_of"] == before["as_of"]
         assert seen == [item.id for item in complete.feed.items]
         assert len(seen) == len(set(seen)) == 8
+
+    run_in_rollback(scenario)
+
+
+@pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="Requires disposable PostGIS")
+def test_cell_period_and_explicit_occurrence_preserve_visibility():
+    async def scenario(catalog: Catalog, _queries):
+        owner, viewer, tag = await catalog.profile(), await catalog.profile(), await catalog.tag()
+        active, _ = await catalog.event(owner, (tag,), title="Next", point=(60, 30))
+        past, occurrence = await catalog.event(owner, (tag,), title="Past", point=(60, 30))
+        old = await catalog.session.get(EventOccurrence, occurrence)
+        old.starts_at = catalog.now - timedelta(days=2)
+        old.ends_at = catalog.now - timedelta(days=1)
+        await catalog.session.flush()
+        service = EventDiscoveryService(catalog.session, Settings(
+            _env_file=None, discovery_token_secret="period-integration-test-" * 2,
+        ))
+
+        async def points(**filters):
+            page = await service.cell(DiscoveryCellRequest(
+                filters={"tag_id": tag, **filters},
+                viewport=dict(west=29, east=31, south=59, north=61, zoom=10,
+                              center={"latitude": 60, "longitude": 30}),
+            ), viewer)
+            return [(item.event.id, item.is_past) for item in page.items]
+
+        assert await points() == [(active, False)]
+        assert await points(period="past") == [(past, True)]
+        event = await catalog.session.get(Event, past)
+        old.status = "COMPLETED"
+        event.status = "COMPLETED"
+        await catalog.session.flush()
+        assert await points(period="all", occurrence_id=occurrence) == [(past, True)]
+        event.participation_type = "FRIENDS"
+        await catalog.session.flush()
+        assert await points(period="all", occurrence_id=occurrence) == []
 
     run_in_rollback(scenario)

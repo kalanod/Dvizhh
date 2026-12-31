@@ -4,6 +4,9 @@ import '../domain/event_repository.dart';
 Json encodeDiscoveryFilters(EventQuery query, {String? viewerId}) => {
   'viewer_id': viewerId,
   'q': query.text,
+  if (query.scope.period != EventPeriod.current)
+    'period': query.scope.period.name,
+  'occurrence_id': ?query.scope.target?.occurrenceId,
   'tag_id': query.tagId,
   'date_from': query.dateFrom,
   'date_to': query.dateTo,

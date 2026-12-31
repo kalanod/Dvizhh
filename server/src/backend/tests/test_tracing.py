@@ -3,12 +3,13 @@ import json
 import logging
 
 import pytest
-from dvizh_logging import JsonFormatter, log_dependency, tracing
-from dvizh_logging.http import RequestLoggingMiddleware
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
+
+from dvizh_backend.logging import JsonFormatter, log_dependency, tracing
+from dvizh_backend.logging.http import RequestLoggingMiddleware
 
 
 @pytest.mark.parametrize(

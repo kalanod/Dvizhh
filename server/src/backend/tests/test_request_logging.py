@@ -1,9 +1,9 @@
 import json
 
-from dvizh_logging import JsonFormatter
 from fastapi.testclient import TestClient
 
 from dvizh_backend.database.database_service import DatabaseService
+from dvizh_backend.logging import JsonFormatter
 from dvizh_backend.main import app
 
 

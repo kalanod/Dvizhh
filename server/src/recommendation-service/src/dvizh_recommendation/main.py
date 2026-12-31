@@ -6,9 +6,10 @@ from contextlib import asynccontextmanager, suppress
 from functools import partial
 
 import grpc
-from dvizh_logging import configure_logging, error_fields
 from grpc_health.v1 import health, health_pb2, health_pb2_grpc
 from redis.asyncio import Redis
+
+from dvizh_recommendation.logging import configure_logging, error_fields
 
 from .candidates import LatestRecommendations
 from .catalog import filter_available_items

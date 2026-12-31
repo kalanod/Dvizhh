@@ -91,10 +91,7 @@ services:
   backend:
     volumes:
       - media-credentials:/credentials:ro
-    build:
-      context: ./backend
-      additional_contexts:
-        dvizh_logging: ./packages/dvizh-logging
+    build: ./backend
     logging: *service-logging
     environment:
       APP_NAME: Dvizh API
@@ -134,10 +131,7 @@ services:
     restart: unless-stopped
 
   auth-api:
-    build:
-      context: ./auth-api
-      additional_contexts:
-        dvizh_logging: ./packages/dvizh-logging
+    build: ./auth-api
     logging: *service-logging
     environment:
       APP_NAME: Dvizh Auth API
@@ -156,10 +150,7 @@ services:
     restart: unless-stopped
 
   recommendation-service:
-    build:
-      context: ./recommendation-service
-      additional_contexts:
-        dvizh_logging: ./packages/dvizh-logging
+    build: ./recommendation-service
     logging: *service-logging
     environment:
       APP_NAME: Dvizh Recommendation Service

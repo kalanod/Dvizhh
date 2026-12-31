@@ -22,7 +22,18 @@ typedef EventMapBounds = ({
   double east,
   double north,
 });
+
+enum EventPeriod { current, past, all }
+
+typedef OccurrenceTarget = ({
+  String occurrenceId,
+  double latitude,
+  double longitude,
+});
+typedef DiscoveryScope = ({EventPeriod period, OccurrenceTarget? target});
+
 typedef EventQuery = ({
+  DiscoveryScope scope,
   String text,
   String? tagId,
   String? dateFrom,
@@ -32,12 +43,23 @@ typedef EventQuery = ({
 });
 
 const defaultEventQuery = (
+  scope: (period: EventPeriod.current, target: null),
   text: '',
   tagId: null,
   dateFrom: null,
   dateTo: null,
   availableOnly: false,
   sort: 'novelty',
+);
+
+EventQuery eventOccurrenceQuery(OccurrenceTarget target) => (
+  scope: (period: EventPeriod.all, target: target),
+  text: defaultEventQuery.text,
+  tagId: defaultEventQuery.tagId,
+  dateFrom: defaultEventQuery.dateFrom,
+  dateTo: defaultEventQuery.dateTo,
+  availableOnly: defaultEventQuery.availableOnly,
+  sort: defaultEventQuery.sort,
 );
 
 typedef MapViewport = ({

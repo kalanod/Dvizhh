@@ -5,6 +5,7 @@ import 'event_repository.dart';
 
 typedef EventMapPoint = ({
   Event event,
+  bool isPast,
   double latitude,
   double longitude,
   String? borderColor,
@@ -22,8 +23,15 @@ typedef MapPointOrigin = ({double latitude, double longitude});
 typedef MapPointQuery = ({EventQuery filters, MapPointOrigin? origin});
 
 extension MapPointQueryProjection on MapPointQuery {
+  bool needsCell(MapCell cell) {
+    final point = filters.scope.target;
+    return point == null ||
+        mapCellAt(cell.zoom, point.latitude, point.longitude) == cell;
+  }
+
   MapPointQuery get dataQuery => (
     filters: (
+      scope: filters.scope,
       text: filters.text.trim(),
       tagId: null,
       dateFrom: filters.dateFrom,

@@ -60,7 +60,6 @@ jobs:
           bash -n server/deploy/apply.sh
           python3 server/deploy/test_apply.py
           python3 -m unittest discover -s .github/ci -p 'test_server_release.py'
-          python3 -m unittest discover -s .github/ci -p 'test_ghcr_diagnostics.py'
       - name: Validate Compose configurations
         env:
           MLFLOW_AUTH_ADMIN_PASSWORD: local-only-ci-admin

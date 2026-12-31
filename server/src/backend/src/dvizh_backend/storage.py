@@ -2,9 +2,10 @@ import asyncio
 from io import BytesIO
 
 import urllib3
-from dvizh_logging import log_dependency
 from minio import Minio
 from minio.error import S3Error
+
+from dvizh_backend.logging import log_dependency
 
 from .config import Settings
 from .services.media_errors import StorageUnavailableError

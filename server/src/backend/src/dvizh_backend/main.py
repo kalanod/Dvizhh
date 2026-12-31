@@ -3,8 +3,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import uvicorn
-from dvizh_logging import error_fields
-from dvizh_logging.http import RequestLoggingMiddleware, configure_http_logging
 from fastapi import FastAPI
 
 from dvizh_backend.api.errors import register_error_handlers
@@ -25,6 +23,8 @@ from dvizh_backend.api.routers import settings as settings_router
 from dvizh_backend.api.update_gate import UpdateGate
 from dvizh_backend.config import get_settings
 from dvizh_backend.database.database_service import DatabaseService
+from dvizh_backend.logging import error_fields
+from dvizh_backend.logging.http import RequestLoggingMiddleware, configure_http_logging
 from dvizh_backend.services.update_policy import UpdatePolicy
 from dvizh_backend.storage import MediaStorage
 

@@ -9,6 +9,7 @@ import '../domain/event.dart';
 import 'event_hero_cover.dart';
 import 'event_organizer.dart';
 import 'event_participants.dart';
+import 'event_place_actions.dart';
 import 'event_preferences.dart';
 import 'event_providers.dart';
 import 'event_tag_category_label.dart' show EventTagBadge;
@@ -111,7 +112,6 @@ class _EventSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final place = event.place?.label;
     final status = switch (event.status) {
       'DRAFT' => 'Черновик',
       'CANCELLED' => 'Событие отменено',
@@ -170,8 +170,7 @@ class _EventSummary extends StatelessWidget {
                       icon: Icons.calendar_today_outlined,
                       text: eventDateLabel(context, event),
                     ),
-                    if (place != null && place.isNotEmpty)
-                      _EventFact(icon: Icons.place_outlined, text: place),
+                    if (event.place != null) EventPlaceActions(event: event),
                   ],
                 ),
                 if (event.tags.isNotEmpty)

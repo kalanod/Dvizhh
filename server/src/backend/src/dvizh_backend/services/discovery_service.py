@@ -152,8 +152,8 @@ class EventDiscoveryService:
             if request.cursor is not None:
                 raise DiscoveryContextError(str(error)) from error
             raise
-        rank_by_occurrence = {row["occurrence_id"]: row["rank"] for row in rows}
-        points = await self._points(list(rank_by_occurrence), viewer_id)
+        by_occurrence = {row["occurrence_id"]: row for row in rows}
+        points = await self._points(list(by_occurrence), viewer_id)
         items = [
             DiscoveryCellPoint(
                 event=point.event,
@@ -161,7 +161,8 @@ class EventDiscoveryService:
                 longitude=point.longitude,
                 border_color=point.border_color,
                 shape=point.shape,
-                rank=rank_by_occurrence[point.event.occurrence_id],
+                rank=by_occurrence[point.event.occurrence_id]["rank"],
+                is_past=by_occurrence[point.event.occurrence_id]["is_past"],
             )
             for point in points
         ]

@@ -33,8 +33,20 @@ MockResponse mockDiscovery(
   final from = filters['date_from'] as String?;
   final to = filters['date_to'] as String?;
 
+  bool past(Json event) =>
+      event['status'] == 'COMPLETED' ||
+      DateTime.parse((event['ends_at'] ?? event['starts_at']) as String)
+          .isBefore(DateTime.now());
   final items = events.where((event) {
-    if (event['status'] != 'PUBLISHED') return false;
+    if (filters['occurrence_id'] != null &&
+        filters['occurrence_id'] != event['occurrence_id']) {
+      return false;
+    }
+    final period = filters['period'] ?? 'current';
+    if (period != 'all' && past(event) != (period == 'past')) return false;
+    if (event['status'] != 'PUBLISHED' && event['status'] != 'COMPLETED') {
+      return false;
+    }
     final text = '${event['title']} ${event['description']}'.toLowerCase();
     final date = (event['starts_at'] as String).substring(0, 10);
     final place = event['location'] as Json?;
@@ -84,6 +96,7 @@ MockResponse mockDiscovery(
                 ((event['tags'] as List).cast<Json>().firstOrNull?['category']
                     as Json?)?['color'],
             'shape': 'circle',
+            'is_past': past(event),
             'rank': [0, rank, event['starts_at'], event['id']],
           },
     ];

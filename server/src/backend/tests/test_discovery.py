@@ -187,8 +187,14 @@ def test_local_map_points_share_rank_and_only_present_complete_areas(monkeypatch
 
 def test_cell_pages_validate_independently_and_keep_cursor_context(monkeypatch):
     first, second = uuid4(), uuid4()
-    ranked_first = {"occurrence_id": first, "rank": [-2, first.hex], "after": [2, str(first)]}
-    ranked_second = {"occurrence_id": second, "rank": [-1, second.hex], "after": [1, str(second)]}
+    ranked_first = {
+        "is_past": False, "occurrence_id": first,
+        "rank": [-2, first.hex], "after": [2, str(first)],
+    }
+    ranked_second = {
+        "is_past": True, "occurrence_id": second,
+        "rank": [-1, second.hex], "after": [1, str(second)],
+    }
     repository = SimpleNamespace(
         ranking={"origin": [60, 30]},
         feed=AsyncMock(side_effect=[
@@ -222,6 +228,7 @@ def test_cell_pages_validate_independently_and_keep_cursor_context(monkeypatch):
         assert page1.items[0].rank == ranked_first["rank"]
         assert page1.next_cursor is not None
         page2 = await service.cell(body.model_copy(update={"cursor": page1.next_cursor}), None)
+        assert not page1.items[0].is_past and page2.items[0].is_past
         assert page2.next_cursor is None
         assert page2.revision != page1.revision
 

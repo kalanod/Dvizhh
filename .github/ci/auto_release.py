@@ -18,7 +18,6 @@ def components(paths):
         elif path in {
             ".github/workflows/server.yml",
             ".github/ci/server_release.py",
-            ".github/ci/ghcr_diagnostics.py",
         }:
             selected.add("server")
         elif path.startswith("server/src/"):

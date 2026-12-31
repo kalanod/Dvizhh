@@ -19,8 +19,10 @@ from dvizh_backend.database.models import (
     Location,
 )
 from dvizh_backend.database.models.enums import (
+    EventStatus,
     FriendshipStatus,
     MapMarkerPriority,
+    OccurrenceStatus,
     ParticipationStatus,
 )
 
@@ -71,6 +73,8 @@ class DiscoveryRepository:
         self.ranking: dict = {}
         query = EventQueryService(session)
         statement = query.public_statement(
+            include_completed=filters.period != "current",
+            occurrence_id=filters.occurrence_id,
             text_query=filters.q or None,
             tag_id=filters.tag_id,
             date_from=filters.date_from,
@@ -82,12 +86,18 @@ class DiscoveryRepository:
         end = func.coalesce(EventOccurrence.ends_at, EventOccurrence.starts_at)
         local_today = cast(func.timezone(EventOccurrence.timezone, as_of), Date)
         local_start = query._local_date(EventOccurrence.starts_at)
-        statement = statement.where(
+        current = and_(
+            Event.status == EventStatus.PUBLISHED,
+            EventOccurrence.status == OccurrenceStatus.SCHEDULED,
             or_(
                 end >= as_of,
                 and_(EventOccurrence.is_all_day, local_start == local_today),
-            )
+            ),
         )
+        if filters.period == "current":
+            statement = statement.where(current)
+        elif filters.period == "past":
+            statement = statement.where(~current)
         if viewport is not None:
             statement = statement.where(
                 Location.position.is_not(None), viewport_predicate(Location.position, viewport)
@@ -136,6 +146,7 @@ class DiscoveryRepository:
             )
         # Only eligible occurrences participate. One canonical row per event, before counts/limits.
         eligible = statement.with_only_columns(
+            (~current).label("is_past"),
             Event.id.label("event_id"),
             EventOccurrence.id.label("occurrence_id"),
             EventOccurrence.starts_at.label("starts_at"),
@@ -152,7 +163,8 @@ class DiscoveryRepository:
             .over(
                 partition_by=Event.id,
                 order_by=(
-                    case((EventOccurrence.starts_at <= as_of, 0), else_=1),
+                    case((~current, 2), (EventOccurrence.starts_at <= as_of, 0), else_=1),
+                    case((~current, EventOccurrence.starts_at)).desc(),
                     EventOccurrence.starts_at,
                     EventOccurrence.id,
                 ),
@@ -256,6 +268,7 @@ class DiscoveryRepository:
             c.occurrence_id,
             c.event_id,
             c.starts_at,
+            c.is_past,
             *(key.expression.label(f"sort_{index}") for index, key in enumerate(keys)),
         )
         where = self.cell_predicate(cell) if cell is not None else None
