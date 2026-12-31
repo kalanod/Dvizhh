@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import tarfile
 import tempfile
@@ -23,6 +24,51 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.digest("other:8")
 
+    def test_storage_profiles(self):
+        for profiles, expected in (
+            ("", set()),
+            ("local-db", {"postgres", "pgvector"}),
+            ("local-s3", {"seaweed"}),
+            ("local-db,local-s3", {"postgres", "pgvector", "seaweed"}),
+        ):
+            with self.subTest(profiles=profiles):
+                model = json.loads(subprocess.check_output(
+                    ["docker", "compose", "--env-file", ".env.example", "config", "--format", "json"],
+                    cwd=release.ROOT,
+                    env=dict(os.environ, COMPOSE_PROFILES=profiles, POSTGRES_HOST="db.test",
+                             VECTOR_HOST="vector.test", S3_ENDPOINT="files.test:8333"),
+                ))
+                services = model["services"]
+                self.assertEqual(set(services) & {"postgres", "pgvector", "seaweed"}, expected)
+                self.assertNotIn("storage-migration", services)
+                self.assertIn("database-init", services)
+                self.assertIn("@db.test:", services["auth-api"]["environment"]["DATABASE_URL"])
+                self.assertIn("@vector.test:", services["backend"]["environment"]["VECTOR_DATABASE_URL"])
+                for name in ("backend", "app-updates", "app-publisher"):
+                    self.assertEqual(services[name]["environment"]["S3_ENDPOINT"], "files.test:8333")
+
+    def test_credential_isolation(self):
+        services = release.source()["services"]
+        for name, service in services.items():
+            env = service.get("environment", {})
+            if name not in {"database-init", "postgres", "pgvector"}:
+                self.assertNotIn("ADMIN_PASSWORD", str(env))
+            if name not in {"s3-init", "seaweed"}:
+                self.assertNotIn("SEAWEEDFS_SECRET_KEY", str(env))
+        for name, role in (("app-updates", "reader"), ("app-publisher", "writer"),
+                           ("backend", "media"), ("mlflow", "mlflow")):
+            service = services[name]
+            self.assertEqual(service["depends_on"]["s3-init"]["condition"],
+                             "service_completed_successfully")
+            mounts = [m for m in service["volumes"] if "credentials" in str(m)]
+            self.assertEqual(len(mounts), 1)
+            self.assertEqual(mounts[0]["source"], f"{role}-credentials")
+            self.assertEqual(mounts[0]["target"], "/credentials")
+            self.assertTrue(mounts[0]["read_only"])
+        for name in ("backend", "auth-api", "recommendation-service", "mlflow"):
+            self.assertEqual(services[name]["depends_on"]["database-init"]["condition"],
+                             "service_completed_successfully")
+
     def test_production_compose(self):
         config = release.source()
         services = config["services"]
@@ -33,14 +79,23 @@ class ReleaseTests(unittest.TestCase):
             services["web-app"]["ports"],
             ["${APP_BIND_HOST:-0.0.0.0}:${APP_PORT:-8080}:8002"],
         )
+        self.assertEqual({name for name in services if name.endswith("-init")},
+                         {"database-init", "s3-init"})
+        self.assertIn("storage-migration", images)
+        self.assertEqual(services["storage-migration"]["profiles"], ["migrate"])
+        for name, service in services.items():
+            if name != "storage-migration":
+                self.assertNotIn("OLD_", str(service.get("environment", {})))
+        self.assertIn("s3-init", images)
         self.assertIn("database-init", images)
         self.assertIn("mlflow", images)
         self.assertEqual(
             services["app-publisher"]["image"], services["app-updates"]["image"]
         )
-        self.assertEqual(
-            services["minio-init"]["image"], services["app-updates-init"]["image"]
-        )
+        self.assertIn("seaweed", images)
+        self.assertEqual(services["seaweed"]["profiles"], ["local-s3"])
+        for name in ("postgres", "pgvector"):
+            self.assertEqual(services[name]["profiles"], ["local-db"])
         self.assertIn(
             "${POSTGRES_PASSWORD", services["backend"]["environment"]["DATABASE_URL"]
         )

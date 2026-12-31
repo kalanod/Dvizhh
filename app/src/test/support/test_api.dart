@@ -20,11 +20,17 @@ ProviderContainer createApiTestContainer({
   DeviceLocationSource? location,
   Interceptor? interceptor,
   bool useTestMap = true,
+  MockApiAdapter? adapter,
+  RefreshTokenStore? tokenStore,
 }) {
   final dio = Dio(BaseOptions(baseUrl: _testConfig.origin.toString()))
-    ..httpClientAdapter = MockApiAdapter(clusterEvents: clusterEvents);
+    ..httpClientAdapter =
+        adapter ?? MockApiAdapter(clusterEvents: clusterEvents);
   if (interceptor != null) dio.interceptors.add(interceptor);
-  final session = MobileSession(ApiClient(dio), MemoryRefreshTokenStore());
+  final session = MobileSession(
+    ApiClient(dio),
+    tokenStore ?? MemoryRefreshTokenStore(),
+  );
   final container = ProviderContainer(
     overrides: [
       appConfigProvider.overrideWithValue(_testConfig),

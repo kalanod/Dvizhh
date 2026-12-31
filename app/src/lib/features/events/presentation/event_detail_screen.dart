@@ -8,6 +8,7 @@ import '../../auth/presentation/session_provider.dart';
 import '../domain/event.dart';
 import 'event_hero_cover.dart';
 import 'event_organizer.dart';
+import 'event_participants.dart';
 import 'event_preferences.dart';
 import 'event_providers.dart';
 import 'event_tag_category_label.dart' show EventTagBadge;
@@ -84,31 +85,13 @@ class EventDetailScreen extends ConsumerWidget {
                     ),
                   ),
                 ],
-                if (value.organizerId case final organizer?) ...[
+                const SizedBox(height: 12),
+                EventParticipantsTile(event: value),
+                if (viewerId != null &&
+                    viewerId == value.organizerId &&
+                    value.status == 'PUBLISHED') ...[
                   const SizedBox(height: 12),
-                  _EventSection(
-                    title: 'Организатор',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.person_outline),
-                          ),
-                          title: const Text('Профиль организатора'),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => context.pushNamed(
-                            'userProfile',
-                            pathParameters: {'id': organizer},
-                          ),
-                        ),
-                        if (viewerId == organizer &&
-                            value.status == 'PUBLISHED')
-                          EventOrganizer(event: value),
-                      ],
-                    ),
-                  ),
+                  EventOrganizer(event: value),
                 ],
               ],
             ),

@@ -25,11 +25,11 @@ def test_runner_isolates_environment_and_cleans_up(monkeypatch):
     monkeypatch.setattr(runner, "wait_ready", Mock())
     monkeypatch.setattr(runner, "python", commands)
     monkeypatch.setattr(runner.subprocess, "run", cleanup)
-    runner.run("postgres-test", "minio-test")
+    runner.run("postgres-test", "seaweed-test")
     environment = commands.call_args_list[0].kwargs["environment"]
     assert environment["DATABASE_URL"] == environment["TEST_DATABASE_URL"]
     assert environment["DATABASE_URL"].endswith("@127.0.0.1:51001/dvizh_media_test")
-    assert environment["TEST_MINIO_ENDPOINT"] == "127.0.0.1:51002"
+    assert environment["TEST_S3_ENDPOINT"] == "127.0.0.1:51002"
     assert dict(os.environ) == original
     assert [call.args for call in commands.call_args_list[1:]] == [
         ("-m", "alembic", "upgrade", "head"), ("-m", "alembic", "check"),
@@ -55,7 +55,7 @@ def test_failure_always_cleans_owned_containers(monkeypatch, stage):
     cleanup = Mock()
     monkeypatch.setattr(runner.subprocess, "run", cleanup)
     with pytest.raises((subprocess.CalledProcessError, RuntimeError)):
-        runner.run("postgres-test", "minio-test")
+        runner.run("postgres-test", "seaweed-test")
     assert cleanup.call_count == 2
     for call in cleanup.call_args_list:
         assert call.args[0][:3] == ["docker", "rm", "--force"]

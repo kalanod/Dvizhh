@@ -34,7 +34,7 @@ from urllib.request import Request, urlopen
 
 stage = Path(sys.argv[1]) / "bundle"
 stage.mkdir()
-expected = {"compose.yaml", "compose.mlflow.prod.yaml", "app-updates/init.sh", "mlflow/Caddyfile", "VERSION"}
+expected = {"compose.yaml", "compose.mlflow.prod.yaml", "mlflow/Caddyfile", "VERSION"}
 limit = 2 * 1024 * 1024
 payload = os.fdopen(3, "rb").read(limit + 1)
 if len(payload) > limit:
@@ -86,11 +86,15 @@ fi
 cd "$release"
 compose=(docker compose -p dvizh --env-file .env -f compose.yaml)
 if [[ -f $deploy/mlflow.enabled ]]; then
+    # Explicit --profile replaces COMPOSE_PROFILES, so preserve active local stores.
+    enabled=$("${compose[@]}" config --services)
+    if grep -qx postgres <<< "$enabled"; then compose+=(--profile local-db); fi
+    if grep -qx seaweed <<< "$enabled"; then compose+=(--profile local-s3); fi
     compose+=(--profile ml -f compose.mlflow.prod.yaml)
 fi
 
 # Check the rendered destination and the live mounts before pulling or starting anything.
-endpoint=$("${compose[@]}" config --format json | python3 -c '
+deployment=$("${compose[@]}" config --format json | python3 -c '
 import json, sys
 from ipaddress import IPv4Address
 config = json.load(sys.stdin)
@@ -101,7 +105,35 @@ host = IPv4Address(port["host_ip"])
 if host.is_unspecified or not 1 <= int(port["published"]) <= 65535:
     sys.exit("Expected a specific APP_BIND_HOST and APP_PORT")
 print(str(host) + ":" + str(port["published"]))
-for service in ("postgres", "pgvector", "minio", "redis"):
+services = config["services"]
+if "mlflow" in services and "mlflow-gateway" not in services:
+    sys.exit("Enable MLflow using deploy/mlflow.enabled")
+db = services["database-init"]["environment"]
+media = services["backend"]["environment"]
+if "S3_ENDPOINT" not in media:
+    sys.exit("This release predates the storage migration")
+for service, host in (("postgres", db["POSTGRES_HOST"]), ("pgvector", db["VECTOR_HOST"]),
+                      ("seaweed", media["S3_ENDPOINT"].split(":")[0])):
+    if not host or (service in services) != (host == service):
+        sys.exit("Check host and COMPOSE_PROFILES for " + service)
+storage = services["s3-init"]["environment"]
+if "seaweed" not in services:
+    if storage["SEAWEEDFS_SECRET_KEY"] == "local-storage-admin":
+        sys.exit("Set the shared SeaweedFS credentials")
+if "postgres" not in services:
+    if db["PG_ADMIN_PASSWORD"] == "local-db-admin":
+        sys.exit("Set the shared PostgreSQL credentials")
+    if any(db[key].startswith("change-me") for key in
+           ("POSTGRES_PASSWORD", "VECTOR_PASSWORD", "RECSYS_READER_PASSWORD", "MLFLOW_DATABASE_PASSWORD")):
+        sys.exit("Set unique project database passwords")
+if "mlflow" in services:
+    scheme = "https" if storage["S3_SECURE"].lower() == "true" else "http"
+    if services["mlflow"]["environment"]["MLFLOW_S3_ENDPOINT_URL"] != scheme + "://" + media["S3_ENDPOINT"]:
+        sys.exit("MLflow must use the provisioned S3 endpoint")
+for service in ("postgres", "pgvector", "seaweed", "redis"):
+    if service != "redis" and service not in services:
+        continue
+    print(service)
     target = "/var/lib/postgresql/data" if service in ("postgres", "pgvector") else "/data"
     volume = service + "-data"
     mounts = config["services"][service].get("volumes", [])
@@ -110,8 +142,10 @@ for service in ("postgres", "pgvector", "minio", "redis"):
     ):
         sys.exit("Unexpected release volume for " + service)
 ')
+mapfile -t targets <<< "$deployment"
+endpoint=${targets[0]}
 declare -A live
-for service in postgres pgvector minio redis; do
+for service in "${targets[@]:1}"; do
     id=$("${compose[@]}" ps -q "$service")
     [[ $id =~ ^[0-9a-f]{12,64}$ ]] || fail "Expected one running dvizh $service"
     target=/data
@@ -124,13 +158,68 @@ for service in postgres pgvector minio redis; do
 done
 
 "${compose[@]}" pull
+migrate=false
+if grep -qx 'DVIZH_STORAGE_MIGRATION=1' "$root/.env" && [[ ! -e $deploy/storage-migration.done ]]; then
+    [[ -z ${live[postgres]:-} && -z ${live[seaweed]:-} && ! -f $deploy/mlflow.enabled ]] ||
+        fail "Migration requires external stores and the original non-ML stack"
+    migrate=true
+    "${compose[@]}" --profile migrate pull storage-migration
+    for service in postgres pgvector minio; do
+        id=$(docker ps -q --filter label=com.docker.compose.project=dvizh --filter "label=com.docker.compose.service=$service")
+        [[ $id =~ ^[0-9a-f]{12,64}$ ]] || fail "Expected one running source $service"
+        target=/var/lib/postgresql/data
+        if [[ $service == minio ]]; then target=/data; fi
+        mount=$(docker inspect -f "{{range .Mounts}}{{if eq .Destination \"$target\"}}{{.Name}}{{end}}{{end}}" "$id")
+        [[ $mount == "dvizh_${service}-data" ]] || fail "Unexpected source volume for $service"
+        live[$service]=$id
+    done
+    # Prepare the destination while the old application can still serve traffic.
+    "${compose[@]}" run --rm --no-deps -T database-init
+    "${compose[@]}" run --rm --no-deps -T s3-init
+    echo "Freezing Dvizh writers. On failure keep them stopped until transfer is verified."
+    for service in web-app app-publisher app-updates backend auth-api recommendation-service; do
+        ids=$(docker ps -q --filter label=com.docker.compose.project=dvizh --filter "label=com.docker.compose.service=$service")
+        if [[ -n $ids ]]; then
+            while read -r id; do docker stop --time 60 "$id"; done <<< "$ids"
+        fi
+    done
+fi
 backup=$(mktemp -d "$deploy/backups/$tag-$(date -u +%Y%m%dT%H%M%SZ).XXXXXXXX")
 echo "Saving database dumps in $backup"
-for service in postgres pgvector; do
-    docker exec "${live[$service]}" sh -ec 'exec pg_dumpall -w -U "$POSTGRES_USER"' |
-        gzip > "$backup/$service.sql.gz.partial"
-    mv "$backup/$service.sql.gz.partial" "$backup/$service.sql.gz"
-done
+if [[ -n ${live[postgres]:-} ]]; then
+    for service in postgres pgvector; do
+        docker exec "${live[$service]}" sh -ec 'exec pg_dumpall -w -U "$POSTGRES_USER"' |
+            gzip > "$backup/$service.sql.gz.partial"
+        mv "$backup/$service.sql.gz.partial" "$backup/$service.sql.gz"
+    done
+else
+    # Dump only project databases. Credentials stay in the service environment.
+    databases=(main auth vector)
+    if [[ -f $deploy/mlflow.enabled ]]; then databases+=(mlflow); fi
+    for db in "${databases[@]}"; do
+        "${compose[@]}" run --rm --no-deps -T --entrypoint sh database-init -euc '
+            export PGCONNECT_TIMEOUT=10 PGHOST="$POSTGRES_HOST" PGPORT="$POSTGRES_PORT"
+            export PGUSER="$POSTGRES_USER" PGPASSWORD="$POSTGRES_PASSWORD" PGDATABASE="$POSTGRES_DB"
+            case "$1" in
+                auth) export PGDATABASE="$AUTH_DB" ;;
+                vector) export PGHOST="$VECTOR_HOST" PGPORT="$VECTOR_PORT" PGUSER="$VECTOR_USER" \
+                    PGPASSWORD="$VECTOR_PASSWORD" PGDATABASE="$VECTOR_DB" ;;
+                mlflow) export PGDATABASE="$MLFLOW_DB" PGUSER="$MLFLOW_USER" PGPASSWORD="$MLFLOW_DATABASE_PASSWORD" ;;
+            esac
+            exec pg_dump --no-password
+        ' dump "$db" | gzip > "$backup/$db.sql.gz.partial"
+        mv "$backup/$db.sql.gz.partial" "$backup/$db.sql.gz"
+    done
+fi
+
+if $migrate; then
+    "${compose[@]}" --profile migrate run --rm --no-deps -T -e WRITERS_STOPPED=yes storage-migration ||
+        fail "Transfer failed. Keep old writers stopped and retry the deployment after diagnosis."
+    printf '%s\n' "$tag" > "$stage/transfer.done"
+    mv -T "$stage/transfer.done" "$deploy/storage-migration.done"
+else
+    "${compose[@]}" run --rm --no-deps -T s3-init || fail "S3 initialization failed"
+fi
 
 # First migration only. Leave unrelated containers and non-conflicting listeners alone.
 legacy=$(docker ps -q --filter label=com.docker.compose.project=dvizh --filter label=com.docker.compose.service=nginx)

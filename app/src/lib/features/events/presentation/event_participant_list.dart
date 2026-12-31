@@ -3,71 +3,69 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/async_content.dart';
 import '../../profile/presentation/profile_avatar.dart';
-import '../domain/event_editor.dart';
+import '../../profile/domain/profile.dart';
+import '../domain/event_roster.dart';
 
 typedef ReviewParticipant = Future<void> Function(String userId, bool accept);
 
 class EventParticipantList extends StatelessWidget {
   const EventParticipantList({
     super.key,
-    required this.people,
-    required this.onReview,
+    required this.roster,
+    required this.query,
+    this.onReview,
   });
-
-  final List<EventParticipant> people;
-  final ReviewParticipant onReview;
+  final EventRoster roster;
+  final String query;
+  final ReviewParticipant? onReview;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    if (people.isEmpty) {
+    final requests = EventRoster.search(roster.requests, query);
+    final staff = EventRoster.search(roster.staff, query);
+    final going = EventRoster.search(roster.going, query);
+    if (requests.isEmpty && staff.isEmpty && going.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.people_outline_rounded,
-              size: 44,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Пока нет участников и заявок',
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-          ],
+        child: Text(
+          query.trim().isEmpty ? 'Пока нет участников' : 'Никого не нашли',
+          style: Theme.of(context).textTheme.titleMedium,
         ),
       );
     }
-    final requests = <EventParticipant>[];
-    final going = <EventParticipant>[];
-    for (final person in people) {
-      (person.status == 'REQUESTED' ? requests : going).add(person);
-    }
-    return SafeArea(
-      top: false,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: CustomScrollView(
-            slivers: [
-              if (requests.isNotEmpty)
-                _Section(title: 'Заявки', people: requests, onReview: onReview),
-              if (going.isNotEmpty) _Section(title: 'Участники', people: going),
-              const SliverToBoxAdapter(child: SizedBox(height: 24)),
-            ],
+    return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        if (requests.isNotEmpty)
+          _Section(
+            title: 'Заявки',
+            people: requests,
+            roster: roster,
+            onReview: onReview,
           ),
-        ),
-      ),
+        if (staff.isNotEmpty)
+          _Section(
+            title: staff.length == 1 ? 'Организатор' : 'Организаторы',
+            people: staff,
+            roster: roster,
+          ),
+        if (going.isNotEmpty)
+          _Section(title: 'Идут', people: going, roster: roster),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ],
     );
   }
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.people, this.onReview});
+  const _Section({
+    required this.title,
+    required this.people,
+    required this.roster,
+    this.onReview,
+  });
   final String title;
-  final List<EventParticipant> people;
+  final List<Profile> people;
+  final EventRoster roster;
   final ReviewParticipant? onReview;
 
   @override
@@ -138,8 +136,10 @@ class _Section extends StatelessWidget {
               itemBuilder: (context, index) {
                 final person = people[index];
                 return _ParticipantRow(
-                  key: ValueKey(person.profile.id),
-                  person: person,
+                  key: ValueKey(person.id),
+                  profile: person,
+                  isFriend: roster.friendIds.contains(person.id),
+                  isHost: roster.organizerIds.contains(person.id),
                   review: review,
                 );
               },
@@ -154,16 +154,19 @@ class _Section extends StatelessWidget {
 class _ParticipantRow extends StatelessWidget {
   const _ParticipantRow({
     super.key,
-    required this.person,
+    required this.profile,
+    required this.isFriend,
+    required this.isHost,
     required this.review,
   });
-  final EventParticipant person;
+  final Profile profile;
+  final bool isHost, isFriend;
   final ReviewParticipant? review;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final profile = person.profile;
+
     final action = review;
     return Material(
       type: MaterialType.transparency,
@@ -175,7 +178,36 @@ class _ParticipantRow extends StatelessWidget {
           'userProfile',
           pathParameters: {'id': profile.id},
         ),
-        leading: ProfileAvatar(profile: profile, size: 42),
+        leading: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ProfileAvatar(profile: profile, size: 42),
+            if (isFriend)
+              Positioned(
+                right: -3,
+                bottom: -2,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xff168357),
+                    border: Border.all(
+                      width: 2,
+                      color: theme.colorScheme.surfaceContainer,
+                    ),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(2),
+                    child: Icon(
+                      Icons.person_rounded,
+                      size: 13,
+                      color: Colors.white,
+                      semanticLabel: 'Друг',
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
         title: Text(
           profile.displayName,
           maxLines: 2,
@@ -191,7 +223,14 @@ class _ParticipantRow extends StatelessWidget {
           ),
         ),
         trailing: action == null
-            ? const Icon(Icons.chevron_right_rounded, size: 20)
+            ? isHost
+                  ? const Icon(
+                      Icons.star_rounded,
+                      color: Color(0xffe6aa20),
+                      size: 26,
+                      semanticLabel: 'Организатор',
+                    )
+                  : null
             : _ReviewButtons(onReview: (accept) => action(profile.id, accept)),
       ),
     );

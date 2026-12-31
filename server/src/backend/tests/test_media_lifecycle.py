@@ -1,4 +1,4 @@
-"""HTTP tests require dedicated PostgreSQL and MinIO test instances."""
+"""HTTP tests require dedicated PostgreSQL and SeaweedFS test instances."""
 
 import asyncio
 import os
@@ -37,10 +37,10 @@ from dvizh_backend.services.media_errors import StorageUnavailableError
 from dvizh_backend.storage import MediaStorage
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
-TEST_MINIO_ENDPOINT = os.getenv("TEST_MINIO_ENDPOINT")
+TEST_S3_ENDPOINT = os.getenv("TEST_S3_ENDPOINT")
 pytestmark = pytest.mark.skipif(
-    not TEST_DATABASE_URL or not TEST_MINIO_ENDPOINT,
-    reason="Requires isolated PostgreSQL and MinIO",
+    not TEST_DATABASE_URL or not TEST_S3_ENDPOINT,
+    reason="Requires isolated PostgreSQL and SeaweedFS",
 )
 
 
@@ -56,10 +56,10 @@ async def client() -> AsyncIterator[tuple[httpx.AsyncClient, DatabaseService, Me
     settings = Settings(
         _env_file=None,
         database_url=TEST_DATABASE_URL,
-        minio_endpoint=TEST_MINIO_ENDPOINT,
-        minio_access_key="media_test",
-        minio_secret_key="media-test-password",
-        minio_bucket="media-test",
+        s3_endpoint=TEST_S3_ENDPOINT,
+        s3_access_key="media_test",
+        s3_secret_key="media-test-password",
+        s3_bucket="media-test",
         media_max_mib=1,
         media_max_pixels=100_000,
     )

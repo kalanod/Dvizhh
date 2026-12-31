@@ -1,11 +1,12 @@
+import os
 from pathlib import Path
 from typing import Annotated, Literal
 
 from minio import Minio
+from minio.helpers import check_bucket_name
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from urllib3 import PoolManager, Timeout
 
-BUCKET = "dvizzh-updates"
 MANIFEST = "android/beta.json"
 MAX_SIZE = 512 * 1024 * 1024
 Build = Annotated[int, Field(gt=0, le=2_100_000_000)]
@@ -34,17 +35,36 @@ def apk(build: int) -> str:
     return f"android/{build}.apk"
 
 
-def storage(*, publisher: bool = False) -> Minio:
+def required(name: str) -> str:
+    value = os.environ.get(name)
+    if not value or not value.strip():
+        raise ValueError(f"{name} is required")
+    return value
+
+
+def credential(name: str) -> str:
+    value = (Path("/credentials") / name).read_text().strip()
+    if not value:
+        raise ValueError("Missing S3 credential")
+    return value
+
+
+def storage() -> Minio:
+    secure = required("S3_SECURE").lower()
+    if secure not in {"true", "false"}:
+        raise ValueError("S3_SECURE must be true or false")
     return Minio(
-        "minio:9000",
-        access_key="dvizzh-update-writer" if publisher else "dvizzh-update-reader",
-        secret_key=Path("/publisher/writer" if publisher else "/credentials/reader")
-        .read_text()
-        .strip(),
-        secure=False,
+        required("S3_ENDPOINT"),
+        access_key=credential("access_key"),
+        secret_key=credential("secret_key"),
+        secure=secure == "true",
         region="us-east-1",
         http_client=PoolManager(timeout=Timeout(connect=2, read=15), retries=False),
     )
+
+
+BUCKET = required("S3_BUCKET")
+check_bucket_name(BUCKET, strict=True)
 
 
 def current(client: Minio) -> Release | None:

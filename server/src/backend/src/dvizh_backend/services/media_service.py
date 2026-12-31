@@ -93,7 +93,7 @@ class MediaService:
         media = MediaAsset(
             id=media_id,
             uploaded_by_user_id=user_id,
-            bucket=self.settings.minio_bucket,
+            bucket=self.settings.s3_bucket,
             object_key=key,
             original_filename=filename,
             content_type="image/webp",
@@ -107,7 +107,7 @@ class MediaService:
         await self.session.flush()
 
         async def cleanup() -> None:
-            await self.storage.remove(self.settings.minio_bucket, key)
+            await self.storage.remove(self.settings.s3_bucket, key)
 
         self.session.info.setdefault("rollback_callbacks", []).append(cleanup)
         await self.storage.put(media.bucket, media.object_key, normalized)

@@ -16,6 +16,7 @@ from ..models import (
     Event,
     EventDismissal,
     EventFavorite,
+    EventManager,
     EventMedia,
     EventOccurrence,
     EventParticipation,
@@ -37,6 +38,7 @@ from ..models.enums import (
     MediaStatus,
     OccurrenceStatus,
     ParticipationStatus,
+    ProfileStatus,
 )
 from .access import event_audience
 from .event_read_scope import private_events_hidden
@@ -336,6 +338,18 @@ class EventQueryService:
             )
         )
         return dict(result.all())
+
+    async def event_managers(self, event_id: UUID) -> Sequence[Profile]:
+        return (await self.session.scalars(
+            select(Profile)
+            .join(EventManager, EventManager.user_id == Profile.id)
+            .where(
+                EventManager.event_id == event_id,
+                Profile.deleted_at.is_(None),
+                Profile.status == ProfileStatus.ACTIVE,
+            )
+            .order_by(EventManager.assigned_at, Profile.id)
+        )).all()
 
     async def list_participants(
         self, occurrence_id: UUID

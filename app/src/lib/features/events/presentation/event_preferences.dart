@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../auth/presentation/session_provider.dart';
@@ -16,12 +15,7 @@ Future<void> updateEventPreference(
   EventPreference preference, {
   bool enabled = true,
 }) async {
-  var account = ref.read(sessionProvider).value;
-  if (account == null) {
-    final signedIn = await context.pushNamed<bool>('login');
-    if (!context.mounted || signedIn != true) return;
-    account = ref.read(sessionProvider).value;
-  }
+  final account = ref.read(sessionProvider).value;
   if (account == null) return;
 
   final repository = ref.read(myEventsRepositoryProvider);

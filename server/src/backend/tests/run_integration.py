@@ -1,4 +1,4 @@
-"""Run backend checks against disposable PostgreSQL and MinIO containers."""
+"""Run backend checks against disposable PostgreSQL and SeaweedFS containers."""
 
 import argparse
 import os
@@ -46,20 +46,20 @@ def wait_ready(database: str, storage_port: int) -> None:
             capture_output=True,
         ).returncode == 0
         try:
-            with opener.open(f"http://127.0.0.1:{storage_port}/minio/health/ready", timeout=1):
+            with opener.open(f"http://127.0.0.1:{storage_port}/status", timeout=1):
                 if ready:
                     return
         except (URLError, TimeoutError, OSError):
             pass
         time.sleep(0.5)
-    raise RuntimeError("Test PostgreSQL and MinIO did not become ready")
+    raise RuntimeError("Test PostgreSQL and SeaweedFS did not become ready")
 
 
 def python(*args: str, environment: dict[str, str]) -> None:
     subprocess.run([sys.executable, *args], cwd=BACKEND, env=environment, check=True)
 
 
-def run(postgres_image: str, minio_image: str) -> None:
+def run(postgres_image: str, seaweed_image: str) -> None:
     suffix = uuid4().hex
     database = f"dvizh-backend-test-db-{suffix}"
     storage = f"dvizh-backend-test-store-{suffix}"
@@ -69,9 +69,9 @@ def run(postgres_image: str, minio_image: str) -> None:
             "POSTGRES_PASSWORD": "media-test-password",
             "RECSYS_READER_PASSWORD": "media-test-reader",
         }) as database_port,
-        container(minio_image, storage, 9000, {
-            "MINIO_ROOT_USER": "media_test", "MINIO_ROOT_PASSWORD": "media-test-password",
-        }, "server", "/data", "--console-address", ":9873") as storage_port,
+        container(seaweed_image, storage, 8333, {
+            "AWS_ACCESS_KEY_ID": "media_test", "AWS_SECRET_ACCESS_KEY": "media-test-password",
+        }, "mini", "-dir=/data", "-ip.bind=0.0.0.0", "-admin.ui=false") as storage_port,
     ):
         wait_ready(database, storage_port)
         environment = dict(os.environ)
@@ -80,14 +80,14 @@ def run(postgres_image: str, minio_image: str) -> None:
             f"@127.0.0.1:{database_port}/dvizh_media_test"
         )
         environment["TEST_DATABASE_URL"] = environment["DATABASE_URL"]
-        environment["TEST_MINIO_ENDPOINT"] = f"127.0.0.1:{storage_port}"
+        environment["TEST_S3_ENDPOINT"] = f"127.0.0.1:{storage_port}"
         environment["NO_PROXY"] = ",".join(filter(None, [
             environment.get("NO_PROXY"), "localhost", "127.0.0.1",
         ]))
         environment["no_proxy"] = environment["NO_PROXY"]
         python("-c", (
             "import os; from minio import Minio; "
-            "client = Minio(os.environ['TEST_MINIO_ENDPOINT'], "
+            "client = Minio(os.environ['TEST_S3_ENDPOINT'], "
             "access_key='media_test', secret_key='media-test-password', secure=False); "
             "client.make_bucket('media-test')"
         ), environment=environment)
@@ -103,9 +103,9 @@ def run(postgres_image: str, minio_image: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--postgres-image", default="dvizh-postgres:latest")
-    parser.add_argument("--minio-image", default="dvizh-minio:latest")
+    parser.add_argument("--seaweed-image", default="chrislusf/seaweedfs:4.55")
     arguments = parser.parse_args()
-    run(arguments.postgres_image, arguments.minio_image)
+    run(arguments.postgres_image, arguments.seaweed_image)
 
 
 if __name__ == "__main__":

@@ -102,11 +102,11 @@ client.grant_user_permission("reader", "registered_model", "integration", "READ"
 class IntegrationTests(unittest.TestCase):
     def run_command(self, command: list[str], timeout: int = 120, check: bool = True) -> str:
         result = subprocess.run(
-            command, env=self.environment, capture_output=True, text=True, timeout=timeout,
+            command, env=self.environment, capture_output=True, text=True, timeout=timeout, check=False,
         )
         stdout, stderr = result.stdout, result.stderr
         for name, value in self.environment.items():
-            if value and ("PASSWORD" in name or "SECRET" in name):
+            if value and ("PASSWORD" in name or "SECRET" in name or "ACCESS_KEY" in name):
                 stdout = stdout.replace(value, "<redacted>")
                 stderr = stderr.replace(value, "<redacted>")
         if check and result.returncode:
@@ -119,31 +119,53 @@ class IntegrationTests(unittest.TestCase):
     def source_sql(self, sql: str) -> str:
         return self.docker(
             *self.compose, "exec", "-T", "postgres", "psql", "-X",
-            "--username", "source_test", "--dbname", "source_test", "--set", "ON_ERROR_STOP=1",
+            "--username", "dvizh_admin", "--dbname", "source_test", "--set", "ON_ERROR_STOP=1",
             "--tuples-only", "--no-align", "--command", sql,
         )
 
-    def storage(self, command: str) -> str:
+    def storage(self, command: str, *, media: bool = False) -> str:
+        mounts = ()
+        if media:
+            project = self.environment["COMPOSE_PROJECT_NAME"]
+            mounts = ("--volume", f"{project}_media-credentials:/media-credentials:ro")
         return self.docker(
-            *self.compose, "exec", "-T", "minio", "sh", "-ec",
-            'mc alias set audit http://localhost:9000 "$MINIO_ROOT_USER" '
-            '"$MINIO_ROOT_PASSWORD" >/dev/null\n' + command,
+            *self.compose, "run", "--rm", "-T", "--no-deps", *mounts,
+            "--entrypoint", "python", "mlflow", "-c",
+            "import os\nfrom pathlib import Path\nfrom artifacts import load_credentials, storage\n"
+            "from botocore.exceptions import ClientError\n"
+            + ('load_credentials(Path("/media-credentials"))\n' if media else 'load_credentials()\n')
+            + 'client = storage()\nbucket = os.environ["MLFLOW_BUCKET"]\n' + command,
         )
 
     def test_production_registry_survives_recreation_and_backup_restore(self) -> None:
         repository = Path(__file__).resolve().parents[2]
         project = "dvizh-mlflow-test-" + uuid4().hex
         self.environment = {
-            **os.environ,
+            **{key: value for key, value in os.environ.items() if not key.startswith((
+                "MLFLOW_", "PG_ADMIN_", "VECTOR_", "SEAWEEDFS_", "S3_", "UPDATES_", "POSTGRES_",
+            ))},
             "COMPOSE_PROJECT_NAME": project,
             "POSTGRES_DB": "source_test",
             "POSTGRES_USER": "source_test",
             "POSTGRES_PASSWORD": "test-postgres-" + uuid4().hex,
             "RECSYS_READER_PASSWORD": "test-reader-" + uuid4().hex,
-            "MINIO_ROOT_USER": "storage_test",
-            "MINIO_ROOT_PASSWORD": "test-minio-" + uuid4().hex,
+            "POSTGRES_HOST": "postgres",
+            "POSTGRES_PORT": "5432",
+            "PG_ADMIN_USER": "dvizh_admin",
+            "PG_ADMIN_PASSWORD": uuid4().hex,
+            "SEAWEEDFS_ACCESS_KEY": "test-admin-" + uuid4().hex,
+            "SEAWEEDFS_SECRET_KEY": uuid4().hex,
+            "S3_ENDPOINT": "seaweed:8333",
+            "S3_SECURE": "false",
+            "VECTOR_HOST": "pgvector",
+            "VECTOR_PORT": "5432",
+            "VECTOR_PASSWORD": uuid4().hex,
+            "S3_BUCKET": "media",
+            "MLFLOW_S3_ENDPOINT_URL": "http://seaweed:8333",
+            "MLFLOW_BUCKET": "mlflow-artifacts",
+            "MLFLOW_DB": "mlflow",
+            "MLFLOW_USER": "mlflow",
             "MLFLOW_DATABASE_PASSWORD": "test-mlflow-db-'@:/%$" + uuid4().hex,
-            "MLFLOW_STORAGE_SECRET_KEY": "test-mlflow-storage-" + uuid4().hex,
             "MLFLOW_AUTH_ADMIN_PASSWORD": "test-mlflow-admin-" + uuid4().hex,
             "MLFLOW_FLASK_SERVER_SECRET_KEY": uuid4().hex + uuid4().hex,
             "MLFLOW_TRACKING_USERNAME": "admin",
@@ -183,6 +205,7 @@ class IntegrationTests(unittest.TestCase):
             self.compose = (
                 "compose", "--project-directory", str(repository),
                 "--env-file", str(environment_file), "--profile", "ml",
+                "--profile", "local-db", "--profile", "local-s3",
             )
             try:
                 self.docker(
@@ -217,7 +240,8 @@ class IntegrationTests(unittest.TestCase):
                     "MLFLOW_TEST_READER_PASSWORD"
                 ]
                 self.docker(*client, CONSUMER, versions)
-                self.docker(*self.compose, "run", "--rm", "--no-deps", "mlflow-init")
+                for service in ("database-init", "s3-init"):
+                    self.docker(*self.compose, "run", "--rm", "--no-deps", service)
                 self.docker(
                     *self.compose, "up", "--detach", "--no-deps", "--force-recreate", "--wait",
                     "--wait-timeout", "120", "mlflow",
@@ -227,8 +251,16 @@ class IntegrationTests(unittest.TestCase):
                     "CREATE TABLE sentinel (value text); INSERT INTO sentinel VALUES ('kept');",
                 )
                 self.storage(
-                    "mc mb audit/neighbour; printf kept | mc pipe audit/neighbour/sentinel",
+                    'client.put_object(Bucket="media", Key="sentinel", Body=b"kept")', media=True,
                 )
+                self.storage("""
+try:
+    client.get_object(Bucket="media", Key="sentinel")
+except ClientError as error:
+    assert error.response["ResponseMetadata"]["HTTPStatusCode"] == 403
+else:
+    raise AssertionError("MLflow can read the media bucket")
+""")
                 backup = directory / "backup"
                 backup_command = [
                     sys.executable, str(repository / "mlflow/backup.py"),
@@ -244,10 +276,30 @@ class IntegrationTests(unittest.TestCase):
                         *self.compose, "ps", "--status", "running", "--quiet", "mlflow",
                     ))
                 self.run_command([*backup_command, "backup", str(backup)], timeout=300)
+                for setting, external in (
+                    ("POSTGRES_HOST", "shared-db.test"),
+                    ("MLFLOW_S3_ENDPOINT_URL", "https://shared-storage.test"),
+                ):
+                    previous = self.environment[setting]
+                    try:
+                        self.environment[setting] = external
+                        rejected = self.run_command(
+                            [*backup_command, "restore", str(backup)], check=False,
+                        )
+                        self.assertIn("Restore requires project-local", rejected)
+                    finally:
+                        self.environment[setting] = previous
+                    self.assertTrue(self.docker(
+                        *self.compose, "ps", "--status", "running", "--quiet", "mlflow",
+                    ))
                 self.docker(*self.compose, "stop", "mlflow")
                 self.source_sql("DROP DATABASE mlflow WITH (FORCE);")
                 self.source_sql("CREATE DATABASE mlflow OWNER mlflow;")
-                self.storage("mc rm --recursive --force audit/mlflow-artifacts")
+                self.storage("""
+for item in client.list_objects_v2(Bucket=bucket)["Contents"]:
+    client.delete_object(Bucket=bucket, Key=item["Key"])
+client.put_object(Bucket=bucket, Key="stale", Body=b"discard")
+""")
                 self.run_command([*backup_command, "restore", str(backup)], timeout=300)
                 self.docker(
                     *self.compose, "up", "--detach", "--no-deps", "--wait",
@@ -256,10 +308,14 @@ class IntegrationTests(unittest.TestCase):
                 self.docker(*client, ACCESS, saved["artifact_uri"])
                 self.docker(*client, CONSUMER, versions)
                 self.assertEqual(self.source_sql("SELECT value FROM sentinel;"), "kept")
-                self.assertEqual(self.storage("mc cat audit/neighbour/sentinel"), "kept")
-            except Exception as error:
+                self.storage('assert not client.list_objects_v2(Bucket=bucket, Prefix="stale")["KeyCount"]')
+                self.assertEqual(self.storage(
+                    'print(client.get_object(Bucket="media", Key="sentinel")["Body"].read().decode())',
+                    media=True,
+                ), "kept")
+            except (RuntimeError, ValueError, AssertionError, subprocess.TimeoutExpired) as error:
                 logs = self.docker(
-                    *self.compose, "logs", "--no-color", "mlflow", "mlflow-init", "mlflow-gateway",
+                    *self.compose, "logs", "--no-color", "mlflow", "database-init", "s3-init", "mlflow-gateway",
                     check=False,
                 )
                 raise RuntimeError(f"{error}\n{logs}") from None

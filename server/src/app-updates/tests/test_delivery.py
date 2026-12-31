@@ -1,4 +1,4 @@
-"""Exercise update delivery through the isolated web app, publisher and MinIO."""
+"""Exercise update delivery through the isolated web app, publisher and SeaweedFS."""
 
 import hashlib
 import json
@@ -39,13 +39,17 @@ class DeliveryTest(unittest.TestCase):
         self.project = "updates-test-" + uuid4().hex[:12]
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self.token = secrets.token_hex(32)
-        self.env = os.environ | {"APP_PUBLISH_TOKEN": self.token}
+        self.env = {
+            key: value for key, value in os.environ.items()
+            if not key.startswith(("S3_", "UPDATES_", "SEAWEEDFS_", "MLFLOW_", "PG_ADMIN_"))
+        } | {
+            "APP_PUBLISH_TOKEN": self.token,
+            "COMPOSE_PROFILES": "local-db,local-s3",
+        }
         self.addCleanup(self.compose, "down", "--volumes", "--timeout", "3")
-        self.compose(
-            "build", "minio", "app-updates-init", "web-app", "app-publisher", "app-updates"
-        )
+        self.compose("build", "seaweed", "s3-init", "web-app", "app-publisher", "app-updates")
         self.compose("up", "-d", "--wait", "app-updates", "app-publisher")
-        self.compose("run", "--rm", "--no-deps", "-T", "app-updates-init")
+        self.compose("run", "--rm", "--no-deps", "-T", "s3-init")
         # Exercise the distribution routes without starting the main API stack.
         self.compose("up", "-d", "--no-deps", "--wait", "web-app")
         address = self.compose("port", "web-app", "8002").decode().strip()
@@ -95,6 +99,20 @@ class DeliveryTest(unittest.TestCase):
                 return
 
     def test_delivery(self):
+        # A misconfigured public reader must not be able to publish even in local tests.
+        self.compose("exec", "-T", "app-updates", "python", "-c", """
+import io
+from minio.error import S3Error
+from updates.api import reader
+from updates.release import BUCKET
+try:
+    reader.put_object(BUCKET, "android/permission-check", io.BytesIO(b"x"), 1)
+except S3Error as exc:
+    if exc.response.status != 403:
+        raise
+else:
+    raise AssertionError("Reader can write to the updates bucket")
+""")
         payload = b"fixture" * 1000000  # exercise multipart storage
         with self.assertRaises(urllib.error.HTTPError) as forbidden:
             self.opener.open(self.check, data=b"test", timeout=3)

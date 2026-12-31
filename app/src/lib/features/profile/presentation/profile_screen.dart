@@ -6,7 +6,6 @@ import '../../../core/network/api_providers.dart';
 import '../../../design_system/action_button.dart';
 import '../../../design_system/async_content.dart';
 import '../../../design_system/tab_swipe.dart';
-import '../../auth/presentation/auth_screen.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../data/api_profile_repository.dart';
 import '../domain/profile.dart';
@@ -49,21 +48,7 @@ class ProfileScreen extends ConsumerWidget {
         retry: () => ref.invalidate(sessionProvider),
         builder: (account) {
           final profileId = id ?? account?.id;
-          if (profileId == null) {
-            return Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 380),
-                  child: const _ProfilePanel(
-                    child: LoginPrompt(
-                      message: 'Войдите, чтобы открыть профиль.',
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }
+          if (profileId == null) return const SizedBox.shrink();
           final provider = profileProvider(profileId);
           return AsyncContent(
             value: ref.watch(provider),

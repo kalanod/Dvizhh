@@ -19,6 +19,7 @@ from .release import BUCKET, MANIFEST, MAX_SIZE, Release, apk, current, storage
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 MAX_HEADER = 32768
+writer = storage()
 
 
 def authorize(request: Request) -> None:
@@ -93,17 +94,16 @@ def resolve_release(release: Release, previous: Release | None) -> Release:
 
 
 def publish(release: Release, file: BinaryIO) -> Release:
-    client = storage(publisher=True)
-    previous = current(client)
+    previous = current(writer)
     release = resolve_release(release, previous)
     key = apk(release.latest_build)
     try:
-        client.stat_object(BUCKET, key)
+        writer.stat_object(BUCKET, key)
     except S3Error as exc:
         if exc.code != "NoSuchKey":
             raise
         file.seek(0)
-        client.put_object(
+        writer.put_object(
             BUCKET,
             key,
             file,
@@ -119,7 +119,7 @@ def publish(release: Release, file: BinaryIO) -> Release:
             raise HTTPException(409, "Staged build has other contents")
     if previous != release:
         body = release.model_dump_json().encode()
-        client.put_object(
+        writer.put_object(
             BUCKET, MANIFEST, io.BytesIO(body), len(body), content_type="application/json"
         )
     return release

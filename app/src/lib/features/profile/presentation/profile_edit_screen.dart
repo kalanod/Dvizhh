@@ -6,7 +6,6 @@ import '../../../core/media/media_upload.dart';
 import '../../../design_system/app_field_frame.dart';
 import '../../../design_system/app_text_field.dart';
 import '../../../design_system/async_content.dart';
-import '../../auth/presentation/auth_screen.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../domain/profile.dart';
 import 'profile_screen.dart';
@@ -22,7 +21,7 @@ class ProfileEditScreen extends ConsumerWidget {
       retry: () => ref.invalidate(sessionProvider),
       builder: (account) {
         if (account == null) {
-          return const LoginPrompt(message: 'Войдите, чтобы изменить профиль.');
+          return const SizedBox.shrink();
         }
         final provider = profileProvider(account.id);
         return AsyncContent(

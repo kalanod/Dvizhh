@@ -237,6 +237,9 @@ def make_event_service() -> EventService:
             ]
         }
     )
+    service.queries.event_managers = AsyncMock(return_value=[
+        profile, Profile(id=OCCURRENCE_ID, username="second", display_name="Second"),
+    ])
     service.queries.locations = AsyncMock(return_value={})
     service.queries.profiles = AsyncMock(return_value={USER_ID: profile})
     service.queries.covers = AsyncMock(return_value={})
@@ -254,6 +257,7 @@ def test_event_is_assembled_from_event_occurrence_and_lookups() -> None:
         assert event.participants_count == 3
         assert event.organizer is not None
         assert event.organizer.username == "first"
+        assert [user.username for user in event.co_organizers] == ["second"]
         assert event.location is None
         assert event.price == Decimal("0")
         assert event.currency == "RUB"

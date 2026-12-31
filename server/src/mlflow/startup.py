@@ -4,6 +4,7 @@ import sys
 from contextlib import redirect_stderr, redirect_stdout
 from tempfile import NamedTemporaryFile
 
+from artifacts import load_credentials
 from sqlalchemy import URL
 
 
@@ -16,16 +17,17 @@ def main() -> None:
             raise SystemExit("MLFLOW_FLASK_SERVER_SECRET_KEY is required for authentication.")
 
     try:
+        load_credentials()
         password = os.environ["MLFLOW_DATABASE_PASSWORD"]
         if not password:
             raise ValueError("MLFLOW_DATABASE_PASSWORD is empty")
         database_uri = URL.create(
             "postgresql+psycopg2",
-            username="mlflow",
+            username=os.environ["MLFLOW_USER"],
             password=password,
-            host="postgres",
-            port=5432,
-            database="mlflow",
+            host=os.environ["POSTGRES_HOST"],
+            port=int(os.environ["POSTGRES_PORT"]),
+            database=os.environ["MLFLOW_DB"],
         ).render_as_string(hide_password=False)
         os.environ["MLFLOW_BACKEND_STORE_URI"] = database_uri
 
@@ -46,7 +48,7 @@ def main() -> None:
             from mlflow.cli import cli
 
             cli.main(["db", "upgrade", database_uri], standalone_mode=False)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - never echo a failing URI or credentials
         print(f"Cannot prepare MLflow ({type(exc).__name__}).", file=sys.stderr)
         raise SystemExit(1) from None
 
@@ -58,7 +60,7 @@ def main() -> None:
         "--port",
         "5000",
         "--artifacts-destination",
-        "s3://mlflow-artifacts",
+        "s3://" + os.environ["MLFLOW_BUCKET"],
     ]
     if authentication_enabled:
         command.extend(["--app-name", "basic-auth"])

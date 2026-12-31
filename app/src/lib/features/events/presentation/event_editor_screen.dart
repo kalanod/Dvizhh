@@ -12,7 +12,6 @@ import '../../../design_system/app_field_frame.dart';
 import '../../../design_system/app_segmented_control.dart';
 import '../../../design_system/app_text_field.dart';
 import '../../../design_system/async_content.dart';
-import '../../auth/presentation/auth_screen.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../domain/event.dart';
 import '../domain/event_editor.dart';
@@ -50,9 +49,7 @@ class EventEditorScreen extends ConsumerWidget {
       retry: () => ref.invalidate(sessionProvider),
       builder: (account) {
         if (account == null) {
-          return const LoginPrompt(
-            message: 'Войдите, чтобы создать или изменить событие.',
-          );
+          return const SizedBox.shrink();
         }
         if (id case final eventId?) {
           final provider = eventDetailProvider(eventId);

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/media/media_upload.dart';
 import '../../../core/network/api_providers.dart';
+import '../../auth/presentation/session_provider.dart';
 import '../../my_events/domain/my_events_repository.dart';
 import '../../my_events/presentation/my_events_providers.dart';
 import '../data/api_event_editor_repository.dart';
@@ -18,6 +19,7 @@ final eventParticipantsProvider = FutureProvider.autoDispose.family((
   ref,
   String id,
 ) {
+  ref.watch(sessionProvider.select((session) => session.value?.id));
   return ref.watch(eventEditorProvider).participants(id);
 });
 

@@ -59,7 +59,7 @@ jobs:
         run: |
           test -n "$MAPKIT_API_KEY"
           flutter pub get --enforce-lockfile
-          flutter build apk --no-pub --release --flavor direct \
+          flutter build apk --no-pub --release --flavor direct --target-platform android-arm64 \
             --build-name="$VERSION" --build-number="$BUILD" \
             --dart-define-from-file=config/live.json \
             --dart-define="MAPKIT_API_KEY=$MAPKIT_API_KEY"
@@ -103,6 +103,7 @@ jobs:
           "$tools/aapt" dump badging unsigned.apk > badging.txt
           grep -F "package: name='app.dvizzh.dvizzh_app' versionCode='$build' versionName='$version'" badging.txt
           grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' badging.txt
+          grep -Ex "native-code: 'arm64-v8a'[[:space:]]*" badging.txt
           "$tools/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
       - name: Sign and verify pinned release certificate
         env:

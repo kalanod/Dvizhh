@@ -10,6 +10,11 @@ class AppTextField extends StatelessWidget {
     required this.controller,
     required this.label,
     this.focusNode,
+    this.large = false,
+    this.errorText,
+    this.highlightError = false,
+    this.autofillHints,
+    this.enableSuggestions = true,
     this.labelMode = AppFieldLabel.floating,
     this.enabled = true,
     this.autocorrect = true,
@@ -28,6 +33,9 @@ class AppTextField extends StatelessWidget {
 
   final TextEditingController controller;
   final FocusNode? focusNode;
+  final bool large, enableSuggestions, highlightError;
+  final String? errorText;
+  final Iterable<String>? autofillHints;
   final String label;
   final AppFieldLabel labelMode;
   final bool enabled, autocorrect, obscureText;
@@ -65,7 +73,8 @@ class AppTextField extends StatelessWidget {
       ),
     );
 
-    return AppFieldFrame(
+    final field = AppFieldFrame(
+      hasError: highlightError || errorText != null,
       enabled: enabled,
       child: Semantics(
         label: floating ? null : label,
@@ -74,6 +83,9 @@ class AppTextField extends StatelessWidget {
           focusNode: focusNode,
           enabled: enabled,
           autocorrect: autocorrect,
+          enableSuggestions: enableSuggestions,
+          autofillHints: autofillHints,
+          style: large ? theme.textTheme.titleMedium : null,
           obscureText: obscureText,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
@@ -84,6 +96,9 @@ class AppTextField extends StatelessWidget {
           onChanged: onChanged,
           onFieldSubmitted: onSubmitted,
           decoration: AppFieldFrame.decoration.copyWith(
+            contentPadding: large
+                ? const EdgeInsets.symmetric(horizontal: 18, vertical: 12)
+                : null,
             labelText: floating ? label : null,
             hint: floating ? null : ExcludeSemantics(child: Text(label)),
             counterText: maxLines == 1 ? '' : null,
@@ -95,6 +110,25 @@ class AppTextField extends StatelessWidget {
           errorBuilder: (_, error) => errorMessage(error),
         ),
       ),
+    );
+    if (!large && errorText == null) return field;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        field,
+        AnimatedSize(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 160),
+          alignment: Alignment.topLeft,
+          child: errorText == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+                  child: errorMessage(errorText!),
+                ),
+        ),
+      ],
     );
   }
 }

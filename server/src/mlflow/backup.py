@@ -13,12 +13,10 @@ from tempfile import mkdtemp
 from typing import BinaryIO
 
 ROOT = Path(__file__).resolve().parents[1]
-DATABASE_ENVIRONMENT = 'export PGPASSWORD="$POSTGRES_PASSWORD" PGCONNECT_TIMEOUT=10; '
-STORAGE_ACCESS = """
-set -eu
-umask 077
-printf '%s\n%s\n' mlflow "$MLFLOW_STORAGE_SECRET_KEY" |
-    mc --config-dir /tmp/mlflow-backup alias set storage http://minio:9000 >/dev/null 2>&1
+DATABASE_ENVIRONMENT = """
+export PGHOST="${POSTGRES_HOST:?}" PGPORT="${POSTGRES_PORT:?}" PGCONNECT_TIMEOUT=10
+export PGUSER="${MLFLOW_USER:?}" PGPASSWORD="${MLFLOW_DATABASE_PASSWORD:?}"
+export PGDATABASE="${MLFLOW_DB:?}"
 """
 
 
@@ -49,24 +47,34 @@ class Compose:
     def running(self) -> bool:
         return bool(self.run("ps", "--status", "running", "--quiet", "mlflow"))
 
+    def require_local_restore(self) -> None:
+        services = json.loads(self.run("config", "--format", "json"))["services"]
+        env = services["database-init"]["environment"]
+        if (
+            env["POSTGRES_HOST"] != "postgres" or str(env["POSTGRES_PORT"]) != "5432"
+            or services["mlflow"]["environment"]["MLFLOW_S3_ENDPOINT_URL"] != "http://seaweed:8333"
+            or not all(
+                self.run("--profile", "*", "ps", "--status", "running", "--quiet", service)
+                for service in ("postgres", "seaweed")
+            )
+        ):
+            raise ValueError("Restore requires project-local PostgreSQL and SeaweedFS.")
+
     def database(
         self, command: str, stdin: BinaryIO | None = None, stdout: BinaryIO | None = None,
     ) -> None:
         self.run(
-            "exec", "-T", "postgres", "sh", "-ec", DATABASE_ENVIRONMENT + command,
+            "run", "--rm", "-T", "--no-deps", "--entrypoint", "/bin/sh", "database-init",
+            "-ec", DATABASE_ENVIRONMENT + command,
             stdin=stdin, stdout=stdout,
         )
 
     def artifacts(self, directory: Path, restore: bool = False) -> None:
         mount = str(directory) + ":/backup" + (":ro" if restore else ":rw")
-        command = (
-            "mirror --quiet --overwrite --remove /backup/artifacts storage/mlflow-artifacts"
-            if restore else "mirror --quiet storage/mlflow-artifacts /backup/artifacts"
-        )
         self.run(
             "run", "--rm", "-T", "--no-deps", "--volume", mount,
-            "--user", f"{os.getuid()}:{os.getgid()}", "--entrypoint", "/bin/sh", "mlflow-init",
-            "-ec", STORAGE_ACCESS + "mc --config-dir /tmp/mlflow-backup " + command,
+            "--user", f"{os.getuid()}:{os.getgid()}", "--entrypoint", "python", "mlflow",
+            "artifacts.py", "restore" if restore else "backup",
         )
 
 
@@ -116,8 +124,7 @@ def backup(compose: Compose, destination: Path) -> None:
         (temporary / "artifacts").mkdir()
         with (temporary / "metadata.dump").open("wb") as target:
             compose.database(
-                'pg_dump --host=127.0.0.1 --username "$POSTGRES_USER" --no-password '
-                "--dbname=mlflow --format=custom --no-owner --no-acl",
+                "pg_dump --no-password --format=custom --no-owner --no-acl",
                 stdout=target,
             )
         compose.artifacts(temporary)
@@ -133,18 +140,13 @@ def backup(compose: Compose, destination: Path) -> None:
 
 def restore(compose: Compose, source: Path) -> None:
     validate(source)
+    compose.require_local_restore()
     was_running = compose.running()
     compose.run("stop", "mlflow")
-    compose.database(
-        'dropdb --host=127.0.0.1 --username "$POSTGRES_USER" --no-password '
-        "--if-exists --force mlflow; "
-        'createdb --host=127.0.0.1 --username "$POSTGRES_USER" --no-password '
-        "--owner=mlflow --template=template0 mlflow"
-    )
     with (source / "metadata.dump").open("rb") as archive:
         compose.database(
-            'pg_restore --host=127.0.0.1 --username "$POSTGRES_USER" --no-password '
-            "--dbname=mlflow --role=mlflow --no-owner --no-acl --single-transaction",
+            'pg_restore --no-password --dbname "$PGDATABASE" --clean --if-exists '
+            "--no-owner --no-acl --single-transaction",
             stdin=archive,
         )
     compose.artifacts(source, restore=True)
@@ -154,7 +156,7 @@ def restore(compose: Compose, source: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--env-file", type=Path, default=ROOT / ".env.production")
+    parser.add_argument("--env-file", type=Path, default=ROOT / ".env")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("backup", help="Save the MLflow database and artifacts.").add_argument(
         "directory", type=Path,

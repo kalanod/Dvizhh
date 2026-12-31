@@ -1,3 +1,4 @@
+import '../../profile/domain/profile.dart';
 import 'participation_type.dart';
 
 class Event {
@@ -17,7 +18,8 @@ class Event {
     required this.coverMediaId,
     required this.status,
     required this.participationType,
-    required this.organizerId,
+    required this.organizer,
+    this.coOrganizers = const [],
     required this.isFavorite,
     required this.participationStatus,
     required this.participantsCount,
@@ -35,7 +37,13 @@ class Event {
   final ParticipationType participationType;
   final EventPlace? place;
   final List<EventTag> tags;
-  final String? coverUrl, coverMediaId, organizerId, participationStatus;
+  final String? coverUrl, coverMediaId, participationStatus;
+  final Profile? organizer;
+  final List<Profile> coOrganizers;
+  String? get organizerId => organizer?.id;
+  Iterable<Profile> get organizers => [?organizer, ...coOrganizers];
+  bool isOrganizer(String? id) =>
+      id != null && organizers.any((person) => person.id == id);
   final String? onlineUrl;
   final String priceType, price;
   final int participantsCount;
