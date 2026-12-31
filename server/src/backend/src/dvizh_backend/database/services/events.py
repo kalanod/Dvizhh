@@ -25,11 +25,11 @@ class EventService(BaseCRUDService[Event]):
     model = Event
 
     async def create_with_occurrence(
-        self,
-        event: Event,
-        occurrence: EventOccurrence,
-        *,
-        tag_ids: Iterable[UUID] = (),
+            self,
+            event: Event,
+            occurrence: EventOccurrence,
+            *,
+            tag_ids: Iterable[UUID] = (),
     ) -> Event:
         self.session.add(event)
         await self.session.flush()
@@ -84,7 +84,7 @@ class EventService(BaseCRUDService[Event]):
         return event
 
     async def set_tags(
-        self, event_id: UUID, actor_user_id: UUID, tag_ids: Iterable[UUID]
+            self, event_id: UUID, actor_user_id: UUID, tag_ids: Iterable[UUID]
     ) -> None:
         event = await self._get_locked(event_id)
         await self._require_manager(event, actor_user_id)
@@ -97,15 +97,15 @@ class EventService(BaseCRUDService[Event]):
         await self.session.flush()
 
     async def list_upcoming(
-        self,
-        *,
-        starts_from: datetime | None = None,
-        starts_until: datetime | None = None,
-        tag_ids: Sequence[UUID] = (),
-        free_only: bool = False,
-        available_only: bool = False,
-        limit: int = 50,
-        offset: int = 0,
+            self,
+            *,
+            starts_from: datetime | None = None,
+            starts_until: datetime | None = None,
+            tag_ids: Sequence[UUID] = (),
+            free_only: bool = False,
+            available_only: bool = False,
+            limit: int = 50,
+            offset: int = 0,
     ) -> Sequence[tuple[Event, EventOccurrence]]:
         starts_from = starts_from or datetime.now(UTC)
         statement: Select[tuple[Event, EventOccurrence]] = (
@@ -152,12 +152,12 @@ class EventService(BaseCRUDService[Event]):
         return result.tuples().all()
 
     async def search_text(
-        self,
-        query: str,
-        *,
-        starts_from: datetime | None = None,
-        limit: int = 50,
-        offset: int = 0,
+            self,
+            query: str,
+            *,
+            starts_from: datetime | None = None,
+            limit: int = 50,
+            offset: int = 0,
     ) -> Sequence[tuple[Event, EventOccurrence, float]]:
         starts_from = starts_from or datetime.now(UTC)
         tsquery = func.websearch_to_tsquery("russian", query)

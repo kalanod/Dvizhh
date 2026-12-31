@@ -7,7 +7,7 @@ MAX_LATITUDE = 85.0511287798066
 
 
 def cell_for(longitude: float, latitude: float, level: int) -> tuple[int, int]:
-    scale = 2**level
+    scale = 2 ** level
     radians = math.radians(max(-MAX_LATITUDE, min(MAX_LATITUDE, latitude)))
     x = min(scale - 1, math.floor((longitude + 180) / 360 * scale))
     y = min(
@@ -28,7 +28,7 @@ def refinement_level(group, maximum: int) -> int | None:
     # Skip empty single-child levels instead of issuing a DB query per zoom step.
     for level in range(group["level"] + 1, maximum + 1):
         if cell_for(group["west"], group["south"], level) != cell_for(
-            group["east"], group["north"], level
+                group["east"], group["north"], level
         ):
             return level
     return None

@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter
 
 from dvizh_backend.api.dependencies import TagServiceDep

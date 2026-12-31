@@ -83,7 +83,6 @@ app.include_router(personal.router)
 app.include_router(system.router)
 register_error_handlers(app)
 
-
 if __name__ == "__main__":
     configure_http_logging("backend")
     uvicorn.run(app, host="0.0.0.0", port=8000, log_config=None, access_log=False)

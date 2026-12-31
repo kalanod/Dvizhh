@@ -11,7 +11,7 @@ class EventPresenter:
         self.queries = queries
 
     async def to_dtos(
-        self, rows: list[EventRow], *, viewer_id: UUID | None = None
+            self, rows: list[EventRow], *, viewer_id: UUID | None = None
     ) -> list[EventDTO]:
         if not rows:
             return []

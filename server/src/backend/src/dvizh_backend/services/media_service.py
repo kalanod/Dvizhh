@@ -39,8 +39,8 @@ def normalize_image(data: bytes, *, max_pixels: int, max_bytes: int) -> tuple[by
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(BytesIO(data)) as source:
                 if (
-                    source.format not in {"JPEG", "PNG", "WEBP"}
-                    or getattr(source, "n_frames", 1) != 1
+                        source.format not in {"JPEG", "PNG", "WEBP"}
+                        or getattr(source, "n_frames", 1) != 1
                 ):
                     raise InvalidImageError("Use a static JPEG, PNG or WebP image")
                 if source.width * source.height > max_pixels:

@@ -44,7 +44,7 @@ class UserService:
         self.accounts = accounts
 
     async def change_password(
-        self, command: ChangePasswordCommand, context: AccountRequestContext
+            self, command: ChangePasswordCommand, context: AccountRequestContext
     ) -> None:
         """Delegate credentials to auth-api without inspecting or storing them."""
         if self.accounts is None:
@@ -141,16 +141,16 @@ class UserService:
         return FriendshipDTO.model_validate(friendship)
 
     async def respond_to_friendship(
-        self, user_id: UUID, requester_id: UUID, *, accept: bool
+            self, user_id: UUID, requester_id: UUID, *, accept: bool
     ) -> FriendshipDTO:
         low_id, high_id = self._canonical_pair(user_id, requester_id)
         await self._require_active_profile(user_id)
         await self._require_active_profile(requester_id)
         friendship = await self.friendships.get_pair(low_id, high_id, for_update=True)
         if (
-            friendship is None
-            or friendship.status != FriendshipStatus.PENDING
-            or friendship.requested_by_user_id != requester_id
+                friendship is None
+                or friendship.status != FriendshipStatus.PENDING
+                or friendship.requested_by_user_id != requester_id
         ):
             raise FriendshipStateError("Pending request from this user not found")
         friendship.status = FriendshipStatus.ACCEPTED if accept else FriendshipStatus.DECLINED
@@ -163,12 +163,12 @@ class UserService:
         await self._require_active_profile(user_id)
         friendship = await self.friendships.get_pair(low_id, high_id, for_update=True)
         can_cancel = (
-            friendship is not None
-            and friendship.status == FriendshipStatus.PENDING
-            and friendship.requested_by_user_id == user_id
+                friendship is not None
+                and friendship.status == FriendshipStatus.PENDING
+                and friendship.requested_by_user_id == user_id
         )
         if friendship is None or (
-            friendship.status != FriendshipStatus.ACCEPTED and not can_cancel
+                friendship.status != FriendshipStatus.ACCEPTED and not can_cancel
         ):
             raise FriendshipStateError("Active friendship or outgoing request not found")
         friendship.status = FriendshipStatus.REMOVED
@@ -177,7 +177,7 @@ class UserService:
         return FriendshipDTO.model_validate(friendship)
 
     async def search_friends(
-        self, user_id: UUID, query: str, *, offset: int = 0, limit: int = 20,
+            self, user_id: UUID, query: str, *, offset: int = 0, limit: int = 20,
     ) -> list[ProfileDTO]:
         await self._require_active_profile(user_id)
         profiles = await self.friendships.search_friends(
@@ -208,7 +208,7 @@ class UserService:
         return friendship is not None and friendship.status == FriendshipStatus.ACCEPTED
 
     async def list_friendship_requests(
-        self, user_id: UUID, *, incoming: bool = True, offset: int = 0, limit: int = 20
+            self, user_id: UUID, *, incoming: bool = True, offset: int = 0, limit: int = 20
     ) -> list[FriendshipRequestDTO]:
         await self._require_active_profile(user_id)
         requests = await self.friendships.list_pending(
@@ -251,9 +251,9 @@ class UserService:
             return
         media = await self.media.get_by_id(media_id)
         if (
-            media is None
-            or media.status != MediaStatus.READY
-            or media.uploaded_by_user_id != user_id
+                media is None
+                or media.status != MediaStatus.READY
+                or media.uploaded_by_user_id != user_id
         ):
             raise AvatarUnavailableError("Avatar must be a ready media asset owned by the user")
 
