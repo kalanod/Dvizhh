@@ -21,7 +21,6 @@ class AutoReleaseTests(unittest.TestCase):
         for path in (
             ".github/workflows/server.yml",
             ".github/ci/server_release.py",
-            ".github/ci/ghcr_diagnostics.py",
             "server/src/compose.yaml",
             "server/src/web-app/nginx.conf",
             "server/src/backend/alembic/versions/change.py",

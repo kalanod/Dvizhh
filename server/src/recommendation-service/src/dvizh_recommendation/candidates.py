@@ -2,7 +2,8 @@ from collections.abc import Sequence
 from uuid import UUID
 
 import asyncpg
-from dvizh_logging import log_dependency
+
+from dvizh_recommendation.logging import log_dependency
 
 from .catalog import AVAILABLE_ITEMS_QUERY
 from .recommendations import RecommendationBatch, RecommendationQuery

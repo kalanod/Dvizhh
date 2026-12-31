@@ -1,9 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from dvizh_logging.sqlalchemy import trace_sqlalchemy
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from dvizh_auth.logging.sqlalchemy import trace_sqlalchemy
 
 
 class Database:

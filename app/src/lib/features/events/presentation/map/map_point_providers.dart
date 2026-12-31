@@ -88,8 +88,10 @@ class MapCellDemandController extends Notifier<MapCellDemand?> {
 }
 
 MapPointQuery mapPointQuery(DiscoveryOptions options) => (
-  filters: options.query,
-  origin: options.query.sort == 'distance'
+  filters: options.focus == null
+      ? options.query
+      : eventOccurrenceQuery(options.focus!.target),
+  origin: options.focus == null && options.query.sort == 'distance'
       ? options.origin ?? defaultMapCenter
       : null,
 );

@@ -83,8 +83,11 @@ class MapPointCache {
   int observedOrder(MapPointQuery query, EventMapPoint point) =>
       _trees[query]?.observedOrder(point) ?? 0;
 
-  bool hasCoverage(MapPointQuery query, Set<MapCell> cells) =>
-      cells.every((cell) => _trees[query]?.coverage(cell, (_) => true) != null);
+  bool hasCoverage(MapPointQuery query, Set<MapCell> cells) => cells.every(
+    (cell) =>
+        !query.needsCell(cell) ||
+        _trees[query]?.coverage(cell, (_) => true) != null,
+  );
 
   bool _isFresh(MapPointQuery query, MapCell cell) {
     final entry = _entries[(query, cell)];
@@ -126,6 +129,7 @@ class MapPointCache {
   }) async {
     final gaps = <MapCell>{};
     for (final cell in cells) {
+      if (!query.needsCell(cell)) continue;
       final sources = _freshCoverage(query, cell);
       if (sources == null) {
         gaps.addAll(

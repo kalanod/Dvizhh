@@ -4,14 +4,14 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlparse
 
 import pytest
-from dvizh_logging import JsonFormatter
-from dvizh_logging.http import RequestLoggingMiddleware
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from dvizh_backend.api.errors import register_error_handlers
 from dvizh_backend.api.routers import maps
 from dvizh_backend.config import Settings, get_settings
+from dvizh_backend.logging import JsonFormatter
+from dvizh_backend.logging.http import RequestLoggingMiddleware
 from dvizh_backend.services import maps_service, yandex_maps_client
 
 

@@ -9,13 +9,13 @@ from unittest.mock import AsyncMock
 import asyncpg
 import grpc
 import pytest
-from dvizh_logging import JsonFormatter
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from dvizh_recommendation.config import Settings
 from dvizh_recommendation.database import Databases
 from dvizh_recommendation.generated import recommendation_service_pb2 as pb
 from dvizh_recommendation.generated import recommendation_service_pb2_grpc
+from dvizh_recommendation.logging import JsonFormatter
 from dvizh_recommendation.main import _grpc_server
 from dvizh_recommendation.pagination import (
     InvalidPageToken,

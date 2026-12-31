@@ -105,6 +105,7 @@ class _DiscoveryToolbarState extends ConsumerState<DiscoveryToolbar>
       tagId: query.tagId,
       dateFrom: query.dateFrom,
       dateTo: query.dateTo,
+      scope: query.scope,
       availableOnly: query.availableOnly,
       sort: query.sort,
     ));

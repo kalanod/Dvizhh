@@ -28,6 +28,7 @@ void main() {
             imageUrl: null,
             borderColor: null,
             shape: 'circle',
+            isPast: false,
             isFavorite: favorite,
           ),
           selected: false,
@@ -49,6 +50,42 @@ void main() {
     ));
   });
 
+  test('Past native marker including badge and cover is monochrome', () async {
+    const active = (
+      isPast: false,
+      badge: null,
+      fill: Colors.red,
+      ink: Colors.black,
+      border: Colors.blue,
+      selected: false,
+    );
+    final source = await drawNativeMarker(active, null, pixelRatio: 1);
+    final imageBytes = await source.toByteData(format: ImageByteFormat.png);
+    source.dispose();
+    final image = await drawNativeMarker(
+      (
+        isPast: true,
+        badge: (kind: MapMarkerBadgeKind.favorite, label: ''),
+        fill: Colors.pink,
+        ink: Colors.yellow,
+        border: Colors.green,
+        selected: true,
+      ),
+      imageBytes!.buffer.asUint8List(),
+      pixelRatio: 1,
+    );
+    final rgba = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+    image.dispose();
+    int opaque = 0;
+    for (int i = 0; i < rgba.lengthInBytes; i += 4) {
+      if (rgba.getUint8(i + 3) < 250) continue;
+      opaque++;
+      expect(rgba.getUint8(i), rgba.getUint8(i + 1));
+      expect(rgba.getUint8(i), rgba.getUint8(i + 2));
+    }
+    expect(opaque, greaterThan(1000));
+  });
+
   test('The category colors the outer edge even on a selected group', () async {
     const EventMarker group = (
       id: 'group',
@@ -68,6 +105,7 @@ void main() {
         imageUrl: null,
         borderColor: '#357A52',
         shape: 'circle',
+        isPast: false,
         isFavorite: false,
       ), selected: selected);
       final image = await drawNativeMarker(appearance, null, pixelRatio: 1);
@@ -103,6 +141,7 @@ void main() {
     'Marker variants share the list thumbnail and preserve cover pixels',
     () async {
       const appearance = (
+        isPast: false,
         badge: null,
         fill: Colors.black,
         ink: Colors.white,
@@ -128,6 +167,7 @@ void main() {
       );
       final selected = await drawNativeMarker(
         (
+          isPast: false,
           badge: (kind: MapMarkerBadgeKind.favorite, label: ''),
           fill: Colors.red,
           ink: Colors.white,

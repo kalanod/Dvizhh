@@ -50,6 +50,8 @@ class MapViewport(MapBounds):
 
 
 class DiscoveryFilters(DiscoveryModel):
+    period: Literal["current", "past", "all"] = "current"
+    occurrence_id: UUID | None = None
     q: str = Field(default="", max_length=500)
     tag_id: UUID | None = None
     date_from: date | None = None
@@ -101,6 +103,7 @@ class DiscoveryCellRequest(DiscoveryPointsRequest):
 
 
 class DiscoveryCellPoint(DiscoveryPoint):
+    is_past: bool
     rank: list[int | float | str | None]
 
 

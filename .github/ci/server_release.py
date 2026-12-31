@@ -1,7 +1,6 @@
 """Build the same Compose services used in development and freeze their registry digests."""
 
 import json
-import os
 import re
 import subprocess
 import sys
@@ -47,13 +46,18 @@ def plan(config, tag):
         build = spec.pop("build", None)
         if build is None:
             continue
-        context = build["context"] if isinstance(build, dict) else build
+        if isinstance(build, str):
+            build = {"context": build}
+        unsupported = build.keys() - {"context", "dockerfile"}
+        if unsupported:
+            raise ValueError(f"Unsupported build options for {service}: {sorted(unsupported)}")
+        context = build["context"]
         name = Path(context).name or service
         if name in builds and builds[name] != build:
             raise ValueError(f"Different builds share {name}")
         builds[name] = build
         spec["image"] = f"{REGISTRY}/{name}:{tag.removeprefix('server-v')}"
-        images[name] = {"image": spec["image"]}
+        images[name] = {"image": spec["image"], "build": build}
     for name in images:
         if services[name]["image"] != images[name]["image"]:
             raise ValueError(f"No canonical service for {name}")
@@ -80,52 +84,31 @@ def digest(image):
     return matches.pop()
 
 
-def push_image(image):
-    try:
-        result = subprocess.run(
-            ["docker", "push", image], check=True, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        )
-    except subprocess.CalledProcessError as error:
-        output = error.stdout or ""
-        print(output, flush=True)
-        if os.getenv("GITHUB_OUTPUT"):
-            statuses = re.findall(
-                r"(?m)^([a-f0-9]{12}): (Pushed|Layer already exists|Mounted from [a-z0-9._/-]+)$",
-                output,
-            )
-            with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as out:
-                print(f"failed_image={image}", file=out)
-                print(f"layers={json.dumps(dict(statuses))}", file=out)
-        raise
-    print(result.stdout, flush=True)
+def build_and_push(image, build, metadata):
+    context = build["context"]
+    command = [
+        "docker", "buildx", "build", "--platform", "linux/amd64", "--pull",
+        "--push", "--progress=plain", "--tag", image, "--metadata-file", str(metadata),
+    ]
+    if "dockerfile" in build:
+        command.extend(["--file", (Path(context) / build["dockerfile"]).as_posix()])
+    print(f"Building and publishing {image}", flush=True)
+    subprocess.run([*command, context], cwd=ROOT, check=True)
+    digest_value = json.loads(metadata.read_text(encoding="utf-8")).get("containerimage.digest")
+    if not isinstance(digest_value, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest_value):
+        raise ValueError(f"Invalid BuildKit manifest digest for {image}")
+    return f"{image.rsplit(':', 1)[0]}@{digest_value}"
 
 
 def publish(config, images, directory):
-    override = directory / "images.json"
-    override.write_text(json.dumps({"services": images}))
-    subprocess.run(
-        [
-            *COMPOSE,
-            "-f",
-            "compose.yaml",
-            "-f",
-            str(override),
-            "build",
-            "--pull",
-            *images,
-        ],
-        cwd=ROOT,
-        check=True,
-    )
     pinned = {}
+    for name, spec in images.items():
+        image = spec["image"]
+        pinned[image] = build_and_push(image, spec["build"], directory / f"{name}.json")
     for spec in config["services"].values():
         image = spec["image"]
         if image not in pinned:
-            if image.startswith(REGISTRY + "/"):
-                push_image(image)
-            else:
-                subprocess.run(["docker", "pull", image], check=True)
+            subprocess.run(["docker", "pull", image], check=True)
             pinned[image] = digest(image)
         spec["image"] = pinned[image]
 

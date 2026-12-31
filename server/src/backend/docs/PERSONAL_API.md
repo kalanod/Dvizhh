@@ -250,3 +250,7 @@ docker compose --env-file .env_local up -d --build --no-deps backend
 ## Организаторы в карточке события
 
 `GET /api/events/{event_id}` возвращает основного организатора в `organizer` и активных назначенных менеджеров без него в `co_organizers`. Оба используют формат профиля участника. В `participants_count` учитываются только записи `GOING`.
+
+## Время и точка на карте
+
+В `filters` запросов discovery поле `period` принимает `current` (по умолчанию), `past` или `all`. Для перехода из карточки передавайте `occurrence_id` и `period=all`. Проверки доступа к карточке и границ карты сохраняются. В `/api/events/discovery/cell` поле `items[].is_past` вычисляется на момент снимка и входит в ревизию.

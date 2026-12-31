@@ -2,8 +2,6 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from dvizh_logging import error_fields
-from dvizh_logging.sqlalchemy import trace_sqlalchemy
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -11,6 +9,9 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+
+from dvizh_backend.logging import error_fields
+from dvizh_backend.logging.sqlalchemy import trace_sqlalchemy
 
 
 class DatabaseService:

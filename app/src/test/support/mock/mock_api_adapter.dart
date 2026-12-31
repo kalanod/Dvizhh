@@ -8,8 +8,8 @@ import 'package:dvizzh_app/core/network/api_client.dart';
 import 'mock_server.dart';
 
 class MockApiAdapter implements HttpClientAdapter {
-  MockApiAdapter({bool clusterEvents = false})
-    : _server = MockServer(clusterEvents: clusterEvents);
+  MockApiAdapter({bool clusterEvents = false, MockServer? server})
+    : _server = server ?? MockServer(clusterEvents: clusterEvents);
 
   final MockServer _server;
 

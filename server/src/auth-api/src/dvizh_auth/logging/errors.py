@@ -4,11 +4,7 @@ from pathlib import PurePath
 from traceback import walk_tb
 from urllib.error import HTTPError, URLError
 
-_SOURCE_ROOTS = {
-    "dvizh_auth": "auth-api/src",
-    "dvizh_backend": "backend/src",
-    "dvizh_recommendation": "recommendation-service/src",
-}
+_SOURCE_ROOTS = {"dvizh_auth": "auth-api/src"}
 
 _NETWORK_ERRORS = {
     errno.ECONNREFUSED: "Connection refused by the dependency",

@@ -23,6 +23,7 @@ typedef MapMarkerStyle = ({
   String? borderColor,
   String shape,
   bool isFavorite,
+  bool isPast,
 });
 
 typedef MapMarkerPose = ({double latitude, double longitude, double opacity});

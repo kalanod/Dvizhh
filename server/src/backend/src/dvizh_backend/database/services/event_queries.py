@@ -5,7 +5,7 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import Date, Select, case, cast, delete, exists, func, or_, select
+from sqlalchemy import Date, Select, and_, case, cast, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import ColumnElement
 
@@ -99,6 +99,7 @@ class EventQueryService:
         self, *, text_query: str | None = None, tag_id: UUID | None = None,
         date_from: date | None = None, date_to: date | None = None,
         free_only: bool = False, available_only: bool = False, viewer_id: UUID | None = None,
+        include_completed: bool = False, occurrence_id: UUID | None = None,
     ) -> Select:
         """Shared access/eligibility predicate for map and legacy feed; no limits or ranking."""
         audience: ColumnElement[bool] = Event.participation_type.in_(PUBLIC_PARTICIPATION_TYPES)
@@ -110,12 +111,31 @@ class EventQueryService:
                     (Event.participation_type == EventParticipationType.PRIVATE)
                     & going_in_occurrence(viewer_id),
                 )
-        statement = self._select_rows().where(
-            Event.status == EventStatus.PUBLISHED,
-            audience,
-            EventOccurrence.status == OccurrenceStatus.SCHEDULED,
-        )
-        if viewer_id is not None:
+        statement = self._select_rows()
+        if include_completed:
+            statement = statement.where(
+                Event.status.in_([EventStatus.PUBLISHED, EventStatus.COMPLETED]),
+                EventOccurrence.status.in_([
+                    OccurrenceStatus.SCHEDULED, OccurrenceStatus.COMPLETED,
+                ]),
+            )
+        else:
+            statement = statement.where(
+                Event.status == EventStatus.PUBLISHED,
+                EventOccurrence.status == OccurrenceStatus.SCHEDULED,
+            )
+        if occurrence_id is not None:
+            # A direct link uses the same visibility checks as the event card.
+            statement = statement.where(
+                EventOccurrence.id == occurrence_id,
+                or_(audience, and_(
+                    Event.participation_type == EventParticipationType.FRIENDS,
+                    event_audience(viewer_id),
+                )),
+            )
+        else:
+            statement = statement.where(audience)
+        if viewer_id is not None and occurrence_id is None:
             statement = statement.where(
                 or_(
                     Event.organizer_user_id == viewer_id,

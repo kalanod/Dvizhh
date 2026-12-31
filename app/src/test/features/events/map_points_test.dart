@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:dvizzh_app/features/events/data/event_dto.dart';
 import 'package:dvizzh_app/features/events/data/map_point_cache.dart';
+import 'package:dvizzh_app/features/events/domain/event.dart';
 import 'package:dvizzh_app/features/events/domain/event_repository.dart';
 import 'package:dvizzh_app/features/events/domain/map_cell_tree.dart';
 import 'package:dvizzh_app/features/events/domain/map_points.dart';
 import 'package:dvizzh_app/features/events/domain/map_discovery_projection.dart';
 import 'package:dvizzh_app/features/events/presentation/map/map_discovery_controller.dart';
+import 'package:dvizzh_app/features/events/presentation/event_place_actions.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/mock/mock_server.dart';
@@ -66,6 +69,7 @@ EventMapPoint _point(String id, double latitude, double longitude, int rank) =>
       longitude: longitude,
       borderColor: null,
       shape: 'circle',
+      isPast: false,
       rank: [rank],
     );
 
@@ -88,6 +92,17 @@ class _CountingCache extends MapPointCache {
 }
 
 void main() {
+  test('Android maps receive the coordinates and intact address', () {
+    const place = EventPlace(
+      address: 'A & B #2',
+      latitude: 59.94,
+      longitude: 30.31,
+    );
+    final uri = externalPlaceUri(place, TargetPlatform.android);
+    expect(uri.scheme, 'geo');
+    expect(uri.queryParameters['q'], '59.94,30.31(A & B #2)');
+  });
+
   test(
     'Panning inside the same tiles updates rows without reading tiles again',
     () async {
@@ -365,6 +380,7 @@ void main() {
             tagId: 'tag-1',
             dateFrom: null,
             dateTo: null,
+            scope: defaultEventQuery.scope,
             availableOnly: false,
             sort: sort,
           ),

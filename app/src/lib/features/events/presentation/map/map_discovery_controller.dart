@@ -197,6 +197,7 @@ class _MapLayer {
           borderColor: group.points.first.borderColor,
           shape: group.points.first.shape,
           isFavorite: group.points.first.event.isFavorite,
+          isPast: group.points.first.isPast,
         ),
     };
     styles = mapEquals(previous?.styles, nextStyles)

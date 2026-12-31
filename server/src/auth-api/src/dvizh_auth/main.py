@@ -2,13 +2,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import uvicorn
-from dvizh_logging.http import RequestLoggingMiddleware, configure_http_logging
 from fastapi import FastAPI
 
 from dvizh_auth.api.errors import register_error_handlers
 from dvizh_auth.api.routers import auth, system
 from dvizh_auth.config import get_settings
 from dvizh_auth.database import Database
+from dvizh_auth.logging.http import RequestLoggingMiddleware, configure_http_logging
 
 settings = get_settings()
 

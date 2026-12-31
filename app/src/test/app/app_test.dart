@@ -36,6 +36,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../support/mock/mock_api_adapter.dart';
+import '../support/mock/mock_server.dart';
 import '../support/test_api.dart';
 import '../support/test_event_map.dart';
 
@@ -857,6 +859,69 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(title), findsNothing);
   });
+
+  testWidgets(
+    'A past place opens just its occurrence and restores map filters',
+    (tester) async {
+      final server = MockServer();
+      final event = server.events['event-1']!;
+      event['starts_at'] = '2020-04-04T10:00:00Z';
+      event['ends_at'] = '2020-04-04T11:00:00Z';
+      final container = await _signedIn(
+        tester,
+        createApiTestContainer(
+          adapter: MockApiAdapter(server: server),
+          location: _TestLocation(authorized: false),
+        ),
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const DvizzhApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(event['title'] as String), findsNothing);
+      await _searchMap(tester, 'настольных');
+      container.read(appRouterProvider).push('/events/event-1');
+      await tester.pumpAndSettle();
+      final address = find.byKey(const ValueKey('event-place'));
+      await tester.ensureVisible(address);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Открыть в картах'), findsOneWidget);
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = call.arguments['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.longPress(address);
+      await tester.pumpAndSettle();
+      expect(copied, contains('Дворцовая площадь'));
+      expect(find.byType(EventDetailScreen), findsOneWidget);
+      await tester.tap(address);
+      await tester.pumpAndSettle();
+      final map = tester
+          .widget<FlutterMap>(find.byType(FlutterMap))
+          .mapController!;
+      expect(map.camera.zoom, closeTo(16, .01));
+      expect(map.camera.center.latitude, closeTo(59.94, .00001));
+      expect(map.camera.center.longitude, closeTo(30.31, .00001));
+      final marker = tester.widget<MapMarkerIcon>(find.byType(MapMarkerIcon));
+      expect(marker.appearance.isPast, isTrue);
+      expect(find.byTooltip('Вернуть обычную карту'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(container.read(discoveryOptionsProvider).focus, isNull);
+      expect(container.read(discoveryOptionsProvider).query.text, 'настольных');
+      expect(find.byTooltip(event['title'] as String), findsNothing);
+    },
+  );
 
   testWidgets('Participation shows up in the personal list and calendar', (
     tester,

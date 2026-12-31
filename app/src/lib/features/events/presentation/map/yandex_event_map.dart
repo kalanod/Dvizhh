@@ -189,9 +189,8 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
     _userPlacemark = null;
     _shownUserPosition = null;
     _renderUserLocation();
-    final target =
-        widget.surface.cameraTarget.value ?? widget.surface.initialCamera;
-    map.move(_cameraPosition(target));
+    map.move(_cameraPosition(widget.surface.initialCamera));
+    if (widget.surface.cameraTarget.value != null) _move();
     _renderMarkers();
     _scheduleViewport(settled: true);
   }

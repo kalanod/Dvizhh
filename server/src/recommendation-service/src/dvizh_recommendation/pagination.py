@@ -5,8 +5,9 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from uuid import uuid4
 
-from dvizh_logging import log_dependency
 from redis.asyncio import Redis
+
+from dvizh_recommendation.logging import log_dependency
 
 from .recommendations import RecommendationBatch, RecommendationProvider, RecommendationQuery
 

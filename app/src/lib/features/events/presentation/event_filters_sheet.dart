@@ -84,6 +84,7 @@ class _EventFiltersSheetState extends ConsumerState<EventFiltersSheet> {
     tagId: _tag,
     dateFrom: _dateOnly(_date?.start),
     dateTo: _dateOnly(_date?.end),
+    scope: widget.initial.scope,
     availableOnly: _available,
     sort: _sort,
   ));
@@ -215,6 +216,7 @@ class _EventFiltersSheetState extends ConsumerState<EventFiltersSheet> {
               tagId: defaultEventQuery.tagId,
               dateFrom: defaultEventQuery.dateFrom,
               dateTo: defaultEventQuery.dateTo,
+              scope: defaultEventQuery.scope,
               availableOnly: defaultEventQuery.availableOnly,
               sort: defaultEventQuery.sort,
             )),

@@ -11,6 +11,23 @@ import server_release as release
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_buildx_failure_stops_without_retry(self):
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "server_release.subprocess.run", side_effect=subprocess.CalledProcessError(1, "buildx")
+        ) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                release.build_and_push("test:1", {"context": "."}, Path(tmp) / "meta.json")
+            run.assert_called_once()
+
+    def test_requires_manifest_digest(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("server_release.subprocess.run"):
+            metadata = Path(tmp) / "meta.json"
+            for value in (None, "sha256:abc"):
+                metadata.write_text(json.dumps({"containerimage.digest": value,
+                                                "containerimage.config.digest": "sha256:" + "a" * 64}))
+                with self.assertRaises(ValueError):
+                    release.build_and_push("test:1", {"context": "."}, metadata)
+
     def test_tag(self):
         for tag in ("main", "server-v1", "server-v01.0.0", "server-v1.2.3/xx"):
             with self.assertRaises(ValueError):
@@ -106,8 +123,22 @@ class ReleaseTests(unittest.TestCase):
             output = directory / "test.tar.gz"
             with self.assertRaises(ValueError):
                 release.bundle(config, tag, directory, output)
+            def simulate(command, **kwargs):
+                if command[:2] == ["docker", "pull"]:
+                    return
+                self.assertEqual(command[:3], ["docker", "buildx", "build"])
+                self.assertIn("--push", command)
+                self.assertNotIn("--load", command)
+                self.assertEqual(command[command.index("--platform") + 1], "linux/amd64")
+                self.assertEqual(kwargs["cwd"], release.ROOT)
+                if command[-1] == ".":
+                    self.assertEqual(command[command.index("--file") + 1], "database-init/Dockerfile")
+                self.assertNotIn("--build-context", command)
+                metadata = Path(command[command.index("--metadata-file") + 1])
+                metadata.write_text(json.dumps({"containerimage.digest": "sha256:" + "b" * 64}))
+
             with (
-                patch("server_release.subprocess.run") as run,
+                patch("server_release.subprocess.run", side_effect=simulate) as run,
                 patch(
                     "server_release.digest",
                     side_effect=lambda image: (
@@ -116,7 +147,10 @@ class ReleaseTests(unittest.TestCase):
                 ),
             ):
                 release.publish(config, images, directory)
-                self.assertEqual(run.call_count, len(images) + 2)
+                self.assertEqual(run.call_count, len(images) + 1)
+                for name in ("app-publisher", "app-updates"):
+                    self.assertEqual(services[name]["image"],
+                                     release.REGISTRY + "/app-updates@sha256:" + "b" * 64)
             release.bundle(config, tag, directory, output)
 
             def runtime(path):

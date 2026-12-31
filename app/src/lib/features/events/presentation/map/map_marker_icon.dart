@@ -11,6 +11,29 @@ import 'map_icon_raster.dart';
 
 const mapMarkerSize = 52.0;
 
+const _grayscale = ColorFilter.matrix([
+  .2126,
+  .7152,
+  .0722,
+  0,
+  0,
+  .2126,
+  .7152,
+  .0722,
+  0,
+  0,
+  .2126,
+  .7152,
+  .0722,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+]);
+
 enum MapMarkerBadgeKind { count, overflow, favorite }
 
 typedef MapMarkerBadge = ({MapMarkerBadgeKind kind, String label});
@@ -21,6 +44,7 @@ typedef MapMarkerAppearance = ({
   Color ink,
   Color border,
   bool selected,
+  bool isPast,
 });
 
 MapMarkerAppearance markerAppearance(
@@ -46,6 +70,7 @@ MapMarkerAppearance markerAppearance(
     ink: scheme.onPrimary,
     border: categoryColor,
     selected: selected,
+    isPast: style?.isPast ?? false,
   );
 }
 
@@ -60,28 +85,33 @@ class MapMarkerIcon extends StatelessWidget {
   final Uint8List? bytes;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: mapMarkerSize,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        CustomPaint(painter: _MarkerPainter(appearance, foreground: false)),
-        if (bytes case final image?)
-          Center(
-            child: ClipOval(
-              child: Image.memory(
-                image,
-                width: 35,
-                height: 35,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+  Widget build(BuildContext context) {
+    final icon = SizedBox.square(
+      dimension: mapMarkerSize,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(painter: _MarkerPainter(appearance, foreground: false)),
+          if (bytes case final image?)
+            Center(
+              child: ClipOval(
+                child: Image.memory(
+                  image,
+                  width: 35,
+                  height: 35,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
               ),
             ),
-          ),
-        CustomPaint(painter: _MarkerPainter(appearance, foreground: true)),
-      ],
-    ),
-  );
+          CustomPaint(painter: _MarkerPainter(appearance, foreground: true)),
+        ],
+      ),
+    );
+    return appearance.isPast
+        ? ColorFiltered(colorFilter: _grayscale, child: icon)
+        : icon;
+  }
 }
 
 class _MarkerPainter extends CustomPainter {
@@ -119,6 +149,9 @@ Future<ui.Image> drawNativeMarker(
       pixelRatio: pixelRatio,
       paint: (canvas) {
         const center = Offset(mapMarkerSize / 2, mapMarkerSize / 2);
+        if (appearance.isPast) {
+          canvas.saveLayer(null, Paint()..colorFilter = _grayscale);
+        }
         _drawBase(canvas, center, appearance, placeholder: image == null);
         if (image != null) {
           final imageSize = Size(
@@ -142,6 +175,7 @@ Future<ui.Image> drawNativeMarker(
           canvas.restore();
         }
         _drawBadge(canvas, center, appearance);
+        if (appearance.isPast) canvas.restore();
       },
     );
   } finally {
