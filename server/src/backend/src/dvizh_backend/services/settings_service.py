@@ -232,7 +232,10 @@ class SettingsService:
         )
 
     async def execute(
-            self, action_id: str, rows: dict[str, dict[str, str | bool]], context: AccountRequestContext
+            self,
+            action_id: str,
+            rows: dict[str, dict[str, str | bool]],
+            context: AccountRequestContext,
     ) -> SettingsActionResponse:
         document = await self.document()
         allowed = {}
@@ -297,7 +300,8 @@ class SettingsService:
                         and (element.min_length is None or len(value) >= element.min_length)
                         and (element.max_length is None or len(value) <= element.max_length)
                         and (
-                                element.pattern is None or re.fullmatch(element.pattern, value) is not None
+                                element.pattern is None
+                                or re.fullmatch(element.pattern, value) is not None
                         )
                         and (element.matches is None or value == values[element.matches])
                 )

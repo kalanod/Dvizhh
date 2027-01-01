@@ -184,7 +184,10 @@ async def list_invitations(
     "/invitations/{invitation_id}", tags=["invitations"], summary="Ответить на приглашение.",
 )
 async def respond_to_invitation(
-        invitation_id: UUID, body: InvitationResponse, events: EventServiceDep, actor: RequiredActorDep,
+        invitation_id: UUID,
+        body: InvitationResponse,
+        events: EventServiceDep,
+        actor: RequiredActorDep,
 ) -> InvitationDTO:
     check_actor(actor, body.user_id)
     return await events.respond_to_invitation(invitation_id, actor, accept=body.accept)

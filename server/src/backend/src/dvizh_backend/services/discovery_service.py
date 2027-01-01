@@ -44,7 +44,10 @@ from dvizh_backend.services.user_service import UserService
 
 class EventDiscoveryService:
     def __init__(
-            self, session: AsyncSession, settings: Settings, cities: ProfileCityGeocoder | None = None
+            self,
+            session: AsyncSession,
+            settings: Settings,
+            cities: ProfileCityGeocoder | None = None,
     ):
         self.cities = cities or ProfileCityGeocoder.from_settings(settings)
         self.session = session
