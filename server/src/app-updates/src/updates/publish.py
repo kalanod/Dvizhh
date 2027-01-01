@@ -25,11 +25,11 @@ writer = storage()
 def authorize(request: Request) -> None:
     token = os.environ.get("APP_PUBLISH_TOKEN", "")
     if (
-        len(token) < 32
-        or len(set(token)) < 8
-        or not token.isascii()
-        or not token.isprintable()
-        or " " in token
+            len(token) < 32
+            or len(set(token)) < 8
+            or not token.isascii()
+            or not token.isprintable()
+            or " " in token
     ):
         raise HTTPException(503, "Publishing disabled")
     supplied = request.headers.get("authorization", "")
@@ -78,11 +78,11 @@ def resolve_release(release: Release, previous: Release | None) -> Release:
     if "minimum_build" not in release.model_fields_set:
         minimum = previous.minimum_build
     if (
-        release.latest_build < previous.latest_build
-        or release.api_version < previous.api_version
-        or tuple(map(int, release.version.split(".")))
-        < tuple(map(int, previous.version.split(".")))
-        or minimum < previous.minimum_build
+            release.latest_build < previous.latest_build
+            or release.api_version < previous.api_version
+            or tuple(map(int, release.version.split(".")))
+            < tuple(map(int, previous.version.split(".")))
+            or minimum < previous.minimum_build
     ):
         raise HTTPException(409, "Cannot downgrade a release")
     if release.api_version > previous.api_version:
@@ -113,8 +113,8 @@ def publish(release: Release, file: BinaryIO) -> Release:
     # Verify the exact bytes through the download route before changing policy.
     with urllib.request.urlopen(f"http://web-app:8002/updates/{key}", timeout=30) as data:
         if (
-            int(data.headers.get("Content-Length", "0")) != release.size_bytes
-            or hashlib.file_digest(data, "sha256").hexdigest() != release.sha256
+                int(data.headers.get("Content-Length", "0")) != release.size_bytes
+                or hashlib.file_digest(data, "sha256").hexdigest() != release.sha256
         ):
             raise HTTPException(409, "Staged build has other contents")
     if previous != release:
