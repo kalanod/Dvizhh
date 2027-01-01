@@ -65,10 +65,22 @@ class ParticipationActions extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        if (option != null) ...[
-          Text(option.name, style: Theme.of(context).textTheme.titleSmall),
-          Text(option.description),
-        ],
+        if (option != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Tooltip(
+              message: option.description,
+              triggerMode: TooltipTriggerMode.tap,
+              showDuration: const Duration(seconds: 5),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Text(
+                  option.name,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+            ),
+          ),
         if (label != null) Text(label),
         if (displayJoin && (canLeave || canJoin))
           ActionButton(

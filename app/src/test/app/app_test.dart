@@ -860,6 +860,35 @@ void main() {
     expect(find.text(title), findsNothing);
   });
 
+  testWidgets('Participation details appear only on tap', (tester) async {
+    final server = MockServer();
+    server.events['event-1']!['participation_type'] = 'OPEN';
+    final container = await _signedIn(
+      tester,
+      createApiTestContainer(
+        adapter: MockApiAdapter(server: server),
+        location: _TestLocation(authorized: false),
+      ),
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const DvizzhApp()),
+    );
+    await tester.pumpAndSettle();
+    container.read(appRouterProvider).push('/events/event-1');
+    await tester.pumpAndSettle();
+    final name = find.text('Открытое');
+    final details = find.text('Любой может присоединиться сразу.');
+    await tester.ensureVisible(name);
+    await tester.pumpAndSettle();
+    expect(details, findsNothing);
+    await tester.tap(name);
+    await tester.pumpAndSettle();
+    expect(details, findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(details, findsNothing);
+  });
+
   testWidgets(
     'A past place opens just its occurrence and restores map filters',
     (tester) async {

@@ -12,7 +12,7 @@ on:
     secrets:
       MAPKIT_API_KEY:
         required: true
-      # Supplied by android-beta on the signing job, never passed by main.
+      # Main must explicitly forward these names for the android-beta job.
       ANDROID_KEYSTORE_BASE64:
         required: false
       ANDROID_KEYSTORE_PASSWORD:
@@ -59,6 +59,21 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check android-beta secrets
+        env:
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_TOKEN: ${{ secrets.APP_PUBLISH_TOKEN != '' }}
+        run: |
+          set -eu
+          missing=()
+          [[ "$HAS_KEY" == true ]] || missing+=(ANDROID_KEYSTORE_BASE64)
+          [[ "$HAS_PASSWORD" == true ]] || missing+=(ANDROID_KEYSTORE_PASSWORD)
+          [[ "$HAS_TOKEN" == true ]] || missing+=(APP_PUBLISH_TOKEN)
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing android-beta secrets: ${missing[*]}"
+            exit 1
+          fi
       # No source checkout or Gradle in the job with the signing key.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:

@@ -64,3 +64,6 @@ jobs:
       prebuilt: ${{ needs.versions.outputs.server != '' }}
     secrets:
       MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      APP_PUBLISH_TOKEN: ${{ secrets.APP_PUBLISH_TOKEN }}
