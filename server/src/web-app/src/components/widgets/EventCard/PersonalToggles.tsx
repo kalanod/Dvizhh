@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { errorText, setDismissed, setFavorite } from "../../../api";
-import { useCurrentUser } from "../../../hooks";
-import type { DvizhEvent } from "../../../models";
+import {useState} from "react";
+import {errorText, setDismissed, setFavorite} from "../../../api";
+import {useCurrentUser} from "../../../hooks";
+import type {DvizhEvent} from "../../../models";
 
 interface PersonalTogglesProps {
     event: DvizhEvent;
@@ -14,8 +14,8 @@ const toggleClass =
     "inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-lg border border-borderlight px-2 text-small transition-all hover:shadow-hover disabled:cursor-not-allowed disabled:opacity-50";
 
 /** «В избранное» и «Не интересно» для вошедшего пользователя. */
-export const PersonalToggles = ({ event, onChange, className = "" }: PersonalTogglesProps) => {
-    const { userId } = useCurrentUser();
+export const PersonalToggles = ({event, onChange, className = ""}: PersonalTogglesProps) => {
+    const {userId} = useCurrentUser();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 

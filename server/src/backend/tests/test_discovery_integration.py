@@ -2,15 +2,13 @@
 
 import asyncio
 import os
+import pytest
 from datetime import UTC, datetime, timedelta
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
-
-import pytest
-from sqlalchemy import delete
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from test_event_sorting import Catalog, run_in_rollback
 
 from dvizh_backend.api.schemas.discovery import (
     DiscoveryBootstrapRequest,
@@ -29,6 +27,7 @@ from dvizh_backend.database.models import (
 from dvizh_backend.database.services.discovery import DiscoveryRepository
 from dvizh_backend.services.discovery_service import EventDiscoveryService
 from dvizh_backend.services.event_service import EventService
+from test_event_sorting import Catalog, run_in_rollback
 
 
 @pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="Requires disposable PostGIS")

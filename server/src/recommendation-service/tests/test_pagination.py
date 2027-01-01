@@ -1,10 +1,9 @@
 import asyncio
+import pytest
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from uuid import uuid4
-
-import pytest
 from redis.asyncio import Redis
+from uuid import uuid4
 
 from dvizh_recommendation.pagination import (
     IncompleteRecommendations,
@@ -30,11 +29,11 @@ class OrderedRecommendations:
         self.calls: list[tuple[int, tuple[str, ...]]] = []
 
     async def recommend(
-        self,
-        query: RecommendationQuery,
-        *,
-        limit: int,
-        exclude_ids: Sequence[str],
+            self,
+            query: RecommendationQuery,
+            *,
+            limit: int,
+            exclude_ids: Sequence[str],
     ) -> RecommendationBatch:
         self.calls.append((limit, tuple(exclude_ids)))
         excluded = set(exclude_ids)
@@ -52,7 +51,7 @@ async def redis_sessions(url: str, *session_ids: str) -> AsyncIterator[Redis]:
 
 
 def test_pages_cross_batches_without_reordering_or_recalculating_retries(
-    integration_redis_url: str,
+        integration_redis_url: str,
 ) -> None:
     async def run() -> None:
         session_id = uuid4().hex
@@ -71,8 +70,8 @@ def test_pages_cross_batches_without_reordering_or_recalculating_retries(
                 page = await pagination.get_page(query, session_id, page_size=30, page_token=token)
                 calls = len(provider.calls)
                 assert (
-                    await pagination.get_page(query, session_id, page_size=30, page_token=token)
-                    == page
+                        await pagination.get_page(query, session_id, page_size=30, page_token=token)
+                        == page
                 )
                 assert len(provider.calls) == calls
                 collected.extend(page.item_ids)
@@ -86,7 +85,7 @@ def test_pages_cross_batches_without_reordering_or_recalculating_retries(
             ]
             provider.item_ids += (str(uuid4()),)
             assert (
-                await pagination.get_page(query, session_id, page_size=30, page_token=token) == page
+                    await pagination.get_page(query, session_id, page_size=30, page_token=token) == page
             )
             assert len(provider.calls) == 3
 
@@ -95,7 +94,7 @@ def test_pages_cross_batches_without_reordering_or_recalculating_retries(
 
 @pytest.mark.parametrize("refill", [False, True], ids=["initialization", "refill"])
 def test_concurrent_service_instances_commit_one_order(
-    integration_redis_url: str, refill: bool
+        integration_redis_url: str, refill: bool
 ) -> None:
     async def run() -> None:
         session_id = uuid4().hex
@@ -145,7 +144,7 @@ def test_concurrent_service_instances_commit_one_order(
 
 
 def test_session_owner_parameters_and_tokens_cannot_be_changed(
-    integration_redis_url: str,
+        integration_redis_url: str,
 ) -> None:
     async def run() -> None:
         session_id, other_session = uuid4().hex, uuid4().hex
@@ -192,7 +191,7 @@ def test_session_owner_parameters_and_tokens_cannot_be_changed(
 
 
 def test_reads_and_heartbeat_renew_ttl_but_late_refills_cannot_restore_expired_sessions(
-    integration_redis_url: str,
+        integration_redis_url: str,
 ) -> None:
     async def run() -> None:
         session_id = uuid4().hex
@@ -243,7 +242,7 @@ def test_reads_and_heartbeat_renew_ttl_but_late_refills_cannot_restore_expired_s
 
 @pytest.mark.parametrize("failure", ["timeout", "incomplete"])
 def test_short_nonterminal_batches_and_refill_failures_preserve_progress(
-    integration_redis_url: str, failure: str
+        integration_redis_url: str, failure: str
 ) -> None:
     async def run() -> None:
         session_id = uuid4().hex

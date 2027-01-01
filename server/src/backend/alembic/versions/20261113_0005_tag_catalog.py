@@ -1,9 +1,8 @@
 """Administered categorized tag catalog."""
 
-from uuid import NAMESPACE_URL, uuid5
-
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+from uuid import NAMESPACE_URL, uuid5
 
 from alembic import op
 

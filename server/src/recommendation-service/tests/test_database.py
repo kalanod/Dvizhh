@@ -1,9 +1,8 @@
 import asyncio
+import pytest
 import traceback
 from collections.abc import AsyncIterator, Generator
 from contextlib import asynccontextmanager
-
-import pytest
 
 from dvizh_recommendation.config import Settings
 from dvizh_recommendation.database import connect_databases
@@ -14,11 +13,11 @@ VECTOR_URL = "postgresql://writer:vector-secret@vector.invalid/vectors"
 
 class Pool:
     def __init__(
-        self,
-        *,
-        close_hangs: bool = False,
-        initialize_hangs: bool = False,
-        initialize_error: Exception | None = None,
+            self,
+            *,
+            close_hangs: bool = False,
+            initialize_hangs: bool = False,
+            initialize_error: Exception | None = None,
     ) -> None:
         self.close_hangs = close_hangs
         self.initialize_hangs = initialize_hangs
@@ -64,7 +63,7 @@ def database_settings() -> Settings:
 
 @pytest.mark.parametrize("close_hangs", [False, True])
 def test_vector_connection_failure_releases_source_without_leaking_credentials(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, close_hangs: bool
+        monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, close_hangs: bool
 ) -> None:
     source = Pool(close_hangs=close_hangs)
     vector = Pool(initialize_error=OSError(f"Rejected credentials in {VECTOR_URL}"))
@@ -98,7 +97,7 @@ def test_vector_connection_failure_releases_source_without_leaking_credentials(
 
 
 def test_unresponsive_database_connection_has_bounded_startup(
-    monkeypatch: pytest.MonkeyPatch,
+        monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = Pool(initialize_hangs=True)
 
@@ -120,8 +119,8 @@ def test_unresponsive_database_connection_has_bounded_startup(
 
 @pytest.mark.parametrize("failed_database", ["source", "vector"])
 def test_health_check_failure_closes_pools(
-    monkeypatch: pytest.MonkeyPatch,
-    failed_database: str,
+        monkeypatch: pytest.MonkeyPatch,
+        failed_database: str,
 ) -> None:
     class FailingPool(Pool):
         async def fetchval(self, *_args: object) -> int:
@@ -147,8 +146,8 @@ def test_health_check_failure_closes_pools(
             pytest.fail("Startup succeeded despite failed health check")
 
     with pytest.raises(
-        RuntimeError,
-        match=f"Cannot connect to {failed_database} database",
+            RuntimeError,
+            match=f"Cannot connect to {failed_database} database",
     ) as error:
         asyncio.run(run())
 

@@ -1,9 +1,8 @@
 from datetime import UTC, datetime
-from uuid import UUID
-
 from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
+from uuid import UUID
 
 from dvizh_backend.database.models import (
     Event,
@@ -17,7 +16,6 @@ from dvizh_backend.database.models import (
 from dvizh_backend.database.models.enums import InvitationStatus, ParticipationStatus, ProfileStatus
 from dvizh_backend.database.services.access import event_audience
 from dvizh_backend.database.services.exceptions import EntityNotFoundError, PermissionDeniedError
-
 from .user_service import UserService
 
 

@@ -1,8 +1,7 @@
 from datetime import UTC, datetime
-from uuid import UUID
-
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from dvizh_backend.domain.transitions import (
     INVITATION,
@@ -15,7 +14,14 @@ from dvizh_backend.domain.transitions import (
     entry_action,
     member_state,
 )
-
+from .access import can_manage_event, can_view_event_details
+from .exceptions import (
+    CapacityReachedError,
+    EntityNotFoundError,
+    InvalidStateTransitionError,
+    JoinUnavailableError,
+    PermissionDeniedError,
+)
 from ..models import (
     Event,
     EventInvitation,
@@ -26,14 +32,6 @@ from ..models import (
 from ..models.enums import (
     InvitationStatus,
     ParticipationStatus,
-)
-from .access import can_manage_event, can_view_event_details
-from .exceptions import (
-    CapacityReachedError,
-    EntityNotFoundError,
-    InvalidStateTransitionError,
-    JoinUnavailableError,
-    PermissionDeniedError,
 )
 
 
@@ -48,7 +46,7 @@ class ParticipationService:
         invitation = await self._lock_pending_invitation(occurrence.id, user_id)
         participation = await self._get_participation(occurrence.id, user_id, lock=True)
         if invitation is None and participation and participation.status in (
-            ParticipationStatus.GOING, ParticipationStatus.REQUESTED,
+                ParticipationStatus.GOING, ParticipationStatus.REQUESTED,
         ):
             return participation
         action = entry_action(event.participation_type, invitation is not None)
@@ -60,8 +58,8 @@ class ParticipationService:
         return participation
 
     async def manage(
-        self, participation_id: UUID, actor_user_id: UUID, *,
-        action: ManagerAction, reason: str | None = None,
+            self, participation_id: UUID, actor_user_id: UUID, *,
+            action: ManagerAction, reason: str | None = None,
     ) -> EventParticipation:
         participation = await self.session.get(EventParticipation, participation_id)
         if participation is None:

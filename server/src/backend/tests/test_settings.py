@@ -1,11 +1,10 @@
 import asyncio
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
-from uuid import uuid4
-
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import uuid4
 
 from dvizh_backend.api import security as admin_auth
 from dvizh_backend.api.dependencies import get_settings_service
@@ -185,20 +184,20 @@ def test_password_confirmation_and_delegation_without_retaining_secrets() -> Non
 
 def test_action_envelope_rejects_other_versions_and_coercion() -> None:
     for body in (
-        {"schema_version": 1, "rows": {}},
-        {"schema_version": True, "rows": {}},
-        {"schema_version": 2.0, "rows": {}},
-        {"schema_version": 2, "rows": {"row": {"field": 1}}},
-        {"rows": {}},
-        {"schema_version": 2, "rows": {}, "role": "admin"},
+            {"schema_version": 1, "rows": {}},
+            {"schema_version": True, "rows": {}},
+            {"schema_version": 2.0, "rows": {}},
+            {"schema_version": 2, "rows": {"row": {"field": 1}}},
+            {"rows": {}},
+            {"schema_version": 2, "rows": {}, "role": "admin"},
     ):
         with pytest.raises(ValidationError):
             SettingsActionRequest.model_validate(body)
     command = SettingsActionRequest(schema_version=2, rows={"row": {"new_password": "secret"}})
     assert "secret" not in repr(command)
     for rows in (
-        {str(i): {} for i in range(501)},
-        {"row": {str(i): "x" for i in range(31)}},
+            {str(i): {} for i in range(501)},
+            {"row": {str(i): "x" for i in range(31)}},
     ):
         with pytest.raises(ValidationError):
             SettingsActionRequest(schema_version=2, rows=rows)
@@ -241,15 +240,15 @@ def test_actions_reject_cross_card_foreign_and_extra_rows() -> None:
         service, category, tag = make_service()
         fields = {"name": "Valid", "color": "#123456", "sort_order": "0"}
         for action, payload in (
-            ("category.save", {}),
-            ("category.save", {"category.create": fields}),
-            ("category.save", {f"category.{uuid4()}": fields}),
-            ("category.save", {f"tag.{tag.id}": fields}),
-            ("category.create", {f"category.{category.id}": fields}),
-            ("category.create", {"category.create": fields, f"category.{category.id}": fields}),
-            (f"category.delete.{category.id}", {
-                f"category.{category.id}": fields, "category.create": fields,
-            }),
+                ("category.save", {}),
+                ("category.save", {"category.create": fields}),
+                ("category.save", {f"category.{uuid4()}": fields}),
+                ("category.save", {f"tag.{tag.id}": fields}),
+                ("category.create", {f"category.{category.id}": fields}),
+                ("category.create", {"category.create": fields, f"category.{category.id}": fields}),
+                (f"category.delete.{category.id}", {
+                    f"category.{category.id}": fields, "category.create": fields,
+                }),
         ):
             with pytest.raises(SettingsInputError):
                 await service.execute(action, payload, CONTEXT)

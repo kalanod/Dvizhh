@@ -1,10 +1,9 @@
 import asyncio
+import asyncpg
+import pytest
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
-
-import asyncpg
-import pytest
 
 from dvizh_recommendation.candidates import LatestRecommendations, get_candidates
 from dvizh_recommendation.catalog import filter_available_items
@@ -62,19 +61,15 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
 
                 await connection.execute(
                     """
-                    INSERT INTO events (
-                        id, slug, title, description,
-                        origin, status, participation_type,
-                        format, online_url,
-                        organizer_user_id,
-                        published_at, deleted_at
-                    )
-                    VALUES (
-                        $1, $2, $3, $4,
-                        'USER', $5, $6,
-                        'ONLINE', $7,
-                        $8, $9, $10
-                    )
+                    INSERT INTO events (id, slug, title, description,
+                                        origin, status, participation_type,
+                                        format, online_url,
+                                        organizer_user_id,
+                                        published_at, deleted_at)
+                    VALUES ($1, $2, $3, $4,
+                            'USER', $5, $6,
+                            'ONLINE', $7,
+                            $8, $9, $10)
                     """,
                     event_id,
                     f"test-{event_id.hex}",
@@ -90,10 +85,8 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
 
                 await connection.execute(
                     """
-                    INSERT INTO event_occurrences (
-                        id, event_id, starts_at,
-                        ends_at, timezone, status
-                    )
+                    INSERT INTO event_occurrences (id, event_id, starts_at,
+                                                   ends_at, timezone, status)
                     VALUES ($1, $2, $3, $4, 'UTC', $5)
                     """,
                     uuid4(),
@@ -105,10 +98,8 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
 
             await connection.execute(
                 """
-                INSERT INTO event_occurrences (
-                    id, event_id, starts_at,
-                    ends_at, timezone, status
-                )
+                INSERT INTO event_occurrences (id, event_id, starts_at,
+                                               ends_at, timezone, status)
                 VALUES ($1, $2, $3, $4, 'UTC', 'SCHEDULED')
                 """,
                 uuid4(),
@@ -127,11 +118,11 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
             assert ids["valid"] in result_ids
 
             for name in (
-                "private",
-                "draft",
-                "deleted",
-                "past",
-                "cancelled",
+                    "private",
+                    "draft",
+                    "deleted",
+                    "past",
+                    "cancelled",
             ):
                 assert ids[name] not in result_ids, f"Event {name} should not be returned"
 
@@ -148,14 +139,10 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
             item_ids = [uuid4() for _ in range(101)]
             await connection.executemany(
                 """
-                INSERT INTO events (
-                    id, slug, title, description, origin, status, participation_type,
-                    format, online_url, organizer_user_id, published_at
-                )
-                VALUES (
-                    $1, $2, 'Test event', 'Test description', 'USER', 'PUBLISHED',
-                    'OPEN', 'ONLINE', 'https://example.invalid/test', $3, $4
-                )
+                INSERT INTO events (id, slug, title, description, origin, status, participation_type,
+                                    format, online_url, organizer_user_id, published_at)
+                VALUES ($1, $2, 'Test event', 'Test description', 'USER', 'PUBLISHED',
+                        'OPEN', 'ONLINE', 'https://example.invalid/test', $3, $4)
                 """,
                 [
                     (item_id, f"test-{item_id.hex}", profile_id, now - timedelta(seconds=i))

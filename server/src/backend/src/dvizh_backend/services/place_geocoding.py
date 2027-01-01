@@ -4,7 +4,6 @@ import asyncio
 
 from dvizh_backend.api.schemas.timezone import PlaceCoordinates
 from dvizh_backend.config import Settings
-
 from .maps_errors import MapsUnavailableError
 from .yandex_maps_client import YandexMapsClient
 

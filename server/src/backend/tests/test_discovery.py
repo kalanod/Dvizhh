@@ -2,17 +2,16 @@
 
 import asyncio
 import math
+import pytest
 import random
 from collections import defaultdict
 from datetime import UTC, datetime
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
-from uuid import UUID, uuid4
-
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import UUID, uuid4
 
 from dvizh_backend.api.dependencies import get_discovery_service, get_discovery_viewer
 from dvizh_backend.api.routers.discovery import router

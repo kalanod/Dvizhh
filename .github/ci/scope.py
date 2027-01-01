@@ -16,30 +16,30 @@ def suites(paths: list[str]) -> tuple[bool, bool]:
         if path.startswith("app/"):
             flutter = True
             if (
-                "/domain/" in path
-                or "/data/" in path
-                or path.startswith(
-                    (
+                    "/domain/" in path
+                    or "/data/" in path
+                    or path.startswith(
+                (
                         "app/src/lib/core/",
                         "app/src/config/",
                         "app/src/test/core/network/",
                         "app/src/test/support/",
                         "app/src/pubspec.",
                         "app/src/lib/features/updates/",
-                    )
                 )
+            )
             ):
                 server = True
         elif path.startswith("server/"):
             server = True
             if path.startswith(
-                (
-                    "server/src/backend/",
-                    "server/src/auth-api/",
-                    "server/src/app-updates/",
-                    "server/src/compose.yaml",
-                    "server/src/web-app/nginx.conf",
-                )
+                    (
+                            "server/src/backend/",
+                            "server/src/auth-api/",
+                            "server/src/app-updates/",
+                            "server/src/compose.yaml",
+                            "server/src/web-app/nginx.conf",
+                    )
             ):
                 flutter = True
         else:

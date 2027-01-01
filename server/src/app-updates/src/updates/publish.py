@@ -8,11 +8,10 @@ import secrets
 import tempfile
 import urllib.request
 from contextlib import contextmanager
-from typing import BinaryIO
-
 from fastapi import FastAPI, HTTPException, Request
 from minio.error import S3Error
 from starlette.concurrency import run_in_threadpool
+from typing import BinaryIO
 from urllib3.exceptions import HTTPError
 
 from .release import BUCKET, MANIFEST, MAX_SIZE, Release, apk, current, storage

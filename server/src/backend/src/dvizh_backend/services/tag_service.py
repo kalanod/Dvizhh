@@ -1,7 +1,6 @@
-from uuid import UUID
-
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from dvizh_backend.api.schemas.tag import (
     CategoryCreateDTO,
@@ -12,7 +11,6 @@ from dvizh_backend.api.schemas.tag import (
     TagDTO,
     TagUpdateDTO,
 )
-
 from ..database.models import Tag, TagCategory
 from ..database.services.exceptions import EntityNotFoundError
 from ..database.services.tags import TagRepository

@@ -54,15 +54,15 @@ Origin отклоняются. Страница `/admin_panel` содержит 
 категорий и тематик; структура и общие действия описаны в [контракте настроек v2](SETTINGS_CONTRACT.md).
 Прямые ручки доступны через HTTP-клиент и Swagger с авторизованной cookie.
 
-| Запрос | Назначение |
-| --- | --- |
-| `GET /api/admin/tags` | Полный каталог, включая отключённые тематики |
-| `POST /api/admin/tag-categories` | Создать категорию: name, color, sort_order |
-| `PATCH /api/admin/tag-categories/{id}` | Изменить категорию |
-| `DELETE /api/admin/tag-categories/{id}` | Удалить пустую категорию |
-| `POST /api/admin/tags` | Создать тематику: category_id, slug, name, is_active, sort_order |
-| `PATCH /api/admin/tags/{id}` | Изменить название, категорию, активность или порядок |
-| `DELETE /api/admin/tags/{id}` | Удалить тематику, не связанную с событиями |
+| Запрос                                  | Назначение                                                       |
+|-----------------------------------------|------------------------------------------------------------------|
+| `GET /api/admin/tags`                   | Полный каталог, включая отключённые тематики                     |
+| `POST /api/admin/tag-categories`        | Создать категорию: name, color, sort_order                       |
+| `PATCH /api/admin/tag-categories/{id}`  | Изменить категорию                                               |
+| `DELETE /api/admin/tag-categories/{id}` | Удалить пустую категорию                                         |
+| `POST /api/admin/tags`                  | Создать тематику: category_id, slug, name, is_active, sort_order |
+| `PATCH /api/admin/tags/{id}`            | Изменить название, категорию, активность или порядок             |
+| `DELETE /api/admin/tags/{id}`           | Удалить тематику, не связанную с событиями                       |
 
 Цвет категории — `#RRGGBB`. Slug уникален и не меняется через PATCH.
 Используемую тематику нельзя удалить (409), но можно отключить через `is_active: false`.

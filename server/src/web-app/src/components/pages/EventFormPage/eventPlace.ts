@@ -1,14 +1,14 @@
-import type { EventLocationInput } from "../../../models";
-import type { GeocodedPlace } from "../../../api/maps";
-import { locationCoordinates, type Coordinates } from "../../../utils/yandexMaps";
-import { formatLocationLabel } from "../../../utils/format";
+import type {EventLocationInput} from "../../../models";
+import type {GeocodedPlace} from "../../../api/maps";
+import {type Coordinates, locationCoordinates} from "../../../utils/yandexMaps";
+import {formatLocationLabel} from "../../../utils/format";
 
 /** Search text is never parsed into address components. Only a selected/saved snapshot has metadata. */
 export type EventPlaceValue =
     | { kind: "text"; text: string }
     | { kind: "resolved"; text: string; location: EventLocationInput };
 
-export const textPlace = (text = ""): EventPlaceValue => ({ kind: "text", text });
+export const textPlace = (text = ""): EventPlaceValue => ({kind: "text", text});
 const clean = (value: string | null | undefined) => value?.trim() || null;
 const coordinate = (value: string | null) => {
     const text = clean(value);
@@ -22,7 +22,7 @@ export function placeDisplayText(location: EventLocationInput): string {
 }
 
 export const placeFromLocation = (location: EventLocationInput | null): EventPlaceValue => location
-    ? { kind: "resolved", text: placeDisplayText(location), location: { ...location } }
+    ? {kind: "resolved", text: placeDisplayText(location), location: {...location}}
     : textPlace();
 
 export const placeFromGeocode = (place: GeocodedPlace, point?: Coordinates): EventPlaceValue => {
@@ -42,7 +42,7 @@ export const pointPlace = (point: Coordinates): EventPlaceValue => placeFromLoca
 export function placeToLocation(place: EventPlaceValue): EventLocationInput | null {
     if (place.kind === "text") {
         const text = clean(place.text);
-        return text ? { name: null, city: null, address_line: text, latitude: null, longitude: null } : null;
+        return text ? {name: null, city: null, address_line: text, latitude: null, longitude: null} : null;
     }
     return {
         name: clean(place.location.name), city: clean(place.location.city),

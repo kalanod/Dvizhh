@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    types: [ opened, synchronize, reopened, ready_for_review, edited ]
   merge_group:
 
 permissions:
@@ -45,7 +45,7 @@ jobs:
   required:
     name: PR checks
     if: ${{ !cancelled() }}
-    needs: [scope, flutter, server]
+    needs: [ scope, flutter, server ]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

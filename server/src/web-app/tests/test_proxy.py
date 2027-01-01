@@ -66,11 +66,13 @@ class ProxyTests(unittest.TestCase):
         web_image = cls.network + "-web"
         print("Building isolated web-app test image...", flush=True)
         docker("build", "--tag", web_image, str(Path(__file__).resolve().parents[1]))
-        cls.addClassCleanup(subprocess.run, ["docker", "image", "rm", web_image], capture_output=True)
+        cls.addClassCleanup(
+            subprocess.run, ["docker", "image", "rm", web_image], capture_output=True
+        )
         docker("network", "create", cls.network)
         cls.addClassCleanup(cls.cleanup)
         for alias, port in (
-            ("backend", 8000), ("auth-api", 8003), ("app-updates", 8004), ("app-publisher", 8005),
+                ("backend", 8000), ("auth-api", 8003), ("app-updates", 8004), ("app-publisher", 8005),
         ):
             cls.start_upstream(alias, port)
         name = cls.start(
@@ -96,14 +98,15 @@ class ProxyTests(unittest.TestCase):
     def start_upstream(cls, alias: str, port: int, *, suffix: str = "") -> str:
         return cls.start(
             alias, "python:3.12-slim",
-            ["--mount", f"type=bind,source={Path(__file__).resolve()},target=/test_proxy.py,readonly"],
+            ["--mount",
+             f"type=bind,source={Path(__file__).resolve()},target=/test_proxy.py,readonly"],
             ["python", "/test_proxy.py", "--upstream", str(port)],
             suffix=suffix,
         )
 
     @classmethod
     def start(
-        cls, alias: str, image: str, options: list[str], command: list[str], *, suffix: str = "",
+            cls, alias: str, image: str, options: list[str], command: list[str], *, suffix: str = "",
     ) -> str:
         name = cls.network + "-" + alias + suffix
         docker(
@@ -121,7 +124,7 @@ class ProxyTests(unittest.TestCase):
 
     @classmethod
     def request(
-        cls, method: str, path: str, body=None, headers=None, *, chunked=False, timeout=10,
+            cls, method: str, path: str, body=None, headers=None, *, chunked=False, timeout=10,
     ):
         connection = http.client.HTTPConnection("127.0.0.1", cls.port, timeout=timeout)
         try:

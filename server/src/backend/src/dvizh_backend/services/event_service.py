@@ -1,10 +1,9 @@
 import re
 from datetime import UTC, date, datetime
-from typing import Literal
-from uuid import UUID, uuid4
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Literal
+from uuid import UUID, uuid4
 
 from dvizh_backend.api.schemas.event import (
     CreateEventDTO,
@@ -45,7 +44,6 @@ from dvizh_backend.database.services.participation import ParticipationService
 from dvizh_backend.domain.transitions import OCCUPIED, ManagerAction, manager_actions
 from dvizh_backend.services.event_presenter import EventPresenter
 from dvizh_backend.services.place_geocoding import ProfileCityGeocoder
-
 from .errors import UserInactiveError, UserNotFoundError
 from .notification_service import NotificationService
 
@@ -195,7 +193,7 @@ class EventService:
             )
             for item in invitations
             if (card := dtos.get(item.occurrence_id)) is not None
-            and card.personal_state is not None and card.personal_state.invitation_id == item.id
+               and card.personal_state is not None and card.personal_state.invitation_id == item.id
         ]
 
     async def list_event_invitations(

@@ -1,5 +1,6 @@
 """Prepare the project's private SeaweedFS buckets and per-service credentials."""
 
+import boto3
 import fcntl
 import json
 import os
@@ -7,13 +8,11 @@ import re
 import secrets
 import sys
 import time
+from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
-
-import boto3
-from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
 
 CREDENTIALS = Path("/credentials")
 PUBLISHER = Path("/publisher")
@@ -45,11 +44,11 @@ def endpoint_url() -> str:
     secure = {"true": "https", "false": "http"}[os.environ["S3_SECURE"].lower()]
     address = urlsplit(f"{secure}://{os.environ['S3_ENDPOINT']}")
     if (
-        not address.hostname
-        or address.username
-        or address.path
-        or address.query
-        or address.fragment
+            not address.hostname
+            or address.username
+            or address.path
+            or address.query
+            or address.fragment
     ):
         raise ValueError("Invalid endpoint")
     return address.geturl()
@@ -61,8 +60,8 @@ def bucket_names() -> dict[str, str]:
     )
     names = {media, updates, mlflow}
     if len(names) != 3 or not all(
-        re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", name) and ".." not in name
-        for name in names
+            re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", name) and ".." not in name
+            for name in names
     ):
         raise ValueError("Expected three distinct bucket names")
     return {"media": media, "reader": updates, "writer": updates, "mlflow": mlflow}
@@ -133,11 +132,11 @@ def provision(iam: Any, owner: str, role: str, bucket: str) -> None:
     keys = iam.list_access_keys(UserName=name)["AccessKeyMetadata"]
     if keys:
         if (
-            len(keys) != 1
-            or not key.is_file()
-            or not secret.is_file()
-            or keys[0]["AccessKeyId"] != key.read_text()
-            or not secret.read_text()
+                len(keys) != 1
+                or not key.is_file()
+                or not secret.is_file()
+                or keys[0]["AccessKeyId"] != key.read_text()
+                or not secret.read_text()
         ):
             raise ProvisionError(f"Unexpected IAM credentials for {name}; restore its volume")
     elif key.exists() or secret.exists():

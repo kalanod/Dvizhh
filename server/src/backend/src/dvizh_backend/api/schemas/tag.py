@@ -1,7 +1,6 @@
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 from typing import Annotated
 from uuid import UUID
-
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]

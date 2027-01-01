@@ -1,5 +1,5 @@
-import type { DvizhEvent } from "./event";
-import type { Friendship, Profile } from "./user";
+import type {DvizhEvent} from "./event";
+import type {Friendship, Profile} from "./user";
 
 export type NotificationKind = "EVENT_UPDATED" | "EVENT_CANCELLED";
 export type InvitationStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "REVOKED" | "EXPIRED";

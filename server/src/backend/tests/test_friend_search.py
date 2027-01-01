@@ -1,19 +1,18 @@
 import os
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
-import pytest
 from api_identities import acting_as
 from api_identities import test_actor as fake_actor
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-from test_event_sorting import Catalog, run_in_rollback
-
 from dvizh_backend.api.dependencies import get_discovery_viewer, get_user_service
 from dvizh_backend.api.routers.friends import router
 from dvizh_backend.database.models import Friendship, Profile
 from dvizh_backend.services.user_service import UserService
+from test_event_sorting import Catalog, run_in_rollback
 
 
 def test_friend_search_route_passes_bounded_pages_and_query_to_service():

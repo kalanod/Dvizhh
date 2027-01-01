@@ -18,9 +18,9 @@ class RecommendationBatch:
 
 class RecommendationProvider(Protocol):
     async def recommend(
-        self,
-        query: RecommendationQuery,
-        *,
-        limit: int,
-        exclude_ids: Sequence[str],
+            self,
+            query: RecommendationQuery,
+            *,
+            limit: int,
+            exclude_ids: Sequence[str],
     ) -> RecommendationBatch: ...

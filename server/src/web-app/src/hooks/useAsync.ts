@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
 
 interface AsyncState<T> {
     key: string;
@@ -24,10 +24,10 @@ export const useAsync = <T>(load: (signal: AbortSignal) => Promise<T>, key: stri
 
     useEffect(() => {
         const controller = new AbortController();
-        const { signal } = controller;
+        const {signal} = controller;
         loadRef.current(signal).then(
-            (data) => !signal.aborted && setState({ key: fullKey, data }),
-            (error: unknown) => !signal.aborted && setState({ key: fullKey, error }),
+            (data) => !signal.aborted && setState({key: fullKey, data}),
+            (error: unknown) => !signal.aborted && setState({key: fullKey, error}),
         );
         return () => controller.abort();
     }, [fullKey]);

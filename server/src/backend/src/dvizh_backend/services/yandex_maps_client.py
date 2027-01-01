@@ -9,7 +9,6 @@ from urllib.request import Request as UrlRequest
 from urllib.request import urlopen
 
 from dvizh_backend.logging import record_dependency
-
 from .maps_errors import MapsUnavailableError
 
 

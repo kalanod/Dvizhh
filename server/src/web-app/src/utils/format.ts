@@ -1,4 +1,4 @@
-import type { DvizhEvent, EventFormat, EventLocation, EventStatus, ParticipationStatus } from "../models";
+import type {DvizhEvent, EventFormat, EventLocation, EventStatus, ParticipationStatus} from "../models";
 
 export const FORMAT_LABELS: Record<EventFormat, string> = {
     OFFLINE: "Офлайн",
@@ -56,11 +56,11 @@ export const formatAgo = (iso: string, now = Date.now()) => {
     const hours = Math.round(minutes / 60);
     if (hours < 24) return `${hours} ч назад`;
     if (hours < 48) return "вчера";
-    return new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+    return new Date(iso).toLocaleDateString("ru-RU", {day: "numeric", month: "short"});
 };
 
-const sameDay =(a: Date, b: Date, timeZone: string) =>
-    a.toLocaleDateString("ru-RU", { timeZone }) === b.toLocaleDateString("ru-RU", { timeZone });
+const sameDay = (a: Date, b: Date, timeZone: string) =>
+    a.toLocaleDateString("ru-RU", {timeZone}) === b.toLocaleDateString("ru-RU", {timeZone});
 
 /** «сб, 25 окт. 2025 г. · 19:00–22:00» в часовом поясе события. */
 export const formatEventDate = (event: Pick<DvizhEvent, "starts_at" | "ends_at" | "is_all_day" | "timezone">) => {
@@ -68,8 +68,8 @@ export const formatEventDate = (event: Pick<DvizhEvent, "starts_at" | "ends_at" 
     const start = new Date(event.starts_at);
     const end = event.ends_at ? new Date(event.ends_at) : null;
     const day = (date: Date) =>
-        date.toLocaleDateString("ru-RU", { timeZone, weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    const time = (date: Date) => date.toLocaleTimeString("ru-RU", { timeZone, hour: "2-digit", minute: "2-digit" });
+        date.toLocaleDateString("ru-RU", {timeZone, weekday: "short", day: "numeric", month: "short", year: "numeric"});
+    const time = (date: Date) => date.toLocaleTimeString("ru-RU", {timeZone, hour: "2-digit", minute: "2-digit"});
 
     if (event.is_all_day) {
         return end && !sameDay(start, end, event.timezone) ? `${day(start)} – ${day(end)}` : `${day(start)} · весь день`;
@@ -87,21 +87,26 @@ export const formatEventDate = (event: Pick<DvizhEvent, "starts_at" | "ends_at" 
 export const dateBadge = (iso: string, timeZone?: string) => {
     const date = new Date(iso);
     return {
-        day: date.toLocaleDateString("ru-RU", { timeZone, day: "numeric" }),
-        month: date.toLocaleDateString("ru-RU", { timeZone, month: "short" }).replace(".", ""),
+        day: date.toLocaleDateString("ru-RU", {timeZone, day: "numeric"}),
+        month: date.toLocaleDateString("ru-RU", {timeZone, month: "short"}).replace(".", ""),
     };
 };
 
 export const formatMonth = (iso: string) => {
-    const label = new Date(iso).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+    const label = new Date(iso).toLocaleDateString("ru-RU", {month: "long", year: "numeric"});
     return label.charAt(0).toUpperCase() + label.slice(1);
 };
 
 export const formatJoinedAt = (iso: string) =>
-    new Date(iso).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+    new Date(iso).toLocaleDateString("ru-RU", {month: "long", year: "numeric"});
 
 const money = (value: string, currency: string) =>
-    new Intl.NumberFormat("ru-RU", { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(value));
+    new Intl.NumberFormat("ru-RU", {
+        style: "currency",
+        currency,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+    }).format(Number(value));
 
 export const formatPrice = (event: Pick<DvizhEvent, "price_type" | "price" | "currency">) => {
     return event.price_type === "PAID" ? money(event.price, event.currency) : null;

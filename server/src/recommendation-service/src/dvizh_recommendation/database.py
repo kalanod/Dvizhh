@@ -1,9 +1,8 @@
 import asyncio
+import asyncpg
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-
-import asyncpg
 from pydantic import SecretStr
 
 from .config import Settings
@@ -17,7 +16,7 @@ class Databases:
 
 @asynccontextmanager
 async def _connected_pool(
-    name: str, url: SecretStr, settings: Settings
+        name: str, url: SecretStr, settings: Settings
 ) -> AsyncIterator[asyncpg.Pool]:
     pool = None
     try:

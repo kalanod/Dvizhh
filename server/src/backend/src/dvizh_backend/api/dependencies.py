@@ -1,10 +1,9 @@
 import asyncio
 from collections.abc import AsyncIterator
-from typing import Annotated
-from uuid import UUID
-
 from fastapi import Depends, HTTPException, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Annotated
+from uuid import UUID
 
 from dvizh_backend.api.security import (
     BearerCredentials,

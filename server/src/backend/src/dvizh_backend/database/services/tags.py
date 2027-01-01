@@ -1,8 +1,7 @@
 from collections.abc import Iterable
-from uuid import UUID
-
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from ..models import EventTag, Tag, TagCategory
 

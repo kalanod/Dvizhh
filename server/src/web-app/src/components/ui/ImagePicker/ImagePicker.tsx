@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
-import { errorText, getMediaConfig } from "../../../api";
-import { useAsync } from "../../../hooks";
-import { mediaContentUrl, validateCoverFile, type ImageChange } from "../../../utils/media";
-import { Button } from "../Button";
-import { FormField } from "../FormField";
-import { Notice } from "../Notice";
+import {useEffect, useState} from "react";
+import {errorText, getMediaConfig} from "../../../api";
+import {useAsync} from "../../../hooks";
+import {type ImageChange, mediaContentUrl, validateCoverFile} from "../../../utils/media";
+import {Button} from "../Button";
+import {FormField} from "../FormField";
+import {Notice} from "../Notice";
 
 export interface ImagePickerProps {
     id: string;
@@ -22,7 +22,21 @@ export interface ImagePickerProps {
     onError: (error: string | null) => void;
 }
 
-export const ImagePicker = ({ id, label, value, initialUrl, viewerId, disabled, error, removeLabel, removedHint, emptyHint, previewClassName = "h-48 w-full max-w-md object-contain", onChange, onError }: ImagePickerProps) => {
+export const ImagePicker = ({
+                                id,
+                                label,
+                                value,
+                                initialUrl,
+                                viewerId,
+                                disabled,
+                                error,
+                                removeLabel,
+                                removedHint,
+                                emptyHint,
+                                previewClassName = "h-48 w-full max-w-md object-contain",
+                                onChange,
+                                onError
+                            }: ImagePickerProps) => {
     const config = useAsync(getMediaConfig, "media-config");
     const [preview, setPreview] = useState<string | null>(null);
     const activePreview = value.kind === "file" ? preview : null;
@@ -65,10 +79,11 @@ export const ImagePicker = ({ id, label, value, initialUrl, viewerId, disabled, 
                     onError(problem);
                     if (problem) return;
                     setPreview(URL.createObjectURL(file));
-                    onChange({ kind: "file", file });
+                    onChange({kind: "file", file});
                 }}
             />
-            {config.loading && <span role="status" className="text-small text-textsecondary">Проверяем ограничения загрузки…</span>}
+            {config.loading &&
+                <span role="status" className="text-small text-textsecondary">Проверяем ограничения загрузки…</span>}
             {config.error !== undefined && (
                 <Notice tone="error">
                     Не удалось получить ограничения загрузки. {errorText(config.error)}
@@ -80,7 +95,7 @@ export const ImagePicker = ({ id, label, value, initialUrl, viewerId, disabled, 
                     disabled={disabled}
                     onClick={() => {
                         setPreview(null);
-                        onChange({ kind: "remove" });
+                        onChange({kind: "remove"});
                         onError(null);
                     }}
                 >

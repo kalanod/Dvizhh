@@ -1,7 +1,9 @@
+from sqlalchemy import func, select
 from uuid import UUID
 
-from sqlalchemy import func, select
-
+from .base import BaseCRUDService
+from .event_queries import going_in_occurrence
+from .exceptions import EntityNotFoundError, PermissionDeniedError
 from ..models import (
     Event,
     EventMedia,
@@ -14,9 +16,6 @@ from ..models import (
     Tag,
 )
 from ..models.enums import EventMediaRole, MediaStatus, ProfileStatus
-from .base import BaseCRUDService
-from .event_queries import going_in_occurrence
-from .exceptions import EntityNotFoundError, PermissionDeniedError
 
 
 class ProfileService(BaseCRUDService[Profile]):
@@ -91,7 +90,7 @@ class MediaAssetService(BaseCRUDService[MediaAsset]):
         )
 
     async def gallery_photos(
-        self, event_id: UUID, *, limit: int, offset: int
+            self, event_id: UUID, *, limit: int, offset: int
     ) -> tuple[list[MediaAsset], int]:
         photos = (
             select(MediaAsset)

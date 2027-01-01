@@ -2,17 +2,16 @@
 
 import asyncio
 import os
+import pytest
+from pydantic import ValidationError
 from uuid import uuid4
 
-import pytest
 from api_identities import acting_as
-from pydantic import ValidationError
-from test_personal_scenarios import client, event, user
-
 from dvizh_backend.api.schemas.event import UpdateEventDTO
 from dvizh_backend.api.schemas.tag import CategoryCreateDTO, TagUpdateDTO
 from dvizh_backend.api.security import require_admin
 from dvizh_backend.main import app
+from test_personal_scenarios import client, event, user
 
 
 def test_tag_contract_rejects_duplicates_and_more_than_five() -> None:
@@ -68,8 +67,8 @@ def test_catalog_crud_and_event_tag_rules() -> None:
                 assert response.status_code == 201, response.text
                 tag = response.json()
                 assert (
-                    await http.delete(f"/api/admin/tag-categories/{category['id']}")
-                ).status_code == 409
+                           await http.delete(f"/api/admin/tag-categories/{category['id']}")
+                       ).status_code == 409
                 owner = await user(http)
                 card = await event(http, owner, tag_ids=[tag["id"]])
                 assert card["tags"][0]["category"]["color"] == "#123456"
@@ -78,14 +77,14 @@ def test_catalog_crud_and_event_tag_rules() -> None:
                 assert card["id"] in {item["id"] for item in filtered.json()}
                 assert (await http.delete(f"/api/admin/tags/{tag['id']}")).status_code == 409
                 assert (
-                    await http.patch(
-                        f"/api/admin/tags/{tag['id']}",
-                        json={
-                            "is_active": False,
-                            "name": "Renamed tag",
-                        },
-                    )
-                ).status_code == 200
+                           await http.patch(
+                               f"/api/admin/tags/{tag['id']}",
+                               json={
+                                   "is_active": False,
+                                   "name": "Renamed tag",
+                               },
+                           )
+                       ).status_code == 200
                 public = (await http.get("/api/tags")).json()
                 assert not any(t["id"] == tag["id"] for c in public for t in c["tags"])
                 admin = (await http.get("/api/admin/tags")).json()
@@ -113,16 +112,16 @@ def test_catalog_crud_and_event_tag_rules() -> None:
                     assert response.status_code == 422, response.text
                 body["tag_ids"] = []
                 assert (
-                    await http.put(
-                        f"/api/events/{card['id']}?actor_id={owner}",
-                        headers=acting_as(owner),
-                        json=body,
-                    )
-                ).status_code == 200
+                           await http.put(
+                               f"/api/events/{card['id']}?actor_id={owner}",
+                               headers=acting_as(owner),
+                               json=body,
+                           )
+                       ).status_code == 200
                 assert (await http.delete(f"/api/admin/tags/{tag['id']}")).status_code == 204
                 assert (
-                    await http.delete(f"/api/admin/tag-categories/{category['id']}")
-                ).status_code == 204
+                           await http.delete(f"/api/admin/tag-categories/{category['id']}")
+                       ).status_code == 204
         finally:
             app.dependency_overrides.pop(require_admin, None)
 

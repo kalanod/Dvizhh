@@ -1,8 +1,7 @@
-from uuid import UUID
-
 from sqlalchemy import and_, exists, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
+from uuid import UUID
 
 from ..models import (
     Event,

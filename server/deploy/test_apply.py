@@ -30,7 +30,10 @@ FAKE_DOCKER = r"""
 docker() {
     echo "$*" >> "$root/log"
     case "$*" in
-        *"config --services") python3 -c 'import json, sys; print(*json.load(sys.stdin)["services"], sep="\n")' < "$root/config.json" ;;
+        *"config --services")
+            python3 -c 'import json, sys
+print(*json.load(sys.stdin)["services"], sep="\n")' < "$root/config.json"
+            ;;
         *"config --format json") cat "$root/config.json" ;;
         compose*" ps -q "*) echo "${!#}" > "$root/service"; echo abcdef123456 ;;
         inspect*) echo "dvizh_$(cat "$root/service")-data${BAD_VOLUME:-}" ;;
@@ -70,11 +73,12 @@ class DeploymentTest(unittest.TestCase):
         # Override boundaries in a temporary copy only. Fail if a replacement no longer applies.
         script = Path(__file__).with_name("apply.sh").read_text()
         for original, replacement in (
-            ("root=/srv/projects/dvizh", "root=$PWD\n" + FAKE_DOCKER),
-            (
-                "from urllib.request import Request, urlopen",
-                'from urllib.request import Request\ndef urlopen(*args, **kwargs): return io.StringIO(os.environ["API"])',
-            ),
+                ("root=/srv/projects/dvizh", "root=$PWD\n" + FAKE_DOCKER),
+                (
+                        "from urllib.request import Request, urlopen",
+                        'from urllib.request import Request\n'
+                        'def urlopen(*args, **kwargs): return io.StringIO(os.environ["API"])',
+                ),
         ):
             self.assertEqual(script.count(original), 1)
             script = script.replace(original, replacement)
@@ -115,9 +119,11 @@ class DeploymentTest(unittest.TestCase):
         path.write_text(json.dumps(config))
         self.deploy("server-v1.2.3", reject=True)
         services["database-init"]["environment"].update(POSTGRES_HOST="db", VECTOR_HOST="db",
-            PG_ADMIN_PASSWORD="fixture", POSTGRES_PASSWORD="fixture", VECTOR_PASSWORD="fixture",
-            RECSYS_READER_PASSWORD="fixture", MLFLOW_DATABASE_PASSWORD="fixture",
-        )
+                                                        PG_ADMIN_PASSWORD="fixture", POSTGRES_PASSWORD="fixture",
+                                                        VECTOR_PASSWORD="fixture",
+                                                        RECSYS_READER_PASSWORD="fixture",
+                                                        MLFLOW_DATABASE_PASSWORD="fixture",
+                                                        )
         for name in ("backend", "app-updates", "app-publisher"):
             services[name] = {"environment": {
                 "S3_ENDPOINT": "storage:8333",

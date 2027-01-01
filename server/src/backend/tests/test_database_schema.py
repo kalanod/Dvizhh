@@ -1,8 +1,7 @@
-from pathlib import Path
-from uuid import UUID
-
 import pytest
+from pathlib import Path
 from sqlalchemy import CheckConstraint
+from uuid import UUID
 
 from dvizh_backend.database import models  # noqa: F401
 from dvizh_backend.database.base import Base
@@ -62,11 +61,11 @@ def test_critical_event_constraints_are_present() -> None:
         if isinstance(constraint, CheckConstraint)
     }
     assert {
-        "ck_events_location_matches_format",
-        "ck_events_organizer_matches_origin",
-        "ck_events_positive_capacity",
-        "ck_events_price_matches_type",
-    } <= constraint_names
+               "ck_events_location_matches_format",
+               "ck_events_organizer_matches_origin",
+               "ck_events_positive_capacity",
+               "ck_events_price_matches_type",
+           } <= constraint_names
 
 
 def test_friendship_pair_is_canonical() -> None:

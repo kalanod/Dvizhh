@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-import { useRef } from "react";
-import { Button, type ButtonState } from "../Button";
+import type {ReactNode} from "react";
+import {useRef} from "react";
+import {Button, type ButtonState} from "../Button";
 
 type FileButtonProps = {
     children: ReactNode;
@@ -11,18 +11,18 @@ type FileButtonProps = {
 } & (
     | { multiple?: false; onFile: (file: File) => void }
     | { multiple: true; onFile: (files: File[]) => void }
-);
+    );
 
 /** Кнопка в стиле Button, открывающая выбор файла. */
 export const FileButton = ({
-    children,
-    onFile,
-    multiple,
-    accept = "image/jpeg,image/png,image/webp",
-    state = "hover1",
-    disabled,
-    className,
-}: FileButtonProps) => {
+                               children,
+                               onFile,
+                               multiple,
+                               accept = "image/jpeg,image/png,image/webp",
+                               state = "hover1",
+                               disabled,
+                               className,
+                           }: FileButtonProps) => {
     const inputRef = useRef<HTMLInputElement>(null);
 
     return (

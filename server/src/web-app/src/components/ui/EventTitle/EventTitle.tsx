@@ -1,9 +1,9 @@
 import Link from "@mui/material/Link";
-import { Link as RouterLink } from "react-router-dom";
-import { hashtagSearchUrl, isHashtag, splitHashtags } from "../../../utils/hashtags";
+import {Link as RouterLink} from "react-router-dom";
+import {hashtagSearchUrl, isHashtag, splitHashtags} from "../../../utils/hashtags";
 
 /** Название с доступными с клавиатуры ссылками на поиск по хештегу. */
-export const EventTitle = ({ title }: { title: string }) => (
+export const EventTitle = ({title}: { title: string }) => (
     <>
         {splitHashtags(title).map((part, index) => isHashtag(part) ? (
             <Link
@@ -15,8 +15,12 @@ export const EventTitle = ({ title }: { title: string }) => (
                 sx={{
                     color: "var(--color-bordermain)", font: "inherit", textUnderlineOffset: "3px",
                     textDecorationColor: "currentColor", transition: "opacity 180ms",
-                    "&:hover": { opacity: 0.8 },
-                    "&:focus-visible": { borderRadius: "2px", outline: "2px solid var(--color-borderfocus)", outlineOffset: "2px" },
+                    "&:hover": {opacity: 0.8},
+                    "&:focus-visible": {
+                        borderRadius: "2px",
+                        outline: "2px solid var(--color-borderfocus)",
+                        outlineOffset: "2px"
+                    },
                 }}
                 aria-label={`Найти события с хештегом ${part}`}
             >

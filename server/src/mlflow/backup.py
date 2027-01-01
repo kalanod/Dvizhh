@@ -28,7 +28,7 @@ class Compose:
         ]
 
     def run(
-        self, *arguments: str, stdin: BinaryIO | None = None, stdout: BinaryIO | None = None,
+            self, *arguments: str, stdin: BinaryIO | None = None, stdout: BinaryIO | None = None,
     ) -> str:
         try:
             result = subprocess.run(
@@ -51,17 +51,17 @@ class Compose:
         services = json.loads(self.run("config", "--format", "json"))["services"]
         env = services["database-init"]["environment"]
         if (
-            env["POSTGRES_HOST"] != "postgres" or str(env["POSTGRES_PORT"]) != "5432"
-            or services["mlflow"]["environment"]["MLFLOW_S3_ENDPOINT_URL"] != "http://seaweed:8333"
-            or not all(
-                self.run("--profile", "*", "ps", "--status", "running", "--quiet", service)
-                for service in ("postgres", "seaweed")
-            )
+                env["POSTGRES_HOST"] != "postgres" or str(env["POSTGRES_PORT"]) != "5432"
+                or services["mlflow"]["environment"]["MLFLOW_S3_ENDPOINT_URL"] != "http://seaweed:8333"
+                or not all(
+            self.run("--profile", "*", "ps", "--status", "running", "--quiet", service)
+            for service in ("postgres", "seaweed")
+        )
         ):
             raise ValueError("Restore requires project-local PostgreSQL and SeaweedFS.")
 
     def database(
-        self, command: str, stdin: BinaryIO | None = None, stdout: BinaryIO | None = None,
+            self, command: str, stdin: BinaryIO | None = None, stdout: BinaryIO | None = None,
     ) -> None:
         self.run(
             "run", "--rm", "-T", "--no-deps", "--entrypoint", "/bin/sh", "database-init",
@@ -101,11 +101,11 @@ def validate(directory: Path) -> None:
     except (ValueError, UnicodeError):
         raise ValueError("Backup manifest is invalid.") from None
     if (
-        not isinstance(recorded, dict) or recorded.get("format") != 1
-        or not isinstance(recorded.get("files"), dict)
-        or not (directory / "metadata.dump").is_file()
-        or (directory / "metadata.dump").stat().st_size == 0
-        or not (directory / "artifacts").is_dir()
+            not isinstance(recorded, dict) or recorded.get("format") != 1
+            or not isinstance(recorded.get("files"), dict)
+            or not (directory / "metadata.dump").is_file()
+            or (directory / "metadata.dump").stat().st_size == 0
+            or not (directory / "artifacts").is_dir()
     ):
         raise ValueError("Backup is incomplete or has an unsupported format.")
     if recorded["files"] != checksums(directory):

@@ -1,6 +1,4 @@
 from datetime import datetime
-from uuid import UUID
-
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
@@ -15,10 +13,11 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
+from uuid import UUID
 
-from ..base import Base
 from .common import TimestampMixin
 from .enums import InvitationStatus, ParticipationStatus
+from ..base import Base
 
 
 class EventFavorite(Base):

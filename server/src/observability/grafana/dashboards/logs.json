@@ -2,7 +2,10 @@
   "uid": "dvizh-logs",
   "title": "Логи Dvizhh",
   "schemaVersion": 41,
-  "time": {"from": "now-1h", "to": "now"},
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
   "templating": {
     "list": [
       {
@@ -12,7 +15,10 @@
         "query": "web-app,backend,auth-api,recommendation-service",
         "includeAll": true,
         "allValue": ".+",
-        "current": {"text": "All", "value": "$__all"}
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
       },
       {
         "name": "level",
@@ -21,14 +27,20 @@
         "query": "debug,info,warning,error,critical",
         "includeAll": true,
         "allValue": ".+",
-        "current": {"text": "All", "value": "$__all"}
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
       },
       {
         "name": "search",
         "label": "Поиск по тексту или ID",
         "type": "textbox",
         "query": "",
-        "current": {"text": "", "value": ""}
+        "current": {
+          "text": "",
+          "value": ""
+        }
       }
     ]
   },
@@ -36,13 +48,27 @@
     {
       "id": 1,
       "type": "logs",
-      "gridPos": {"h": 20, "w": 24, "x": 0, "y": 0},
-      "datasource": {"type": "loki", "uid": "dvizh-loki"},
+      "gridPos": {
+        "h": 20,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "dvizh-loki"
+      },
       "options": {
         "showTime": true,
         "showLevel": true,
         "showControls": false,
-        "displayedFields": ["service_name", "operation", "status", "duration_ms", "summary"],
+        "displayedFields": [
+          "service_name",
+          "operation",
+          "status",
+          "duration_ms",
+          "summary"
+        ],
         "enableLogDetails": true,
         "unwrappedColumns": true,
         "wrapLogMessage": true,

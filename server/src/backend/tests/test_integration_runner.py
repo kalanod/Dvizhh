@@ -2,11 +2,10 @@
 
 import importlib.util
 import os
+import pytest
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock
-
-import pytest
 
 spec = importlib.util.spec_from_file_location(
     "backend_integration_runner",

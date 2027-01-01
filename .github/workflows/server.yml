@@ -1,7 +1,7 @@
 name: Server tag release
 on:
   push:
-    tags: ['server-v*']
+    tags: [ 'server-v*' ]
   workflow_dispatch:
 
 permissions:

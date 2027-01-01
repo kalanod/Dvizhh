@@ -1,14 +1,13 @@
 import asyncio
-import logging
-from contextlib import asynccontextmanager
-from types import SimpleNamespace
-from unittest.mock import Mock
-
 import asyncpg
 import grpc
+import logging
 import pytest
+from contextlib import asynccontextmanager
 from grpc_health.v1 import health_pb2, health_pb2_grpc
 from redis.exceptions import ConnectionError
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 from dvizh_recommendation.config import Settings
 from dvizh_recommendation.database import Databases
@@ -19,10 +18,10 @@ from dvizh_recommendation.service import SERVICE_NAME
 @pytest.mark.parametrize("failure", ["connection", "timeout"])
 @pytest.mark.parametrize("dependency", ["redis", "source", "vector"])
 def test_health_tracks_failure_and_recovery_of_each_required_dependency(
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    dependency: str,
-    failure: str,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        dependency: str,
+        failure: str,
 ) -> None:
     monkeypatch.setattr("dvizh_recommendation.main.HEALTH_CHECK_INTERVAL_SECONDS", 0.01)
     caplog.set_level(logging.INFO, logger="dvizh_recommendation.main")

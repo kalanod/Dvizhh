@@ -11,24 +11,24 @@ from auto_release import components, main, next_tag, reserve
 class AutoReleaseTests(unittest.TestCase):
     def test_scopes(self):
         for path in (
-            "app/src/android/app/build.gradle.kts",
-            ".github/workflows/android-build.yml",
-            ".github/workflows/android.yml",
-            ".github/workflows/android-deploy.yml",
-            "app/src/lib/main.dart",
-            "app/src/pubspec.lock",
-            "app/src/assets/icon.png",
-            "app/src/config/live.json",
+                "app/src/android/app/build.gradle.kts",
+                ".github/workflows/android-build.yml",
+                ".github/workflows/android.yml",
+                ".github/workflows/android-deploy.yml",
+                "app/src/lib/main.dart",
+                "app/src/pubspec.lock",
+                "app/src/assets/icon.png",
+                "app/src/config/live.json",
         ):
             self.assertEqual(components([path]), {"app"})
         for path in (
-            ".github/workflows/server.yml",
-            ".github/workflows/server-build.yml",
-            ".github/workflows/server-deploy.yml",
-            ".github/ci/server_release.py",
-            "server/src/compose.yaml",
-            "server/src/web-app/nginx.conf",
-            "server/src/backend/alembic/versions/change.py",
+                ".github/workflows/server.yml",
+                ".github/workflows/server-build.yml",
+                ".github/workflows/server-deploy.yml",
+                ".github/ci/server_release.py",
+                "server/src/compose.yaml",
+                "server/src/web-app/nginx.conf",
+                "server/src/backend/alembic/versions/change.py",
         ):
             self.assertEqual(components([path]), {"server"})
         self.assertEqual(
@@ -82,13 +82,13 @@ class AutoReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "output"
             with patch.dict(
-                os.environ,
-                GITHUB_REF="refs/heads/main",
-                GITHUB_EVENT_NAME="push",
-                GITHUB_REPOSITORY="owner/repo",
-                GITHUB_SHA="after",
-                BEFORE="before",
-                GITHUB_OUTPUT=str(output),
+                    os.environ,
+                    GITHUB_REF="refs/heads/main",
+                    GITHUB_EVENT_NAME="push",
+                    GITHUB_REPOSITORY="owner/repo",
+                    GITHUB_SHA="after",
+                    BEFORE="before",
+                    GITHUB_OUTPUT=str(output),
             ):
                 git.side_effect = ["after", "server/src/backend/src/foo.py\0", ""]
                 main()

@@ -10,17 +10,17 @@
 
 ## Flutter
 
-| Метод и путь | Тело запроса | Успех |
-| --- | --- | --- |
-| `POST /api/auth/mobile/login` | `{"login":"username","password":"..."}` | `200`, пара токенов |
-| `POST /api/auth/mobile/refresh` | `{"refresh_token":"..."}` | `200`, новая пара |
-| `POST /api/auth/mobile/logout` | `{"refresh_token":"..."}` | `204` |
-| `GET /api/auth/me` | | `200`, текущий аккаунт |
-| `GET /api/auth/sessions` | | `200`, активные сессии аккаунта |
-| `DELETE /api/auth/sessions/{id}` | | `204`, отзыв сессии |
+| Метод и путь                     | Тело запроса                            | Успех                           |
+|----------------------------------|-----------------------------------------|---------------------------------|
+| `POST /api/auth/mobile/login`    | `{"login":"username","password":"..."}` | `200`, пара токенов             |
+| `POST /api/auth/mobile/refresh`  | `{"refresh_token":"..."}`               | `200`, новая пара               |
+| `POST /api/auth/mobile/logout`   | `{"refresh_token":"..."}`               | `204`                           |
+| `GET /api/auth/me`               |                                         | `200`, текущий аккаунт          |
+| `GET /api/auth/sessions`         |                                         | `200`, активные сессии аккаунта |
+| `DELETE /api/auth/sessions/{id}` |                                         | `204`, отзыв сессии             |
 
-Пара содержит `access_token`, `refresh_token` и `expires_in` в секундах
-(по умолчанию 900). Для запросов с авторизацией передавайте
+Пара содержит `access_token`, `refresh_token` и `expires_in` в секундах (по умолчанию 900). Для запросов с авторизацией
+передавайте
 `Authorization: Bearer <access_token>`. Храните access в памяти,
 а текущий refresh в защищённом хранилище устройства.
 

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { listFriendRequests, listInvitations, listNotifications } from "../api";
+import {useEffect, useState} from "react";
+import {listFriendRequests, listInvitations, listNotifications} from "../api";
 
 const INBOX_CHANGED = "dvizh:inbox-changed";
 const POLL_MS = 60_000;
@@ -11,9 +11,9 @@ export const notifyInboxChanged = () => window.dispatchEvent(new Event(INBOX_CHA
 
 const loadCount = async (userId: string) => {
     const [notifications, invitations, requests] = await Promise.all([
-        listNotifications(userId, { unreadOnly: true, limit: MAX }),
-        listInvitations(userId, { limit: MAX }),
-        listFriendRequests(userId, "incoming", { limit: MAX }),
+        listNotifications(userId, {unreadOnly: true, limit: MAX}),
+        listInvitations(userId, {limit: MAX}),
+        listFriendRequests(userId, "incoming", {limit: MAX}),
     ]);
     return notifications.length + invitations.length + requests.length;
 };
@@ -30,7 +30,7 @@ export const useInboxCount = (userId: string | null) => {
         let cancelled = false;
         const load = () => {
             loadCount(userId).then(
-                (value) => !cancelled && setCount({ userId, value }),
+                (value) => !cancelled && setCount({userId, value}),
                 () => undefined, // Счётчик необязателен: при ошибке остаётся прежнее значение.
             );
         };

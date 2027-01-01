@@ -1,7 +1,6 @@
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from typing import Literal
 from uuid import UUID
-
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from dvizh_backend.database.models.enums import InteractionType
 

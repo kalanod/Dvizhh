@@ -1,9 +1,9 @@
-import { useLocation, useNavigate } from "react-router-dom";
-import { Button } from "../../ui";
+import {useLocation, useNavigate} from "react-router-dom";
+import {Button} from "../../ui";
 
-export const LoginRequired = ({ text }: { text: string }) => {
+export const LoginRequired = ({text}: { text: string }) => {
     const navigate = useNavigate();
-    const { pathname } = useLocation();
+    const {pathname} = useLocation();
 
     return (
         <section className="flex w-full flex-col gap-5 rounded-lg bg-background p-[10px]">

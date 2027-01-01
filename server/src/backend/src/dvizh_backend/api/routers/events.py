@@ -1,8 +1,7 @@
 import uuid
 from datetime import date
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, Query, Response, status
+from typing import Annotated
 
 from dvizh_backend.api.dependencies import (
     EventServiceDep,

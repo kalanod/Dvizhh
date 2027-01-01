@@ -1,8 +1,7 @@
 from datetime import datetime
-from uuid import UUID, uuid4
-
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, Uuid, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from uuid import UUID, uuid4
 
 USER_ROLE_ID = UUID("741abca2-761f-5f9c-b35d-8b1efa9ef675")
 ADMIN_ROLE_ID = UUID("76524bee-a7f4-51b5-8b58-bb300ee09f3e")

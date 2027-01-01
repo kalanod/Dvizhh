@@ -1,7 +1,6 @@
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from typing import Annotated
 from uuid import UUID
-
-from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from dvizh_backend.api.dependencies import (
     MediaServiceDep,
@@ -82,11 +81,11 @@ async def read_image(request: Request, limit: int) -> bytes:
 
 @router.get("/events/{event_id}/gallery", summary="Фотографии события от новых к старым.")
 async def gallery(
-    event_id: UUID,
-    actor: RequiredActorDep,
-    media: MediaServiceDep,
-    limit: Annotated[int, Query(ge=1, le=100)] = 24,
-    offset: Annotated[int, Query(ge=0)] = 0,
+        event_id: UUID,
+        actor: RequiredActorDep,
+        media: MediaServiceDep,
+        limit: Annotated[int, Query(ge=1, le=100)] = 24,
+        offset: Annotated[int, Query(ge=0)] = 0,
 ) -> GalleryPageDTO:
     return await media.gallery(event_id, actor, limit=limit, offset=offset)
 
@@ -98,7 +97,7 @@ async def gallery(
     openapi_extra=IMAGE_BODY,
 )
 async def add_gallery_photo(
-    event_id: UUID, request: Request, actor: RequiredActorDep, media: MediaServiceDep,
+        event_id: UUID, request: Request, actor: RequiredActorDep, media: MediaServiceDep,
 ) -> GalleryPhotoDTO:
     data = await read_image(request, media.max_upload_bytes)
     return await media.add_gallery_photo(event_id, actor, data)
@@ -110,7 +109,7 @@ async def add_gallery_photo(
     summary="Удалить фотографию из галереи события.",
 )
 async def delete_gallery_photo(
-    event_id: UUID, media_id: UUID, actor: RequiredActorDep, media: MediaServiceDep,
+        event_id: UUID, media_id: UUID, actor: RequiredActorDep, media: MediaServiceDep,
 ) -> None:
     await media.delete_gallery_photo(event_id, actor, media_id)
 

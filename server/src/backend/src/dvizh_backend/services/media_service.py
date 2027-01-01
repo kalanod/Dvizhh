@@ -1,13 +1,12 @@
 import asyncio
 import hashlib
 import warnings
+from PIL import Image, ImageOps, UnidentifiedImageError
 from datetime import UTC, datetime
 from io import BytesIO
-from uuid import UUID, uuid4
-
-from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID, uuid4
 
 from dvizh_backend.api.schemas.event import EventDTO
 from dvizh_backend.api.schemas.media import GalleryPageDTO, GalleryPhotoDTO, MediaDTO
@@ -28,7 +27,6 @@ from dvizh_backend.database.services.exceptions import (
     PermissionDeniedError,
 )
 from dvizh_backend.storage import MediaStorage
-
 from .event_service import EventService
 from .media_errors import InvalidImageError, MediaTooLargeError, MediaUnavailableError
 from .user_service import UserService
@@ -136,7 +134,7 @@ class MediaService:
         return await self.assets.require_gallery_access(event_id, actor)
 
     async def gallery(
-        self, event_id: UUID, actor: UUID, *, limit: int, offset: int
+            self, event_id: UUID, actor: UUID, *, limit: int, offset: int
     ) -> GalleryPageDTO:
         organizer = await self._gallery_access(event_id, actor)
         photos, total = await self.assets.gallery_photos(event_id, limit=limit, offset=offset)
@@ -154,7 +152,7 @@ class MediaService:
         )
 
     async def add_gallery_photo(
-        self, event_id: UUID, actor: UUID, data: bytes
+            self, event_id: UUID, actor: UUID, data: bytes
     ) -> GalleryPhotoDTO:
         await self._gallery_access(event_id, actor)
         photo = await self.upload(actor, data, None)

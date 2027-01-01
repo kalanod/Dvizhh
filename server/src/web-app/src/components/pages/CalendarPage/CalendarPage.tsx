@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { errorText, getCalendar } from "../../../api";
-import { useAsync, useCurrentUser } from "../../../hooks";
-import type { DvizhEvent } from "../../../models";
-import { MainLayout } from "../../layouts";
-import { Button, Loader, Notice } from "../../ui";
-import { EventCard, LoginRequired } from "../../widgets";
-import { formatMonth } from "../../../utils/format";
+import {useState} from "react";
+import {errorText, getCalendar} from "../../../api";
+import {useAsync, useCurrentUser} from "../../../hooks";
+import type {DvizhEvent} from "../../../models";
+import {MainLayout} from "../../layouts";
+import {Button, Loader, Notice} from "../../ui";
+import {EventCard, LoginRequired} from "../../widgets";
+import {formatMonth} from "../../../utils/format";
 
 const groupByMonth = (events: DvizhEvent[]) => {
     const groups = new Map<string, DvizhEvent[]>();
@@ -17,24 +17,24 @@ const groupByMonth = (events: DvizhEvent[]) => {
 };
 
 export const CalendarPage = () => {
-    const { userId, loading: userLoading } = useCurrentUser();
+    const {userId, loading: userLoading} = useCurrentUser();
 
     return (
         <MainLayout>
             {userLoading ? (
-                <Loader />
+                <Loader/>
             ) : userId ? (
-                <Calendar userId={userId} />
+                <Calendar userId={userId}/>
             ) : (
-                <LoginRequired text="Войдите, чтобы собрать свой календарь" />
+                <LoginRequired text="Войдите, чтобы собрать свой календарь"/>
             )}
         </MainLayout>
     );
 };
 
-const Calendar = ({ userId }: { userId: string }) => {
+const Calendar = ({userId}: { userId: string }) => {
     const [showPast, setShowPast] = useState(false);
-    const { data, error, loading } = useAsync((signal) => getCalendar(userId, signal), userId);
+    const {data, error, loading} = useAsync((signal) => getCalendar(userId, signal), userId);
     const [now] = useState(() => Date.now());
 
     const isPast = (event: DvizhEvent) => new Date(event.ends_at ?? event.starts_at).getTime() < now;
@@ -52,7 +52,7 @@ const Calendar = ({ userId }: { userId: string }) => {
                 )}
             </div>
 
-            {loading && <Loader />}
+            {loading && <Loader/>}
             {error !== undefined && <Notice tone="error">{errorText(error)}</Notice>}
             {!loading && !error && events.length === 0 && (
                 <div className="flex w-full items-center justify-center p-8">
@@ -64,7 +64,7 @@ const Calendar = ({ userId }: { userId: string }) => {
                 <div key={month} className="flex w-full flex-col gap-[10px]">
                     <h2 className="text-h2 text-textthird">{month}</h2>
                     {items.map((event) => (
-                        <EventCard key={event.id} event={event} className={isPast(event) ? "opacity-60" : ""} />
+                        <EventCard key={event.id} event={event} className={isPast(event) ? "opacity-60" : ""}/>
                     ))}
                 </div>
             ))}

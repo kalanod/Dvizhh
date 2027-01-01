@@ -1,14 +1,13 @@
 """Verify the Flutter contract through an isolated local Compose gateway."""
 
+import httpx
 import os
+import pytest
+from PIL import Image
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from urllib.parse import urlsplit
 from uuid import uuid4
-
-import httpx
-import pytest
-from PIL import Image
 
 GATEWAY = os.getenv("MOBILE_GATEWAY_TEST_URL")
 pytestmark = pytest.mark.skipif(not GATEWAY, reason="Requires an isolated Dvizh Compose gateway")

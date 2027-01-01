@@ -1,6 +1,5 @@
-from uuid import UUID
-
 from fastapi import APIRouter, Depends
+from uuid import UUID
 
 from dvizh_backend.api.dependencies import TagServiceDep
 from dvizh_backend.api.schemas.tag import (

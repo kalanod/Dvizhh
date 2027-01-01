@@ -2,9 +2,10 @@
 """Client and server classes corresponding to protobuf-defined services."""
 import grpc
 import warnings
-
-from dvizh_recommendation.generated import recommendation_service_pb2 as dvizh__recommendation_dot_generated_dot_recommendation__service__pb2
 from google.protobuf import empty_pb2 as google_dot_protobuf_dot_empty__pb2
+
+from dvizh_recommendation.generated import \
+    recommendation_service_pb2 as dvizh__recommendation_dot_generated_dot_recommendation__service__pb2
 
 GRPC_GENERATED_VERSION = '1.84.0'
 GRPC_VERSION = grpc.__version__
@@ -12,6 +13,7 @@ _version_not_supported = False
 
 try:
     from grpc._utilities import first_version_is_lower
+
     _version_not_supported = first_version_is_lower(GRPC_VERSION, GRPC_GENERATED_VERSION)
 except ImportError:
     _version_not_supported = True
@@ -36,15 +38,15 @@ class RecommendationServiceStub:
             channel: A grpc.Channel.
         """
         self.GetRecommendations = channel.unary_unary(
-                '/dvizh.recommendation.v1.RecommendationService/GetRecommendations',
-                request_serializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.GetRecommendationsRequest.SerializeToString,
-                response_deserializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.GetRecommendationsResponse.FromString,
-                _registered_method=True)
+            '/dvizh.recommendation.v1.RecommendationService/GetRecommendations',
+            request_serializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.GetRecommendationsRequest.SerializeToString,
+            response_deserializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.GetRecommendationsResponse.FromString,
+            _registered_method=True)
         self.RefreshSession = channel.unary_unary(
-                '/dvizh.recommendation.v1.RecommendationService/RefreshSession',
-                request_serializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.RefreshSessionRequest.SerializeToString,
-                response_deserializer=google_dot_protobuf_dot_empty__pb2.Empty.FromString,
-                _registered_method=True)
+            '/dvizh.recommendation.v1.RecommendationService/RefreshSession',
+            request_serializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.RefreshSessionRequest.SerializeToString,
+            response_deserializer=google_dot_protobuf_dot_empty__pb2.Empty.FromString,
+            _registered_method=True)
 
 
 class RecommendationServiceServicer:
@@ -65,38 +67,38 @@ class RecommendationServiceServicer:
 
 def add_RecommendationServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
-            'GetRecommendations': grpc.unary_unary_rpc_method_handler(
-                    servicer.GetRecommendations,
-                    request_deserializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.GetRecommendationsRequest.FromString,
-                    response_serializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.GetRecommendationsResponse.SerializeToString,
-            ),
-            'RefreshSession': grpc.unary_unary_rpc_method_handler(
-                    servicer.RefreshSession,
-                    request_deserializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.RefreshSessionRequest.FromString,
-                    response_serializer=google_dot_protobuf_dot_empty__pb2.Empty.SerializeToString,
-            ),
+        'GetRecommendations': grpc.unary_unary_rpc_method_handler(
+            servicer.GetRecommendations,
+            request_deserializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.GetRecommendationsRequest.FromString,
+            response_serializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.GetRecommendationsResponse.SerializeToString,
+        ),
+        'RefreshSession': grpc.unary_unary_rpc_method_handler(
+            servicer.RefreshSession,
+            request_deserializer=dvizh__recommendation_dot_generated_dot_recommendation__service__pb2.RefreshSessionRequest.FromString,
+            response_serializer=google_dot_protobuf_dot_empty__pb2.Empty.SerializeToString,
+        ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'dvizh.recommendation.v1.RecommendationService', rpc_method_handlers)
+        'dvizh.recommendation.v1.RecommendationService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
     server.add_registered_method_handlers('dvizh.recommendation.v1.RecommendationService', rpc_method_handlers)
 
 
- # This class is part of an EXPERIMENTAL API.
+# This class is part of an EXPERIMENTAL API.
 class RecommendationService:
     """Missing associated documentation comment in .proto file."""
 
     @staticmethod
     def GetRecommendations(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
+                           target,
+                           options=(),
+                           channel_credentials=None,
+                           call_credentials=None,
+                           insecure=False,
+                           compression=None,
+                           wait_for_ready=None,
+                           timeout=None,
+                           metadata=None):
         return grpc.experimental.unary_unary(
             request,
             target,
@@ -115,15 +117,15 @@ class RecommendationService:
 
     @staticmethod
     def RefreshSession(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
+                       target,
+                       options=(),
+                       channel_credentials=None,
+                       call_credentials=None,
+                       insecure=False,
+                       compression=None,
+                       wait_for_ready=None,
+                       timeout=None,
+                       metadata=None):
         return grpc.experimental.unary_unary(
             request,
             target,

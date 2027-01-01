@@ -1,5 +1,4 @@
 import json
-
 from fastapi.testclient import TestClient
 
 from dvizh_backend.database.database_service import DatabaseService

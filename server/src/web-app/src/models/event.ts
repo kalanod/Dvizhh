@@ -1,5 +1,5 @@
-import type { UserSummary } from "./user";
-import type { EventTag } from "./tag";
+import type {UserSummary} from "./user";
+import type {EventTag} from "./tag";
 
 export type EventFormat = "OFFLINE" | "ONLINE" | "HYBRID";
 export type EventPriceType = "FREE" | "PAID";
@@ -11,6 +11,7 @@ export interface ParticipationType {
     name: string;
     description: string;
 }
+
 export type ParticipationStatus = "REQUESTED" | "GOING" | "REJECTED" | "CANCELLED" | "INVITED" | "ATTENDED" | "NO_SHOW";
 export type ManagerAction = "APPROVE" | "REJECT" | "EXCLUDE" | "RESTORE" | "REOPEN" | "MARK_ATTENDED" | "MARK_NO_SHOW";
 export type MemberAction = "JOIN" | "REQUEST" | "LEAVE" | "WITHDRAW" | "ACCEPT_INVITATION" | "DECLINE_INVITATION";

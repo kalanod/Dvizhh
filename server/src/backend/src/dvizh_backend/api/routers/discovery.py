@@ -1,9 +1,8 @@
 """Read-only discovery endpoint; actors come from the verified account cookie."""
 
+from fastapi import APIRouter, Depends, Response
 from typing import Annotated
 from uuid import UUID
-
-from fastapi import APIRouter, Depends, Response
 
 from dvizh_backend.api.dependencies import get_discovery_service, get_discovery_viewer
 from dvizh_backend.api.schemas.discovery import (

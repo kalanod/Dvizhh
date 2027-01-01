@@ -1,8 +1,7 @@
-from uuid import UUID
-
 from sqlalchemy import event, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import ORMExecuteState, with_loader_criteria
+from uuid import UUID
 
 from ..models import Event
 from ..models.enums import EventParticipationType

@@ -1,11 +1,10 @@
 import asyncio
+import pytest
 from datetime import UTC, datetime
 from decimal import Decimal
+from pydantic import ValidationError
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID
-
-import pytest
-from pydantic import ValidationError
 
 from dvizh_backend.api.schemas.user import CreateProfileDTO, UpdateProfileDTO
 from dvizh_backend.database.models import Friendship, Profile
@@ -24,7 +23,7 @@ SECOND_ID = UUID("00000000-0000-0000-0000-000000000002")
 
 
 def make_profile(
-    user_id: UUID, username: str, *, status: ProfileStatus = ProfileStatus.ACTIVE
+        user_id: UUID, username: str, *, status: ProfileStatus = ProfileStatus.ACTIVE
 ) -> Profile:
     now = datetime.now(UTC)
     return Profile(

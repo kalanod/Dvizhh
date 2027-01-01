@@ -1,27 +1,40 @@
-﻿import { discoverEvents, type DiscoveryRequest, type DiscoveryResponse, type DiscoveryViewport } from "../api/discovery";
-import type { DvizhEvent } from "../models";
+﻿import {discoverEvents, type DiscoveryRequest, type DiscoveryResponse, type DiscoveryViewport} from "../api/discovery";
+import type {DvizhEvent} from "../models";
 
 /** Full server representations only: merging partial clusters would invalidate their counts/cap. */
 export class DiscoveryCache {
     private values = new Map<string, { response: DiscoveryResponse; expires: number }>();
-    private pending = new Map<string, { controller: AbortController; promise: Promise<DiscoveryResponse>; users: number }>();
+    private pending = new Map<string, {
+        controller: AbortController;
+        promise: Promise<DiscoveryResponse>;
+        users: number
+    }>();
     private readonly load: typeof discoverEvents;
     private readonly ttl: number;
     private readonly capacity: number;
     private readonly now: () => number;
     private generation = 0;
+
     constructor(load = discoverEvents, ttl = 60_000, capacity = 30, now = Date.now) {
-        this.load = load; this.ttl = ttl; this.capacity = capacity; this.now = now;
+        this.load = load;
+        this.ttl = ttl;
+        this.capacity = capacity;
+        this.now = now;
     }
 
-    clear() { this.values.clear(); this.pending.clear(); this.generation++; }
+    clear() {
+        this.values.clear();
+        this.pending.clear();
+        this.generation++;
+    }
 
     async get(body: DiscoveryRequest, signal: AbortSignal, refresh = false): Promise<DiscoveryResponse> {
         signal.throwIfAborted();
         const key = JSON.stringify(body);
         const cached = this.values.get(key);
         if (!refresh && cached && cached.expires > this.now()) {
-            this.values.delete(key); this.values.set(key, cached);
+            this.values.delete(key);
+            this.values.set(key, cached);
             return cached.response;
         }
         this.values.delete(key);
@@ -32,12 +45,14 @@ export class DiscoveryCache {
             const promise = this.load(body, controller.signal).then((response) => {
                 if (!controller.signal.aborted && generation === this.generation) {
                     this.values.delete(key);
-                    this.values.set(key, { response, expires: this.now() + this.ttl });
+                    this.values.set(key, {response, expires: this.now() + this.ttl});
                     while (this.values.size > this.capacity) this.values.delete(this.values.keys().next().value!);
                 }
                 return response;
-            }).finally(() => { if (this.pending.get(key)?.controller === controller) this.pending.delete(key); });
-            entry = { controller, promise, users: 0 };
+            }).finally(() => {
+                if (this.pending.get(key)?.controller === controller) this.pending.delete(key);
+            });
+            entry = {controller, promise, users: 0};
             this.pending.set(key, entry);
         }
         const active = entry;
@@ -55,9 +70,15 @@ export class DiscoveryCache {
                 }
                 return true;
             };
-            const abort = () => { if (cleanup()) reject(signal.reason ?? new DOMException("Aborted", "AbortError")); };
-            signal.addEventListener("abort", abort, { once: true });
-            active.promise.then((value) => { if (cleanup()) resolve(value); }, (error: unknown) => { if (cleanup()) reject(error); });
+            const abort = () => {
+                if (cleanup()) reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+            };
+            signal.addEventListener("abort", abort, {once: true});
+            active.promise.then((value) => {
+                if (cleanup()) resolve(value);
+            }, (error: unknown) => {
+                if (cleanup()) reject(error);
+            });
             if (signal.aborted) abort();
         });
     }
@@ -84,6 +105,7 @@ export function mergeDiscoveryEvents(previous: DvizhEvent[], incoming: DvizhEven
 }
 
 const longitude = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
+
 export function discoveryViewport(bounds: [[number, number], [number, number]], center: [number, number], zoom: number): DiscoveryViewport | null {
     if (![...bounds[0], ...bounds[1], ...center, zoom].every(Number.isFinite)) return null;
     const round = (value: number) => Number(value.toFixed(6));
@@ -93,6 +115,8 @@ export function discoveryViewport(bounds: [[number, number], [number, number]], 
     const west = world ? -180 : round(longitude(bounds[0][0]));
     const east = world ? 180 : round(longitude(bounds[1][0]));
     if (south >= north || west === east) return null;
-    return { west, south, east, north, zoom: Number(Math.max(0, Math.min(23, zoom)).toFixed(2)),
-        center: { longitude: round(longitude(center[0])), latitude: round(Math.max(-90, Math.min(90, center[1]))) } };
+    return {
+        west, south, east, north, zoom: Number(Math.max(0, Math.min(23, zoom)).toFixed(2)),
+        center: {longitude: round(longitude(center[0])), latitude: round(Math.max(-90, Math.min(90, center[1])))}
+    };
 }

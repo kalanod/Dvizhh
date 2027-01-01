@@ -19,9 +19,9 @@ def downgrade() -> None:
         "CREATE TYPE participation_status AS ENUM ('REQUESTED', 'GOING', 'REJECTED', 'CANCELLED')"
     )
     for table, column in (
-        ("event_participations", "status"),
-        ("participation_status_history", "from_status"),
-        ("participation_status_history", "to_status"),
+            ("event_participations", "status"),
+            ("participation_status_history", "from_status"),
+            ("participation_status_history", "to_status"),
     ):
         op.execute(
             f"ALTER TABLE {table} ALTER COLUMN {column} TYPE participation_status "

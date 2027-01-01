@@ -1,8 +1,7 @@
 from datetime import datetime
+from pydantic import BaseModel, ConfigDict, computed_field
 from typing import Literal
 from uuid import UUID
-
-from pydantic import BaseModel, ConfigDict, computed_field
 
 from dvizh_backend.database.models.enums import MediaStatus
 

@@ -53,42 +53,42 @@ def test_deleted_events_disappear_from_personal_lists_and_invitations() -> None:
             event_id = card["id"]
             recipient_path = f"/api/users/{recipient}"
             assert (
-                await http.put(f"{recipient_path}/favorites/{event_id}", headers=recipient_auth)
-            ).status_code == 200
+                       await http.put(f"{recipient_path}/favorites/{event_id}", headers=recipient_auth)
+                   ).status_code == 200
             assert (
-                await http.put(f"{recipient_path}/dismissed/{event_id}", headers=recipient_auth)
-            ).status_code == 200
+                       await http.put(f"{recipient_path}/dismissed/{event_id}", headers=recipient_auth)
+                   ).status_code == 200
             invitation_id = await invite(http, event_id, owner, recipient)
             missing_actor = await http.delete(f"/api/events/{event_id}", headers=owner_auth)
             assert missing_actor.status_code == 422
             assert (
-                await http.delete(
-                    f"/api/events/{event_id}?actor_id={recipient}", headers=recipient_auth,
-                )
-            ).status_code == 403
+                       await http.delete(
+                           f"/api/events/{event_id}?actor_id={recipient}", headers=recipient_auth,
+                       )
+                   ).status_code == 403
             assert (
-                await http.delete(f"/api/events/{event_id}?actor_id={owner}", headers=owner_auth)
-            ).status_code == 204
+                       await http.delete(f"/api/events/{event_id}?actor_id={owner}", headers=owner_auth)
+                   ).status_code == 204
             for user_id, collection in (
-                (owner, "events"),
-                (recipient, "favorites"),
-                (recipient, "dismissed"),
-                (recipient, "invitations"),
+                    (owner, "events"),
+                    (recipient, "favorites"),
+                    (recipient, "dismissed"),
+                    (recipient, "invitations"),
             ):
                 result = await http.get(
                     f"/api/users/{user_id}/{collection}", headers=acting_as(user_id),
                 )
                 assert result.json() == []
             assert (
-                await http.patch(
-                    f"/api/invitations/{invitation_id}",
-                    headers=recipient_auth,
-                    json={
-                        "user_id": recipient,
-                        "accept": True,
-                    },
-                )
-            ).status_code == 409
+                       await http.patch(
+                           f"/api/invitations/{invitation_id}",
+                           headers=recipient_auth,
+                           json={
+                               "user_id": recipient,
+                               "accept": True,
+                           },
+                       )
+                   ).status_code == 409
 
     asyncio.run(scenario())
 
@@ -101,14 +101,14 @@ def test_already_going_invitee_does_not_consume_another_place() -> None:
             card = await event(http, owner, capacity=1)
             invitation_id = await invite(http, card["id"], owner, recipient)
             assert (
-                await http.post(
-                    f"/api/events/{card['id']}/participants",
-                    headers=recipient_auth,
-                    json={
-                        "user_id": recipient,
-                    },
-                )
-            ).status_code == 200
+                       await http.post(
+                           f"/api/events/{card['id']}/participants",
+                           headers=recipient_auth,
+                           json={
+                               "user_id": recipient,
+                           },
+                       )
+                   ).status_code == 200
             inbox = await http.get(f"/api/users/{recipient}/invitations", headers=recipient_auth)
             assert inbox.json() == []
             response = await http.patch(
@@ -151,12 +151,12 @@ def test_invitation_validation_and_request_review_race() -> None:
             card = await event(http, owner, participation_type="REQUEST")
             path = f"/api/events/{card['id']}/invitations"
             for body in (
-                {"actor_id": owner, "invitee_id": owner},
-                {
-                    "actor_id": owner,
-                    "invitee_id": recipient,
-                    "expires_at": (datetime.now(UTC) - timedelta(hours=1)).isoformat(),
-                },
+                    {"actor_id": owner, "invitee_id": owner},
+                    {
+                        "actor_id": owner,
+                        "invitee_id": recipient,
+                        "expires_at": (datetime.now(UTC) - timedelta(hours=1)).isoformat(),
+                    },
             ):
                 assert (await http.post(path, json=body, headers=owner_auth)).status_code == 422
             participation = f"/api/events/{card['id']}/participants"

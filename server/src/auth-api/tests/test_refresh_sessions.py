@@ -1,9 +1,8 @@
 import os
-from uuid import uuid4
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import make_url
+from uuid import uuid4
 
 from dvizh_auth.config import get_settings
 from dvizh_auth.main import app

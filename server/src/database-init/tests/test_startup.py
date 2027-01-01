@@ -76,7 +76,7 @@ class StartupTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             list(pool.map(lambda _: self.prepare(), range(2)))
         self.sql(self.source, "SET ROLE project_owner; CREATE TABLE probe (id int); "
-                 "INSERT INTO probe VALUES (123)", "project_data")
+                              "INSERT INTO probe VALUES (123)", "project_data")
         self.assertEqual(self.sql(
             self.source,
             "SELECT has_table_privilege('recsys_reader', 'probe', 'SELECT') "
@@ -85,8 +85,8 @@ class StartupTests(unittest.TestCase):
         ), "t")
         self.assertEqual(self.sql(
             self.source, "SELECT NOT has_database_privilege('recsys_reader', "
-            "'project_auth', 'CONNECT') AND NOT has_database_privilege('project_ml', "
-            "'project_data', 'CONNECT')",
+                         "'project_auth', 'CONNECT') AND NOT has_database_privilege('project_ml', "
+                         "'project_data', 'CONNECT')",
         ), "t")
         self.assertEqual(self.sql(
             self.source, "SELECT count(*) FROM pg_extension WHERE extname='postgis'",
@@ -94,8 +94,8 @@ class StartupTests(unittest.TestCase):
         ), "1")
         self.assertEqual(self.sql(
             self.source, "SELECT count(*) FROM pg_roles WHERE rolname IN "
-            "('project_owner','project_ml','recsys_reader') AND rolcanlogin AND NOT "
-            "(rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)",
+                         "('project_owner','project_ml','recsys_reader') AND rolcanlogin AND NOT "
+                         "(rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)",
         ), "3")
         with self.assertRaisesRegex(RuntimeError, "password authentication failed"):
             self.prepare(MLFLOW_DATABASE_PASSWORD="different")
@@ -125,7 +125,7 @@ class StartupTests(unittest.TestCase):
             self.prepare()
         self.assertEqual(self.sql(
             self.source, "SELECT pg_get_userbyid(datdba) FROM pg_database "
-            "WHERE datname='project_data'",
+                         "WHERE datname='project_data'",
         ), "startup")
         with self.assertRaisesRegex(RuntimeError, "unprivileged"):
             self.prepare(POSTGRES_USER="startup")
@@ -133,14 +133,14 @@ class StartupTests(unittest.TestCase):
             self.prepare(AUTH_DB="project_data")
         self.sql(self.source, "CREATE DATABASE existing OWNER project_owner")
         self.sql(self.source, "SET ROLE project_owner; CREATE TABLE existing_probe (id int); "
-                 "INSERT INTO existing_probe VALUES (42)", "existing")
+                              "INSERT INTO existing_probe VALUES (42)", "existing")
         self.prepare(POSTGRES_DB="existing", POSTGRES_HOST=self.source, VECTOR_HOST=self.vector)
         self.assertEqual(self.sql(
             self.source, "SELECT id FROM existing_probe", "existing",
         ), "42")
         self.assertEqual(self.sql(
             self.source, "SELECT has_table_privilege('recsys_reader', 'existing_probe', 'SELECT') "
-            "AND NOT has_table_privilege('recsys_reader', 'existing_probe', 'INSERT')",
+                         "AND NOT has_table_privilege('recsys_reader', 'existing_probe', 'INSERT')",
             "existing",
         ), "t")
 

@@ -5,6 +5,7 @@
 ## Границы и структура
 
 Пакет `src/dvizh_backend/`:
+
 - `api/routers/` - HTTP-слой,
 - `api/schemas/` - контракты,
 - `api/errors.py` - перевод ошибок сервисов в HTTP-ответы,

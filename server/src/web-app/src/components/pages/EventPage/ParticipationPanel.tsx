@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { errorText, joinEvent, leaveEvent, respondToInvitation, reviewParticipation } from "../../../api";
-import { notifyInboxChanged, useCurrentUser } from "../../../hooks";
-import type { DvizhEvent, ManagerAction, Participant, ParticipationStatus } from "../../../models";
-import { Button, Input, Notice } from "../../ui";
-import { PeopleList } from "../../widgets";
-import { formatGoing, formatSeats, PARTICIPATION_LABELS, seatsLeft } from "../../../utils/format";
+import {useState} from "react";
+import {useNavigate} from "react-router-dom";
+import {errorText, joinEvent, leaveEvent, respondToInvitation, reviewParticipation} from "../../../api";
+import {notifyInboxChanged, useCurrentUser} from "../../../hooks";
+import type {DvizhEvent, ManagerAction, Participant, ParticipationStatus} from "../../../models";
+import {Button, Input, Notice} from "../../ui";
+import {PeopleList} from "../../widgets";
+import {formatGoing, formatSeats, PARTICIPATION_LABELS, seatsLeft} from "../../../utils/format";
 
 const labels: Record<ManagerAction, string> = {
     APPROVE: "Подтвердить заявку", REJECT: "Отклонить заявку", EXCLUDE: "Исключить",
@@ -28,14 +28,14 @@ interface ParticipationPanelProps {
 
 /** Участие текущего пользователя, заявки и список участников. */
 export const ParticipationPanel = ({
-    event,
-    participants,
-    participantsLoading,
-    isOrganizer,
-    onChanged,
-}: ParticipationPanelProps) => {
+                                       event,
+                                       participants,
+                                       participantsLoading,
+                                       isOrganizer,
+                                       onChanged,
+                                   }: ParticipationPanelProps) => {
     const navigate = useNavigate();
-    const { userId } = useCurrentUser();
+    const {userId} = useCurrentUser();
     const [reasons, setReasons] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -88,11 +88,13 @@ export const ParticipationPanel = ({
             {invitationId && actions.includes("DECLINE_INVITATION") &&
                 <Button state="hover1" disabled={busy} onClick={() => respond(false)}>Отклонить приглашение</Button>}
             {(withdrawing || actions.includes("LEAVE")) &&
-                <Button state="hover1" disabled={busy} onClick={() => run(() => leaveEvent(event.id, userId), "Участие отменено.")}>
+                <Button state="hover1" disabled={busy}
+                        onClick={() => run(() => leaveEvent(event.id, userId), "Участие отменено.")}>
                     {withdrawing ? "Отозвать заявку" : "Отменить участие"}
                 </Button>}
             {!isOrganizer && (request || actions.includes("JOIN")) &&
-                <Button state="hover2" disabled={busy} onClick={() => run(() => joinEvent(event.id, userId), request ? "Заявка отправлена." : "Вы участвуете!")}>
+                <Button state="hover2" disabled={busy}
+                        onClick={() => run(() => joinEvent(event.id, userId), request ? "Заявка отправлена." : "Вы участвуете!")}>
                     {request ? "Подать заявку" : "Иду"}
                 </Button>}
         </>;
@@ -121,23 +123,30 @@ export const ParticipationPanel = ({
                 if (!members.length && (status !== "GOING" || participantsLoading)) return null;
                 return <div key={status} className="flex w-full flex-col gap-2.5 rounded-lg bg-cards-surface p-4">
                     <h2 className="text-h2 text-textprimary">{title} ({members.length})</h2>
-                    <PeopleList emptyText="Пока никого" people={members.map(({ user, available_actions: allowed = [] }) => ({
-                        user,
-                        note: user.id === event.organizer?.id ? "организатор" : undefined,
-                        actions: userId && allowed.length > 0 ? <>
-                            {allowed.includes("REJECT") && (
-                                <Input aria-label={`Причина отказа для ${user.display_name}`} placeholder="Причина отказа (необязательно)" maxLength={500}
-                                    value={reasons[user.id] ?? ""} onChange={(value) => setReasons((previous) => ({ ...previous, [user.id]: value }))} />
-                            )}
-                            {allowed.map((action) => (
-                                <Button key={action} state={action === "APPROVE" ? "hover2" : "hover1"} disabled={busy}
-                                    onClick={() => run(() => reviewParticipation(event.id, user.id, userId, action,
-                                        action === "REJECT" ? reasons[user.id]?.trim() || undefined : undefined), "Статус обновлён.")}>
-                                    {labels[action]}
-                                </Button>
-                            ))}
-                        </> : undefined,
-                    }))} />
+                    <PeopleList emptyText="Пока никого"
+                                people={members.map(({user, available_actions: allowed = []}) => ({
+                                    user,
+                                    note: user.id === event.organizer?.id ? "организатор" : undefined,
+                                    actions: userId && allowed.length > 0 ? <>
+                                        {allowed.includes("REJECT") && (
+                                            <Input aria-label={`Причина отказа для ${user.display_name}`}
+                                                   placeholder="Причина отказа (необязательно)" maxLength={500}
+                                                   value={reasons[user.id] ?? ""}
+                                                   onChange={(value) => setReasons((previous) => ({
+                                                       ...previous,
+                                                       [user.id]: value
+                                                   }))}/>
+                                        )}
+                                        {allowed.map((action) => (
+                                            <Button key={action} state={action === "APPROVE" ? "hover2" : "hover1"}
+                                                    disabled={busy}
+                                                    onClick={() => run(() => reviewParticipation(event.id, user.id, userId, action,
+                                                        action === "REJECT" ? reasons[user.id]?.trim() || undefined : undefined), "Статус обновлён.")}>
+                                                {labels[action]}
+                                            </Button>
+                                        ))}
+                                    </> : undefined,
+                                }))}/>
                 </div>;
             })}
         </div>

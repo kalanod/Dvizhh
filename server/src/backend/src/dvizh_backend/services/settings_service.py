@@ -1,9 +1,8 @@
 """Settings UI schema and command orchestration; domain rules stay in their services."""
 
 import re
-from uuid import UUID
-
 from pydantic import ValidationError
+from uuid import UUID
 
 from dvizh_backend.api.schemas.account import ChangePasswordCommand
 from dvizh_backend.api.schemas.settings import (
@@ -26,7 +25,6 @@ from dvizh_backend.api.schemas.tag import (
     TagUpdateDTO,
 )
 from dvizh_backend.services.account_context import AccountRequestContext
-
 from .tag_service import TagService
 from .user_service import UserService
 

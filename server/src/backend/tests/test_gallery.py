@@ -1,14 +1,13 @@
 import asyncio
-from uuid import UUID
-
 import pytest
-from api_identities import acting_as
 from minio.error import S3Error
 from sqlalchemy import select
-from test_media_lifecycle import client, event, png, pytestmark, user  # noqa: F401
+from uuid import UUID
 
+from api_identities import acting_as
 from dvizh_backend.database.models import EventOccurrence, EventParticipation
 from dvizh_backend.database.models.enums import OccurrenceStatus, ParticipationStatus
+from test_media_lifecycle import client, event, png, pytestmark, user  # noqa: F401
 
 
 def test_gallery_access_ownership_and_storage() -> None:
@@ -48,8 +47,8 @@ def test_gallery_access_ownership_and_storage() -> None:
             )
             assert cover.status_code == 409
             assert (
-                await http.delete(other_path + "/gallery/" + photo["id"], headers=author)
-            ).status_code == 404
+                       await http.delete(other_path + "/gallery/" + photo["id"], headers=author)
+                   ).status_code == 404
             second = (await http.post(gallery, headers=host, content=png())).json()
             page = await http.get(gallery + "?limit=1", headers=guest)
             assert "no-store" in page.headers["cache-control"]
@@ -62,8 +61,8 @@ def test_gallery_access_ownership_and_storage() -> None:
             target = gallery + "/" + photo["id"]
             assert (await http.delete(target, headers=guest)).status_code == 403
             assert (
-                await http.delete(path + "/participants/" + member, headers=author)
-            ).status_code == 204
+                       await http.delete(path + "/participants/" + member, headers=author)
+                   ).status_code == 204
             assert (await http.get(gallery, headers=author)).status_code == 403
             assert (await http.get(url, headers=author)).status_code == 403
             deleted = await asyncio.gather(
@@ -80,7 +79,7 @@ def test_gallery_access_ownership_and_storage() -> None:
 
 
 def test_leaving_during_upload_rolls_back_the_private_object(
-    monkeypatch: pytest.MonkeyPatch,
+        monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def scenario() -> None:
         async with client() as (http, _, storage):

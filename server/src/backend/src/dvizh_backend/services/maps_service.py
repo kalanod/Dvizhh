@@ -5,7 +5,6 @@ import logging
 from urllib.parse import urlsplit
 
 from dvizh_backend.config import Settings
-
 from .maps_errors import InvalidPlaceQueryError, MapsUnavailableError, PlaceNotFoundError
 from .yandex_maps_client import YandexMapsClient
 

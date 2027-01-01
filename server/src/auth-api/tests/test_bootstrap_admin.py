@@ -1,15 +1,14 @@
 import asyncio
 import os
-from pathlib import Path
-from uuid import UUID
-
 import pytest
 from alembic.config import Config
 from fastapi import HTTPException, Response
+from pathlib import Path
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.engine import make_url
 from starlette.requests import Request
+from uuid import UUID
 
 from alembic import command
 from dvizh_auth.api.routers.auth import current_account, login
@@ -24,14 +23,14 @@ ADMIN_ID = UUID("d035b112-2cdf-5d23-9361-5db5dc3f162c")
 def test_usernames_and_valid_emails_are_accepted_for_login() -> None:
     assert LoginRequest(login=" ADMIN ", password="admin").login == "admin"
     assert (
-        LoginRequest(login=" MEMBER@EXAMPLE.ORG ", password="secret").login == "member@example.org"
+            LoginRequest(login=" MEMBER@EXAMPLE.ORG ", password="secret").login == "member@example.org"
     )
     for invalid in ("", "ab", "bad-name", "admin@", "test name"):
         with pytest.raises(ValidationError):
             LoginRequest(login=invalid, password="admin")
     for fields in (
-        {"username": "test_user", "email": "admin", "password": "long-enough-password"},
-        {"username": "test_user", "email": "user@example.org", "password": "admin"},
+            {"username": "test_user", "email": "admin", "password": "long-enough-password"},
+            {"username": "test_user", "email": "user@example.org", "password": "admin"},
     ):
         with pytest.raises(ValidationError):
             RegisterRequest(**fields)
@@ -98,14 +97,14 @@ def test_bootstrap_seed_does_not_reset_existing_password_or_role() -> None:
                 assert account.password_hash == changed_hash
                 assert account.role_id == USER_ROLE_ID
                 assert (
-                    len(
-                        list(
-                            await session.scalars(
-                                select(Account).where(Account.username == "admin")
+                        len(
+                            list(
+                                await session.scalars(
+                                    select(Account).where(Account.username == "admin")
+                                )
                             )
                         )
-                    )
-                    == 1
+                        == 1
                 )
         finally:
             if original is not None:

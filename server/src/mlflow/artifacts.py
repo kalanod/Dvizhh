@@ -1,16 +1,15 @@
 """Use the MLflow identity for both serving and offline artifact copies."""
 
 import argparse
-import os
-from pathlib import Path
-
 import boto3
+import os
 from botocore.config import Config
+from pathlib import Path
 
 
 def load_credentials(directory: Path = Path("/credentials")) -> None:
     for filename, variable in (
-        ("access_key", "AWS_ACCESS_KEY_ID"), ("secret_key", "AWS_SECRET_ACCESS_KEY"),
+            ("access_key", "AWS_ACCESS_KEY_ID"), ("secret_key", "AWS_SECRET_ACCESS_KEY"),
     ):
         value = (directory / filename).read_text(encoding="utf-8").strip()
         if not value:

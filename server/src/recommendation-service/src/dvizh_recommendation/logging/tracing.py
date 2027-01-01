@@ -1,7 +1,5 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
-from os import environ
-
 from opentelemetry.context import Context
 from opentelemetry.trace import (
     INVALID_SPAN,
@@ -12,6 +10,7 @@ from opentelemetry.trace import (
     get_current_span,
 )
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+from os import environ
 
 from .errors import error_fields
 
@@ -53,11 +52,11 @@ def configure_tracing(service: str) -> None:
 
 @contextmanager
 def server_span(
-    operation: str,
-    request_id: str,
-    *,
-    carrier: dict[str, str] | None = None,
-    health_probe: bool = False,
+        operation: str,
+        request_id: str,
+        *,
+        carrier: dict[str, str] | None = None,
+        health_probe: bool = False,
 ) -> Iterator[Span]:
     if _tracer is None:
         yield INVALID_SPAN
@@ -65,12 +64,12 @@ def server_span(
 
     parent = _propagator.extract(carrier or {}, context=Context())
     with _tracer.start_as_current_span(
-        operation,
-        context=parent,
-        kind=SpanKind.SERVER,
-        attributes={"request_id": request_id},
-        record_exception=False,
-        set_status_on_exception=False,
+            operation,
+            context=parent,
+            kind=SpanKind.SERVER,
+            attributes={"request_id": request_id},
+            record_exception=False,
+            set_status_on_exception=False,
     ) as span:
         if health_probe:
             span.set_attribute(_HEALTH_PROBE, True)
@@ -79,7 +78,7 @@ def server_span(
 
 @contextmanager
 def dependency_span(
-    dependency: str, operation: str, duration: float | None, *, end_time: int
+        dependency: str, operation: str, duration: float | None, *, end_time: int
 ) -> Iterator[Span]:
     if _tracer is None or not get_current_span().is_recording():
         yield INVALID_SPAN
@@ -87,13 +86,13 @@ def dependency_span(
 
     start = end_time if duration is None else end_time - round(duration * 1_000_000_000)
     with _tracer.start_as_current_span(
-        f"{dependency} {operation}",
-        kind=SpanKind.CLIENT,
-        attributes={"dependency": dependency},
-        start_time=start,
-        end_on_exit=False,
-        record_exception=False,
-        set_status_on_exception=False,
+            f"{dependency} {operation}",
+            kind=SpanKind.CLIENT,
+            attributes={"dependency": dependency},
+            start_time=start,
+            end_on_exit=False,
+            record_exception=False,
+            set_status_on_exception=False,
     ) as span:
         try:
             yield span
@@ -114,10 +113,10 @@ def trace_fields(*, include_span_id: bool) -> dict[str, str]:
 def keep_request_log(span: Span, duration_ms: float, *, failed: bool) -> bool:
     context = span.get_span_context()
     return (
-        failed
-        or duration_ms >= _SLOW_REQUEST_MS
-        or not context.is_valid
-        or context.trace_id >> 112 < _TRACE_SAMPLE_CUTOFF
+            failed
+            or duration_ms >= _SLOW_REQUEST_MS
+            or not context.is_valid
+            or context.trace_id >> 112 < _TRACE_SAMPLE_CUTOFF
     )
 
 
@@ -129,11 +128,11 @@ def finish_span(span: Span, status: str | None = None, *, failed: bool = False) 
 
 
 def record_span_error(
-    span: Span,
-    error: BaseException,
-    *,
-    fields: dict[str, object] | None = None,
-    timestamp: int | None = None,
+        span: Span,
+        error: BaseException,
+        *,
+        fields: dict[str, object] | None = None,
+        timestamp: int | None = None,
 ) -> None:
     if not span.is_recording():
         return

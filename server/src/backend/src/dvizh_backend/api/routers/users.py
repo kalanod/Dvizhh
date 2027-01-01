@@ -1,5 +1,4 @@
 import uuid
-
 from fastapi import APIRouter, HTTPException, status
 
 from dvizh_backend.api.dependencies import (

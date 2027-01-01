@@ -1,9 +1,8 @@
 """Single application pipeline for map aggregates and paginated event cards."""
 
 from datetime import UTC, datetime
-from uuid import UUID
-
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from dvizh_backend.api.schemas.discovery import (
     MAP_POINT_LIMIT,

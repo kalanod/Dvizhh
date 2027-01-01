@@ -1,16 +1,14 @@
+import asyncpg
 from collections.abc import Sequence
 from uuid import UUID
 
-import asyncpg
-
 from dvizh_recommendation.logging import log_dependency
-
 from .catalog import AVAILABLE_ITEMS_QUERY
 from .recommendations import RecommendationBatch, RecommendationQuery
 
 CANDIDATES_QUERY = (
-    AVAILABLE_ITEMS_QUERY
-    + """
+        AVAILABLE_ITEMS_QUERY
+        + """
     AND NOT (e.id = ANY($2::uuid[]))
 ORDER BY
     e.published_at DESC NULLS LAST,
@@ -21,11 +19,11 @@ LIMIT $1;
 
 
 async def get_candidates(
-    pool: asyncpg.Pool,
-    limit: int = 20,
-    *,
-    exclude_ids: Sequence[UUID] = (),
-    timeout_seconds: float = 5,
+        pool: asyncpg.Pool,
+        limit: int = 20,
+        *,
+        exclude_ids: Sequence[UUID] = (),
+        timeout_seconds: float = 5,
 ) -> list[UUID]:
     if type(limit) is not int:
         raise TypeError("limit must be an integer")
@@ -51,11 +49,11 @@ class LatestRecommendations:
         self.timeout_seconds = timeout_seconds
 
     async def recommend(
-        self,
-        query: RecommendationQuery,
-        *,
-        limit: int,
-        exclude_ids: Sequence[str],
+            self,
+            query: RecommendationQuery,
+            *,
+            limit: int,
+            exclude_ids: Sequence[str],
     ) -> RecommendationBatch:
         if query.filters:
             raise NotImplementedError("Filters are not implemented")

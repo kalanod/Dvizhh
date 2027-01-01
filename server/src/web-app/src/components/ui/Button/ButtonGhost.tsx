@@ -4,7 +4,7 @@ export interface ButtonGhostProps {
     onClick?: () => void;
 }
 
-export const ButtonGhost = ({ className, text, onClick }: ButtonGhostProps) => (
+export const ButtonGhost = ({className, text, onClick}: ButtonGhostProps) => (
     <button
         type="button"
         onClick={onClick}

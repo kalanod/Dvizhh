@@ -1,12 +1,11 @@
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import UUID
 
 from api_identities import acting_as, fake_account
 from api_identities import test_actor as fake_actor
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from dvizh_backend.api.dependencies import (
     get_discovery_viewer,
     get_event_service,

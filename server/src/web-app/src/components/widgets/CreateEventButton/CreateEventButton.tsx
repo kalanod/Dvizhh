@@ -1,11 +1,11 @@
-import { useNavigate } from "react-router-dom";
-import { useCurrentUser } from "../../../hooks";
-import { Button } from "../../ui";
+import {useNavigate} from "react-router-dom";
+import {useCurrentUser} from "../../../hooks";
+import {Button} from "../../ui";
 
 /** Постоянная кнопка быстрого создания события «Движ». */
 export const CreateEventButton = () => {
     const navigate = useNavigate();
-    const { userId } = useCurrentUser();
+    const {userId} = useCurrentUser();
 
     return (
         <div className="fixed right-4 bottom-4 z-40 sm:right-6 sm:bottom-6">

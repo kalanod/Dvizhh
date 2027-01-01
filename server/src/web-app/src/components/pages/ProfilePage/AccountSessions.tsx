@@ -1,13 +1,13 @@
-import { useState } from "react";
-import { errorText, listSessions, revokeSession } from "../../../api";
-import { useAsync, useCurrentUser } from "../../../hooks";
-import { Button, Notice } from "../../ui";
+import {useState} from "react";
+import {errorText, listSessions, revokeSession} from "../../../api";
+import {useAsync, useCurrentUser} from "../../../hooks";
+import {Button, Notice} from "../../ui";
 
-const dateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" });
+const dateFormat = new Intl.DateTimeFormat("ru-RU", {dateStyle: "medium", timeStyle: "short"});
 
 export const AccountSessions = () => {
     const sessions = useAsync(listSessions, "account-sessions");
-    const { signOut } = useCurrentUser();
+    const {signOut} = useCurrentUser();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 

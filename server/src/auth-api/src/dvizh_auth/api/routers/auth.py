@@ -1,8 +1,7 @@
 from datetime import UTC, datetime
-from uuid import UUID
-
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
+from uuid import UUID
 
 from dvizh_auth.api.dependencies import (
     SessionDep,
@@ -42,7 +41,7 @@ NO_STORE = {"Cache-Control": "no-store"}
 
 @router.get("/username-availability", response_model=UsernameAvailabilityResponse, tags=["account"])
 async def username_availability(
-    username: Username, session: SessionDep, response: Response,
+        username: Username, session: SessionDep, response: Response,
 ) -> UsernameAvailabilityResponse:
     response.headers["Cache-Control"] = "no-store"
     return UsernameAvailabilityResponse(
@@ -57,8 +56,8 @@ async def username_availability(
     tags=["account"],
 )
 async def register(
-    data: RegisterRequest,
-    session: SessionDep,
+        data: RegisterRequest,
+        session: SessionDep,
 ) -> RegisterResponse:
     try:
         account = await AccountService(session).register(data)
@@ -157,7 +156,7 @@ async def mobile_login(data: LoginRequest, response: Response, session: SessionD
 
 @router.post("/mobile/refresh", response_model=TokenResponse, tags=["mobile-session"])
 async def mobile_refresh(
-    data: RefreshRequest, response: Response, session: SessionDep,
+        data: RefreshRequest, response: Response, session: SessionDep,
 ) -> Tokens | Response:
     response.headers.update(NO_STORE)
     tokens = await SessionService(settings).refresh(
@@ -177,7 +176,7 @@ async def mobile_logout(data: RefreshRequest, session: SessionDep) -> Response:
 @router.get("/me", response_model=CurrentAccountResponse, tags=["account"],
             dependencies=account_credentials)
 async def current_account(
-    request: Request, session: SessionDep, response: Response,
+        request: Request, session: SessionDep, response: Response,
 ) -> CurrentAccountResponse:
     response.headers.update(NO_STORE)
     account = await require_account(request, session)
@@ -192,9 +191,9 @@ async def current_account(
 @router.patch("/me", response_model=CurrentAccountResponse, tags=["account"],
               dependencies=account_credentials)
 async def update_current_account(
-    data: UpdateAccountRequest,
-    request: Request,
-    session: SessionDep,
+        data: UpdateAccountRequest,
+        request: Request,
+        session: SessionDep,
 ) -> CurrentAccountResponse:
     account = await require_account(request, session)
     require_account_write(request)
@@ -215,9 +214,9 @@ async def update_current_account(
 @router.post("/password", status_code=status.HTTP_204_NO_CONTENT, tags=["account"],
              dependencies=account_credentials)
 async def change_password(
-    data: ChangePasswordRequest,
-    request: Request,
-    session: SessionDep,
+        data: ChangePasswordRequest,
+        request: Request,
+        session: SessionDep,
 ) -> Response:
     account = await require_account(request, session)
     require_account_write(request)
@@ -243,7 +242,7 @@ async def logout(request: Request, session: SessionDep) -> Response:
 @router.get("/sessions", response_model=list[SessionResponse], tags=["sessions"],
             dependencies=account_credentials)
 async def list_sessions(
-    request: Request, response: Response, session: SessionDep,
+        request: Request, response: Response, session: SessionDep,
 ) -> list[SessionResponse]:
     account = await require_account(request, session)
     current = SessionService(settings).access_claims(access_token(request)).session_id

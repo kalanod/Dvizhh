@@ -1,7 +1,6 @@
+from fastapi import APIRouter, HTTPException, Query, Response
 from typing import Annotated, Literal
 from uuid import UUID
-
-from fastapi import APIRouter, HTTPException, Query, Response
 
 from dvizh_backend.api.dependencies import (
     AccountContextDep,

@@ -1,7 +1,7 @@
 name: Main
 on:
   push:
-    branches: [main]
+    branches: [ main ]
 
 permissions:
   contents: read
@@ -57,7 +57,7 @@ jobs:
       tag: ${{ needs.versions.outputs.server }}
 
   ready:
-    needs: [versions, android, server]
+    needs: [ versions, android, server ]
     if: >-
       !cancelled() && needs.versions.result == 'success' &&
       (needs.versions.outputs.app != '' || needs.versions.outputs.server != '')
@@ -76,7 +76,7 @@ jobs:
           if [[ -n "$SERVER" ]]; then test "$SERVER_RESULT" = success; fi
 
   android-deploy:
-    needs: [versions, ready]
+    needs: [ versions, ready ]
     if: "!cancelled() && needs.ready.result == 'success' && needs.versions.outputs.app != ''"
     permissions:
       contents: write
@@ -87,7 +87,7 @@ jobs:
       APP_PUBLISH_TOKEN: ${{ secrets.APP_PUBLISH_TOKEN }}
 
   server-deploy:
-    needs: [versions, ready]
+    needs: [ versions, ready ]
     if: "!cancelled() && needs.ready.result == 'success' && needs.versions.outputs.server != ''"
     permissions:
       contents: read

@@ -1,11 +1,10 @@
 """Persistence for accounts and sessions."""
 
 from datetime import datetime
-from uuid import UUID
-
 from sqlalchemy import delete, exists, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from .models import Account, AuthSession, ConsumedRefresh
 

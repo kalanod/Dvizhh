@@ -1,11 +1,10 @@
 import json
-from io import BytesIO
-from urllib.error import HTTPError
-from urllib.parse import parse_qs, urlparse
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from io import BytesIO
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlparse
 
 from dvizh_backend.api.errors import register_error_handlers
 from dvizh_backend.api.routers import maps

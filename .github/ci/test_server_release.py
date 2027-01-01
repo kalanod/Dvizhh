@@ -13,7 +13,7 @@ import server_release as release
 class ReleaseTests(unittest.TestCase):
     def test_buildx_failure_stops_without_retry(self):
         with tempfile.TemporaryDirectory() as tmp, patch(
-            "server_release.subprocess.run", side_effect=subprocess.CalledProcessError(1, "buildx")
+                "server_release.subprocess.run", side_effect=subprocess.CalledProcessError(1, "buildx")
         ) as run:
             with self.assertRaises(subprocess.CalledProcessError):
                 release.build_and_push("test:1", {"context": "."}, Path(tmp) / "meta.json")
@@ -23,8 +23,10 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch("server_release.subprocess.run"):
             metadata = Path(tmp) / "meta.json"
             for value in (None, "sha256:abc"):
-                metadata.write_text(json.dumps({"containerimage.digest": value,
-                                                "containerimage.config.digest": "sha256:" + "a" * 64}))
+                metadata.write_text(json.dumps({
+                    "containerimage.digest": value,
+                    "containerimage.config.digest": "sha256:" + "a" * 64,
+                }))
                 with self.assertRaises(ValueError):
                     release.build_and_push("test:1", {"context": "."}, metadata)
 
@@ -43,14 +45,15 @@ class ReleaseTests(unittest.TestCase):
 
     def test_storage_profiles(self):
         for profiles, expected in (
-            ("", set()),
-            ("local-db", {"postgres", "pgvector"}),
-            ("local-s3", {"seaweed"}),
-            ("local-db,local-s3", {"postgres", "pgvector", "seaweed"}),
+                ("", set()),
+                ("local-db", {"postgres", "pgvector"}),
+                ("local-s3", {"seaweed"}),
+                ("local-db,local-s3", {"postgres", "pgvector", "seaweed"}),
         ):
             with self.subTest(profiles=profiles):
                 model = json.loads(subprocess.check_output(
-                    ["docker", "compose", "--env-file", ".env.example", "config", "--format", "json"],
+                    ["docker", "compose", "--env-file", ".env.example",
+                     "config", "--format", "json"],
                     cwd=release.ROOT,
                     env=dict(os.environ, COMPOSE_PROFILES=profiles, POSTGRES_HOST="db.test",
                              VECTOR_HOST="vector.test", S3_ENDPOINT="files.test:8333"),
@@ -60,9 +63,13 @@ class ReleaseTests(unittest.TestCase):
 
                 self.assertIn("database-init", services)
                 self.assertIn("@db.test:", services["auth-api"]["environment"]["DATABASE_URL"])
-                self.assertIn("@vector.test:", services["backend"]["environment"]["VECTOR_DATABASE_URL"])
+                self.assertIn(
+                    "@vector.test:", services["backend"]["environment"]["VECTOR_DATABASE_URL"]
+                )
                 for name in ("backend", "app-updates", "app-publisher"):
-                    self.assertEqual(services[name]["environment"]["S3_ENDPOINT"], "files.test:8333")
+                    self.assertEqual(
+                        services[name]["environment"]["S3_ENDPOINT"], "files.test:8333"
+                    )
 
     def test_credential_isolation(self):
         services = release.source()["services"]
@@ -123,6 +130,7 @@ class ReleaseTests(unittest.TestCase):
             output = directory / "test.tar.gz"
             with self.assertRaises(ValueError):
                 release.bundle(config, tag, directory, output)
+
             def simulate(command, **kwargs):
                 if command[:2] == ["docker", "pull"]:
                     return
@@ -132,7 +140,9 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(command[command.index("--platform") + 1], "linux/amd64")
                 self.assertEqual(kwargs["cwd"], release.ROOT)
                 if command[-1] == ".":
-                    self.assertEqual(command[command.index("--file") + 1], "database-init/Dockerfile")
+                    self.assertEqual(
+                        command[command.index("--file") + 1], "database-init/Dockerfile"
+                    )
                 self.assertNotIn("--build-context", command)
                 metadata = Path(command[command.index("--metadata-file") + 1])
                 metadata.write_text(json.dumps({"containerimage.digest": "sha256:" + "b" * 64}))
@@ -142,7 +152,7 @@ class ReleaseTests(unittest.TestCase):
                 patch(
                     "server_release.digest",
                     side_effect=lambda image: (
-                        image.split(":")[0] + "@sha256:" + "a" * 64
+                            image.split(":")[0] + "@sha256:" + "a" * 64
                     ),
                 ),
             ):

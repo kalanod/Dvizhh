@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -16,7 +15,7 @@ from dvizh_auth.logging.http import RequestLoggingMiddleware
     ("trace_prefix", "expect_log"), [("0ccb", True), ("0ccc", False)]
 )
 def test_success_sampling_keeps_dependency_span(
-    monkeypatch, caplog, request, trace_prefix, expect_log
+        monkeypatch, caplog, request, trace_prefix, expect_log
 ):
     exporter = InMemorySpanExporter()
     provider = TracerProvider(shutdown_on_exit=False)
@@ -59,7 +58,7 @@ def test_success_sampling_keeps_dependency_span(
 
 
 def test_forwarded_http_trace_correlates_the_failed_dependency_without_sensitive_data(
-    monkeypatch, caplog
+        monkeypatch, caplog
 ):
     exporter = InMemorySpanExporter()
     provider = TracerProvider(shutdown_on_exit=False)
@@ -106,13 +105,13 @@ def test_forwarded_http_trace_correlates_the_failed_dependency_without_sensitive
         assert dependency.status.status_code is StatusCode.ERROR
         assert http.status.status_code is StatusCode.ERROR
         assert (
-            dependency.attributes["error_reason"]
-            == "Connection refused by the dependency"
+                dependency.attributes["error_reason"]
+                == "Connection refused by the dependency"
         )
         assert (
-            dependency.start_time
-            <= dependency.events[0].timestamp
-            <= dependency.end_time
+                dependency.start_time
+                <= dependency.events[0].timestamp
+                <= dependency.end_time
         )
 
         records = [json.loads(line) for line in caplog.text.splitlines()]

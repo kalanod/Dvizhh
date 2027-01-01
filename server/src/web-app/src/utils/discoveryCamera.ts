@@ -1,6 +1,10 @@
-import type { Coordinates } from "./yandexMaps";
+import type {Coordinates} from "./yandexMaps";
 
-export interface DiscoveryCamera { center: Coordinates; zoom: number }
+export interface DiscoveryCamera {
+    center: Coordinates;
+    zoom: number
+}
+
 const MAX_LATITUDE = 85.0511287798066;
 const project = ([longitude, latitude]: Coordinates): Coordinates => {
     const phi = Math.max(-MAX_LATITUDE, Math.min(MAX_LATITUDE, latitude)) * Math.PI / 180;
@@ -14,7 +18,7 @@ const unproject = ([x, y]: Coordinates): Coordinates => [
 /** Bias toward the user at a comfortable scale; fit both points with pixel padding. */
 export function initialDiscoveryCamera(origin: Coordinates, nearest: Coordinates | null, width: number, height: number): DiscoveryCamera {
     const user = project(origin);
-    if (!nearest) return { center: unproject(user), zoom: 12 };
+    if (!nearest) return {center: unproject(user), zoom: 12};
     const target = project(nearest);
     const dx = ((target[0] - user[0] + 1.5) % 1) - 0.5;
     const dy = target[1] - user[1];
@@ -27,5 +31,5 @@ export function initialDiscoveryCamera(origin: Coordinates, nearest: Coordinates
     const spanX = 2 * Math.max(Math.abs(dx * bias), Math.abs(dx * (1 - bias)));
     const spanY = 2 * Math.max(Math.abs(dy * bias), Math.abs(dy * (1 - bias)));
     const scale = Math.min(spanX ? safeWidth / (256 * spanX) : Infinity, spanY ? safeHeight / (256 * spanY) : Infinity);
-    return { center: unproject(center), zoom: Math.max(0, Math.min(12, Math.log2(scale))) };
+    return {center: unproject(center), zoom: Math.max(0, Math.min(12, Math.log2(scale)))};
 }

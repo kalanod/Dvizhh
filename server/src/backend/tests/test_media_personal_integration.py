@@ -1,11 +1,10 @@
 import asyncio
+from sqlalchemy import func, select
 from uuid import UUID
 
 from api_identities import acting_as
-from sqlalchemy import func, select
-from test_media_lifecycle import client, event, pytestmark, upload, user  # noqa: F401
-
 from dvizh_backend.database.models import EventDismissal, EventFavorite, EventInteraction
+from test_media_lifecycle import client, event, pytestmark, upload, user  # noqa: F401
 
 
 def test_cover_personal_lists_invitations_and_notifications_work_together() -> None:
@@ -25,37 +24,37 @@ def test_cover_personal_lists_invitations_and_notifications_work_together() -> N
             assert drafts[0]["cover_media_id"] == asset["id"]
             assert drafts[0]["personal_state"]["is_favorite"] is False
             assert (
-                await http.post(
-                    f"/api/events/{event_id}/publish",
-                    headers=acting_as(owner),
-                    json={"actor_id": owner},
-                )
-            ).status_code == 200
+                       await http.post(
+                           f"/api/events/{event_id}/publish",
+                           headers=acting_as(owner),
+                           json={"actor_id": owner},
+                       )
+                   ).status_code == 200
             assert (
-                await http.put(
-                    f"/api/users/{participant}/favorites/{event_id}", headers=acting_as(participant)
-                )
-            ).json()["cover_media_id"] == asset["id"]
+                       await http.put(
+                           f"/api/users/{participant}/favorites/{event_id}", headers=acting_as(participant)
+                       )
+                   ).json()["cover_media_id"] == asset["id"]
             assert (
-                await http.post(
-                    f"/api/events/{event_id}/participants",
-                    headers=acting_as(participant),
-                    json={"user_id": participant},
-                )
-            ).status_code == 200
+                       await http.post(
+                           f"/api/events/{event_id}/participants",
+                           headers=acting_as(participant),
+                           json={"user_id": participant},
+                       )
+                   ).status_code == 200
             assert (
-                await http.post(
-                    f"/api/events/{event_id}/invitations",
-                    headers=acting_as(owner),
-                    json={"actor_id": owner, "invitee_id": invitee},
-                )
-            ).status_code == 200
+                       await http.post(
+                           f"/api/events/{event_id}/invitations",
+                           headers=acting_as(owner),
+                           json={"actor_id": owner, "invitee_id": invitee},
+                       )
+                   ).status_code == 200
 
             for path in (
-                f"/api/users/{participant}/favorites",
-                f"/api/users/{participant}/events?kind=participating",
-                f"/api/users/{participant}/calendar",
-                f"/api/events?viewer_id={participant}&limit=100",
+                    f"/api/users/{participant}/favorites",
+                    f"/api/users/{participant}/events?kind=participating",
+                    f"/api/users/{participant}/calendar",
+                    f"/api/events?viewer_id={participant}&limit=100",
             ):
                 cards = (await http.get(path, headers=acting_as(participant))).json()
                 personal = next(item for item in cards if item["id"] == event_id)
@@ -76,12 +75,12 @@ def test_cover_personal_lists_invitations_and_notifications_work_together() -> N
 
             replacement = await upload(http, owner)
             assert (
-                await http.put(
-                    f"/api/events/{event_id}/cover?actor_id={owner}",
-                    headers=acting_as(owner),
-                    json={"media_id": replacement["id"]},
-                )
-            ).status_code == 200
+                       await http.put(
+                           f"/api/events/{event_id}/cover?actor_id={owner}",
+                           headers=acting_as(owner),
+                           json={"media_id": replacement["id"]},
+                       )
+                   ).status_code == 200
             for recipient in (participant, invitee):
                 notices = (
                     await http.get(
@@ -92,18 +91,18 @@ def test_cover_personal_lists_invitations_and_notifications_work_together() -> N
                 assert notices[0]["payload"]["changed_fields"] == ["cover_media_id"]
 
             assert (
-                await http.post(
-                    f"/api/events/{event_id}/cancel",
-                    headers=acting_as(owner),
-                    json={"actor_id": owner},
-                )
-            ).status_code == 200
+                       await http.post(
+                           f"/api/events/{event_id}/cancel",
+                           headers=acting_as(owner),
+                           json={"actor_id": owner},
+                       )
+                   ).status_code == 200
             assert (
-                await http.get(f"/api/users/{participant}/calendar", headers=acting_as(participant))
-            ).json() == []
+                       await http.get(f"/api/users/{participant}/calendar", headers=acting_as(participant))
+                   ).json() == []
             assert (
-                await http.get(f"/api/users/{invitee}/invitations", headers=acting_as(invitee))
-            ).json() == []
+                       await http.get(f"/api/users/{invitee}/invitations", headers=acting_as(invitee))
+                   ).json() == []
             for recipient in (participant, invitee):
                 notices = (
                     await http.get(
@@ -124,8 +123,8 @@ def test_draft_cannot_leak_through_favorites_or_dismissals() -> None:
             for kind in ("favorites", "dismissed"):
                 path = f"/api/users/{stranger}/{kind}"
                 assert (
-                    await http.put(f"{path}/{card['id']}", headers=acting_as(stranger))
-                ).status_code == 403
+                           await http.put(f"{path}/{card['id']}", headers=acting_as(stranger))
+                       ).status_code == 403
                 assert (await http.get(path, headers=acting_as(stranger))).json() == []
             async with database.session() as session:
                 for model in (EventFavorite, EventDismissal, EventInteraction):

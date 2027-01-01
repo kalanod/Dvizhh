@@ -1,16 +1,14 @@
 import asyncio
-import logging
+import grpc
 import signal
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from functools import partial
-
-import grpc
 from grpc_health.v1 import health, health_pb2, health_pb2_grpc
 from redis.asyncio import Redis
 
+import logging
 from dvizh_recommendation.logging import configure_logging, error_fields
-
 from .candidates import LatestRecommendations
 from .catalog import filter_available_items
 from .config import Settings, get_settings
@@ -25,10 +23,10 @@ logger = logging.getLogger(__name__)
 
 
 async def _monitor_dependencies(
-    settings: Settings,
-    databases: Databases,
-    redis: Redis,
-    health_service: health.aio.HealthServicer,
+        settings: Settings,
+        databases: Databases,
+        redis: Redis,
+        health_service: health.aio.HealthServicer,
 ) -> None:
     unavailable: set[str] = set()
     while True:
@@ -65,7 +63,7 @@ async def _monitor_dependencies(
 
 @asynccontextmanager
 async def running_server(
-    settings: Settings,
+        settings: Settings,
 ) -> AsyncIterator[tuple[grpc.aio.Server, int]]:
     async with (
         connect_databases(settings) as databases,
@@ -90,10 +88,10 @@ async def running_server(
 
 @asynccontextmanager
 async def _grpc_server(
-    settings: Settings,
-    pagination: Pagination,
-    redis: Redis,
-    databases: Databases,
+        settings: Settings,
+        pagination: Pagination,
+        redis: Redis,
+        databases: Databases,
 ) -> AsyncIterator[tuple[grpc.aio.Server, int]]:
     server = grpc.aio.server()
     recommendation_service_pb2_grpc.add_RecommendationServiceServicer_to_server(

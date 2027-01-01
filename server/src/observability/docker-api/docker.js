@@ -4,7 +4,7 @@ const services = ["nginx", "web-app", "backend", "auth-api", "recommendation-ser
 
 function projectFilter() {
     const label = projectLabel + "=" + process.env.COMPOSE_PROJECT_NAME;
-    return encodeURIComponent(JSON.stringify({ label: [label] }));
+    return encodeURIComponent(JSON.stringify({label: [label]}));
 }
 
 async function container(request) {
@@ -35,9 +35,9 @@ async function container(request) {
 
     request.headersOut["Content-Type"] = "application/json";
     request.return(200, JSON.stringify({
-        Config: { Tty: info.Config.Tty },
-        State: { Running: info.State.Running, FinishedAt: info.State.FinishedAt },
+        Config: {Tty: info.Config.Tty},
+        State: {Running: info.State.Running, FinishedAt: info.State.FinishedAt},
     }));
 }
 
-export default { projectFilter, container };
+export default {projectFilter, container};

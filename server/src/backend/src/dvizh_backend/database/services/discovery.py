@@ -3,11 +3,10 @@
 from dataclasses import replace
 from datetime import datetime
 from math import pi
-from uuid import UUID
-
 from sqlalchemy import Float, String, and_, case, cast, exists, func, literal, or_, select
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from dvizh_backend.api.schemas.discovery import DiscoveryFilters, MapPoint, MapViewport
 from dvizh_backend.database.models import (
@@ -23,7 +22,6 @@ from dvizh_backend.database.models.enums import (
     MapMarkerPriority,
 )
 from dvizh_backend.domain.transitions import OCCUPIED
-
 from .event_queries import EventQueryService, going_count
 from .event_sorting import SORTINGS, DistanceSorting, SortContext, SortKey
 from .exceptions import EventSortError

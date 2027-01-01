@@ -1,10 +1,10 @@
-﻿import { useRef, useState } from "react";
-import { errorText, getMediaConfig } from "../../../api";
-import { createAvatarSaver } from "../../../api/profileImage";
-import { useAsync } from "../../../hooks";
-import type { Profile } from "../../../models";
-import { mediaContentUrl, validateCoverFile } from "../../../utils/media";
-import { Avatar, Button, ImageViewer } from "../../ui";
+﻿import {useRef, useState} from "react";
+import {errorText, getMediaConfig} from "../../../api";
+import {createAvatarSaver} from "../../../api/profileImage";
+import {useAsync} from "../../../hooks";
+import type {Profile} from "../../../models";
+import {mediaContentUrl, validateCoverFile} from "../../../utils/media";
+import {Avatar, Button, ImageViewer} from "../../ui";
 
 interface ProfileAvatarEditorProps {
     profile: Profile;
@@ -12,7 +12,7 @@ interface ProfileAvatarEditorProps {
     onSaved: (profile: Profile) => void;
 }
 
-export const ProfileAvatarEditor = ({ profile, editing, onSaved }: ProfileAvatarEditorProps) => {
+export const ProfileAvatarEditor = ({profile, editing, onSaved}: ProfileAvatarEditorProps) => {
     const [save] = useState(() => createAvatarSaver(profile.id));
     const config = useAsync(() => editing ? getMediaConfig() : Promise.resolve(null), `avatar-config:${editing}`);
     const input = useRef<HTMLInputElement>(null);
@@ -32,7 +32,7 @@ export const ProfileAvatarEditor = ({ profile, editing, onSaved }: ProfileAvatar
         uploading.current = true;
         setBusy(true);
         try {
-            onSaved(await save({ kind: "file", file }));
+            onSaved(await save({kind: "file", file}));
             setMessage("Фотография профиля обновлена.");
         } catch (failure) {
             setError(errorText(failure));
@@ -51,7 +51,7 @@ export const ProfileAvatarEditor = ({ profile, editing, onSaved }: ProfileAvatar
         setMessage(null);
         setRetryFile(null);
         try {
-            onSaved(await save({ kind: "remove" }));
+            onSaved(await save({kind: "remove"}));
             setMessage("Фотография профиля удалена.");
         } catch (failure) {
             setError(errorText(failure));
@@ -61,7 +61,8 @@ export const ProfileAvatarEditor = ({ profile, editing, onSaved }: ProfileAvatar
         }
     };
 
-    const avatar = <Avatar name={profile.display_name} src={mediaContentUrl(profile.avatar_url, profile.id)} size="lg" className="!flex" />;
+    const avatar = <Avatar name={profile.display_name} src={mediaContentUrl(profile.avatar_url, profile.id)} size="lg"
+                           className="!flex"/>;
     return (
         <div className="flex shrink-0 flex-col items-start gap-2">
             {editing ? (
@@ -76,10 +77,13 @@ export const ProfileAvatarEditor = ({ profile, editing, onSaved }: ProfileAvatar
                         onClick={() => input.current?.click()}
                     >
                         {avatar}
-                        <span aria-hidden="true" className={`absolute inset-0 flex items-center justify-center bg-white/60 text-textprimary transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100 ${busy ? "opacity-100" : "opacity-0"}`}>
-                            {busy ? <span className="h-7 w-7 animate-spin rounded-full border-2 border-current border-t-transparent" /> : (
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5" />
+                        <span aria-hidden="true"
+                              className={`absolute inset-0 flex items-center justify-center bg-white/60 text-textprimary transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100 ${busy ? "opacity-100" : "opacity-0"}`}>
+                            {busy ? <span
+                                className="h-7 w-7 animate-spin rounded-full border-2 border-current border-t-transparent"/> : (
+                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/>
                                 </svg>
                             )}
                         </span>
@@ -108,11 +112,14 @@ export const ProfileAvatarEditor = ({ profile, editing, onSaved }: ProfileAvatar
                         </div>
                     )}
                 </>
-            ) : <ImageViewer src={mediaContentUrl(profile.avatar_url, profile.id)} alt={`Фото профиля ${profile.display_name}`} className="block">{avatar}</ImageViewer>}
-            {busy && <span role="status" className="max-w-64 text-small text-textsecondary">Обновляем фотографию…</span>}
+            ) : <ImageViewer src={mediaContentUrl(profile.avatar_url, profile.id)}
+                             alt={`Фото профиля ${profile.display_name}`} className="block">{avatar}</ImageViewer>}
+            {busy &&
+                <span role="status" className="max-w-64 text-small text-textsecondary">Обновляем фотографию…</span>}
             {message && <span role="status" className="max-w-64 text-small text-textsuccess">{message}</span>}
             {error && <div role="alert" className="max-w-64 text-small text-texterror">{error}
-                {editing && retryFile && <Button disabled={busy} onClick={() => void upload(retryFile)}>Повторить загрузку</Button>}
+                {editing && retryFile &&
+                    <Button disabled={busy} onClick={() => void upload(retryFile)}>Повторить загрузку</Button>}
             </div>}
         </div>
     );

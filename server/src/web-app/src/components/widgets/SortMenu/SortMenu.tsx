@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { EventSort } from "../../../models";
+import {useCallback, useEffect, useRef, useState} from "react";
+import type {EventSort} from "../../../models";
 
 const SORT_LABELS: Record<EventSort, string> = {
     relevance: "Рекомендуем",
@@ -18,11 +18,11 @@ interface SortMenuProps {
 }
 
 /** Квадратная кнопка рядом с поиском и выпадающий список сортировок ленты. */
-export const SortMenu = ({ value, onChange, distanceLabel = SORT_LABELS.distance }: SortMenuProps) => {
+export const SortMenu = ({value, onChange, distanceLabel = SORT_LABELS.distance}: SortMenuProps) => {
     const [open, setOpen] = useState(false);
-    const [placement, setPlacement] = useState<{ above: boolean; maxHeight?: number }>({ above: false });
+    const [placement, setPlacement] = useState<{ above: boolean; maxHeight?: number }>({above: false});
     const rootRef = useRef<HTMLDivElement>(null);
-    const labels = { ...SORT_LABELS, distance: distanceLabel };
+    const labels = {...SORT_LABELS, distance: distanceLabel};
 
     const updatePlacement = useCallback(() => {
         const bounds = rootRef.current?.getBoundingClientRect();
@@ -32,7 +32,7 @@ export const SortMenu = ({ value, onChange, distanceLabel = SORT_LABELS.distance
         const bottom = top + (viewport?.height ?? window.innerHeight);
         const above = Math.max(0, bounds.top - top);
         const below = Math.max(0, bottom - bounds.bottom);
-        setPlacement({ above: above > below, maxHeight: Math.max(0, Math.max(above, below) - 8) });
+        setPlacement({above: above > below, maxHeight: Math.max(0, Math.max(above, below) - 8)});
     }, []);
 
     useEffect(() => {
@@ -46,7 +46,7 @@ export const SortMenu = ({ value, onChange, distanceLabel = SORT_LABELS.distance
         document.addEventListener("mousedown", closeOnOutsideClick);
         document.addEventListener("keydown", closeOnEscape);
         window.addEventListener("resize", updatePlacement);
-        window.addEventListener("scroll", updatePlacement, { capture: true, passive: true });
+        window.addEventListener("scroll", updatePlacement, {capture: true, passive: true});
         window.visualViewport?.addEventListener("resize", updatePlacement);
         window.visualViewport?.addEventListener("scroll", updatePlacement);
         return () => {
@@ -93,7 +93,7 @@ export const SortMenu = ({ value, onChange, distanceLabel = SORT_LABELS.distance
                 <ul
                     role="menu"
                     aria-label="Сортировка ленты"
-                    style={{ maxHeight: placement.maxHeight }}
+                    style={{maxHeight: placement.maxHeight}}
                     className={`absolute right-0 z-20 flex min-w-[190px] flex-col gap-1 overflow-y-auto rounded-lg border border-bordermain bg-primary p-1 shadow-hover ${placement.above ? "bottom-full mb-1" : "top-full mt-1"}`}
                 >
                     {SORTS.map((sort) => (

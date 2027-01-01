@@ -1,15 +1,14 @@
 import asyncio
-import json
-import logging
-from contextlib import asynccontextmanager
-from io import StringIO
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
-
 import asyncpg
 import grpc
+import json
+import logging
 import pytest
+from contextlib import asynccontextmanager
+from io import StringIO
 from redis.exceptions import ConnectionError as RedisConnectionError
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 from dvizh_recommendation.config import Settings
 from dvizh_recommendation.database import Databases
@@ -87,7 +86,7 @@ def test_grpc_preserves_query_page_and_renewal_contract() -> None:
 
 
 def test_concurrent_grpc_requests_keep_ids_and_log_safe_failures(
-    caplog: pytest.LogCaptureFixture,
+        caplog: pytest.LogCaptureFixture,
 ) -> None:
     async def run():
         get_entered = asyncio.Event()

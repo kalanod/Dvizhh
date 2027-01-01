@@ -1,24 +1,22 @@
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
+from sqlalchemy import Select, func, or_, select, update
 from uuid import UUID
 
-from sqlalchemy import Select, func, or_, select, update
-
 from dvizh_backend.domain.transitions import EVENT, OCCUPIED, OCCURRENCE
-
-from ..models import Event, EventOccurrence, EventParticipation, EventTag
-from ..models.enums import (
-    PUBLIC_PARTICIPATION_TYPES,
-    EventPriceType,
-    EventStatus,
-    OccurrenceStatus,
-)
 from .access import can_manage_event
 from .base import BaseCRUDService
 from .exceptions import (
     EntityNotFoundError,
     InvalidStateTransitionError,
     PermissionDeniedError,
+)
+from ..models import Event, EventOccurrence, EventParticipation, EventTag
+from ..models.enums import (
+    PUBLIC_PARTICIPATION_TYPES,
+    EventPriceType,
+    EventStatus,
+    OccurrenceStatus,
 )
 
 

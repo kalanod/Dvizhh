@@ -2,12 +2,11 @@
 
 import asyncio
 import json
+from pydantic import BaseModel, ValidationError
 from typing import Literal
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 from uuid import UUID
-
-from pydantic import BaseModel, ValidationError
 
 from dvizh_backend.api.schemas.account import ChangePasswordCommand
 from dvizh_backend.services.account_context import AccountRequestContext

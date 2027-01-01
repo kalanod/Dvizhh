@@ -1,10 +1,9 @@
 """Create the initial system administrator without resetting existing credentials."""
 
-from uuid import UUID
-
 import sqlalchemy as sa
 from pwdlib import PasswordHash
 from sqlalchemy.dialects.postgresql import insert
+from uuid import UUID
 
 from alembic import op
 

@@ -1,16 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import {useEffect, useRef, useState} from "react";
 import {
-    ApiError, deleteGalleryPhoto, errorText, getGallery, getMediaConfig, uploadGalleryPhoto,
+    ApiError,
+    deleteGalleryPhoto,
+    errorText,
     type GalleryPhoto,
+    getGallery,
+    getMediaConfig,
+    uploadGalleryPhoto,
 } from "../../../api";
-import { useAsync } from "../../../hooks";
-import { validateCoverFile } from "../../../utils/media";
-import { Button, FileButton, ImageViewer, Loader, Notice } from "../../ui";
+import {useAsync} from "../../../hooks";
+import {validateCoverFile} from "../../../utils/media";
+import {Button, FileButton, ImageViewer, Loader, Notice} from "../../ui";
 
 const pageSize = 24;
 const denied = (error: unknown) => error instanceof ApiError && [401, 403].includes(error.status);
 
-function Photo({ photo, number, disabled, onDelete }: {
+function Photo({photo, number, disabled, onDelete}: {
     photo: GalleryPhoto;
     number: number;
     disabled: boolean;
@@ -24,15 +29,15 @@ function Photo({ photo, number, disabled, onDelete }: {
                 {failed
                     ? <span className="text-body text-textsecondary">Фото недоступно</span>
                     : <img className="h-full w-full object-cover" loading="lazy" src={photo.content_url}
-                        alt={title} onError={() => setFailed(true)} />}
+                           alt={title} onError={() => setFailed(true)}/>}
             </ImageViewer>
             {photo.can_delete && (
                 <button type="button" disabled={disabled} onClick={onDelete}
-                    className="absolute top-1 right-1 flex size-10 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 disabled:opacity-50"
-                    aria-label={`Удалить фото ${number}`} title="Удалить фото">
+                        className="absolute top-1 right-1 flex size-10 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 disabled:opacity-50"
+                        aria-label={`Удалить фото ${number}`} title="Удалить фото">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
                     </svg>
                 </button>
             )}
@@ -40,13 +45,13 @@ function Photo({ photo, number, disabled, onDelete }: {
     );
 }
 
-export function EventGallery({ eventId }: { eventId: string }) {
+export function EventGallery({eventId}: { eventId: string }) {
     const [offset, setOffset] = useState(0);
     const [progress, setProgress] = useState("");
     const [error, setError] = useState("");
     const operation = useRef<AbortController | null>(null);
     const gallery = useAsync((signal) => getGallery(eventId, offset, pageSize, signal), `${eventId}:${offset}`);
-    const { data, reload } = gallery;
+    const {data, reload} = gallery;
 
     useEffect(() => {
         const refresh = () => {
@@ -113,7 +118,8 @@ export function EventGallery({ eventId }: { eventId: string }) {
 
     const busy = Boolean(progress);
     return (
-        <section aria-label="Галерея события" className="flex w-full flex-col gap-4 rounded-lg bg-cards-surface p-4 sm:p-8">
+        <section aria-label="Галерея события"
+                 className="flex w-full flex-col gap-4 rounded-lg bg-cards-surface p-4 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 className="text-h2 text-textprimary">Галерея</h2>
@@ -121,7 +127,7 @@ export function EventGallery({ eventId }: { eventId: string }) {
                 </div>
                 {data?.can_upload && <FileButton multiple onFile={upload} disabled={busy}>Добавить фото</FileButton>}
             </div>
-            {gallery.loading && <Loader text="Загрузка галереи…" />}
+            {gallery.loading && <Loader text="Загрузка галереи…"/>}
             {gallery.error != null && <>
                 <Notice tone="error">{errorText(gallery.error)}</Notice>
                 <Button onClick={reload}>Повторить</Button>
@@ -131,13 +137,16 @@ export function EventGallery({ eventId }: { eventId: string }) {
             {data && (data.items.length > 0
                 ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                     {data.items.map((photo, index) => <Photo key={photo.id} photo={photo}
-                        number={offset + index + 1} disabled={busy} onDelete={() => remove(photo.id)} />)}
+                                                             number={offset + index + 1} disabled={busy}
+                                                             onDelete={() => remove(photo.id)}/>)}
                 </div>
-                : <p className="text-body text-textprimary">{offset ? "На этой странице больше нет фото." : "Пока нет фотографий."}</p>)}
+                :
+                <p className="text-body text-textprimary">{offset ? "На этой странице больше нет фото." : "Пока нет фотографий."}</p>)}
             {data && (offset > 0 || data.has_more) && (
                 <div className="flex flex-wrap justify-between gap-2">
                     <Button disabled={busy || !offset} onClick={() => setOffset(offset - pageSize)}>Назад</Button>
-                    <Button disabled={busy || !data.has_more} onClick={() => setOffset(offset + pageSize)}>Далее</Button>
+                    <Button disabled={busy || !data.has_more}
+                            onClick={() => setOffset(offset + pageSize)}>Далее</Button>
                 </div>
             )}
         </section>

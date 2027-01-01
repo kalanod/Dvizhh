@@ -1,22 +1,20 @@
 """HTTP tests require dedicated PostgreSQL and SeaweedFS test instances."""
 
 import asyncio
+import httpx
 import os
+import pytest
+from PIL import Image
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
-from uuid import UUID, uuid4
-
-import httpx
-import pytest
-from api_identities import acting_as, fake_account
-from api_identities import test_actor as fake_actor
-from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
-from test_personal_scenarios import user as user
+from uuid import UUID, uuid4
 
+from api_identities import acting_as, fake_account
+from api_identities import test_actor as fake_actor
 from dvizh_backend.api.dependencies import (
     get_database_service,
     get_discovery_viewer,
@@ -35,6 +33,7 @@ from dvizh_backend.database.models.enums import EventManagerRole, FriendshipStat
 from dvizh_backend.main import app
 from dvizh_backend.services.media_errors import StorageUnavailableError
 from dvizh_backend.storage import MediaStorage
+from test_personal_scenarios import user as user
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 TEST_S3_ENDPOINT = os.getenv("TEST_S3_ENDPOINT")
@@ -72,7 +71,7 @@ async def client() -> AsyncIterator[tuple[httpx.AsyncClient, DatabaseService, Me
     app.dependency_overrides[get_settings] = lambda: settings
     try:
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as http:
             yield http, database, storage
     finally:
@@ -129,16 +128,16 @@ def test_real_upload_avatar_cover_and_draft_media_privacy() -> None:
             with Image.open(BytesIO(downloaded.content)) as image:
                 assert image.format == "WEBP" and image.size == (24, 24)
             assert (
-                storage.client.stat_object("media-test", f"images/{owner}/{asset['id']}.webp").size
-                == asset["size_bytes"]
+                    storage.client.stat_object("media-test", f"images/{owner}/{asset['id']}.webp").size
+                    == asset["size_bytes"]
             )
             assert (
-                await http.put(
-                    f"/api/users/{stranger}/avatar",
-                    headers=acting_as(stranger),
-                    json={"media_id": asset["id"]},
-                )
-            ).status_code == 403
+                       await http.put(
+                           f"/api/users/{stranger}/avatar",
+                           headers=acting_as(stranger),
+                           json={"media_id": asset["id"]},
+                       )
+                   ).status_code == 403
             avatar = await http.put(
                 f"/api/users/{owner}/avatar",
                 headers=acting_as(owner),
@@ -147,10 +146,10 @@ def test_real_upload_avatar_cover_and_draft_media_privacy() -> None:
             assert avatar.status_code == 200 and avatar.json()["avatar_url"] == content_url
             assert (await http.get(content_url)).status_code == 200
             assert (
-                await http.put(
-                    f"/api/users/{owner}/avatar", headers=acting_as(owner), json={"media_id": None}
-                )
-            ).status_code == 200
+                       await http.put(
+                           f"/api/users/{owner}/avatar", headers=acting_as(owner), json={"media_id": None}
+                       )
+                   ).status_code == 200
             card = await event(http, owner, draft=True)
             cover = await http.put(
                 f"/api/events/{card['id']}/cover?actor_id={owner}",
@@ -160,23 +159,23 @@ def test_real_upload_avatar_cover_and_draft_media_privacy() -> None:
             assert cover.status_code == 200 and cover.json()["cover_media_id"] == asset["id"]
             assert (await http.get(content_url)).status_code == 403
             assert (
-                await http.get(f"{content_url}?viewer_id={stranger}", headers=acting_as(stranger))
-            ).status_code == 403
+                       await http.get(f"{content_url}?viewer_id={stranger}", headers=acting_as(stranger))
+                   ).status_code == 403
             assert (
-                await http.post(
-                    f"/api/events/{card['id']}/publish",
-                    headers=acting_as(owner),
-                    json={"actor_id": owner},
-                )
-            ).status_code == 200
+                       await http.post(
+                           f"/api/events/{card['id']}/publish",
+                           headers=acting_as(owner),
+                           json={"actor_id": owner},
+                       )
+                   ).status_code == 200
             assert (await http.get(content_url)).status_code == 200
             assert (
-                await http.put(
-                    f"/api/events/{card['id']}/cover?actor_id={owner}",
-                    headers=acting_as(owner),
-                    json={"media_id": None},
-                )
-            ).json()["cover_media_id"] is None
+                       await http.put(
+                           f"/api/events/{card['id']}/cover?actor_id={owner}",
+                           headers=acting_as(owner),
+                           json={"media_id": None},
+                       )
+                   ).json()["cover_media_id"] is None
 
     asyncio.run(scenario())
 
@@ -195,26 +194,26 @@ def test_avatar_replacement_and_removal_propagate_to_profiles_friends_and_partic
                 )
                 assert response.status_code == 200, response.text
             assert (
-                await http.put(
-                    f"/api/users/{owner}/friends/{participant}", headers=acting_as(owner)
-                )
-            ).status_code == 200
+                       await http.put(
+                           f"/api/users/{owner}/friends/{participant}", headers=acting_as(owner)
+                       )
+                   ).status_code == 200
             assert (
-                await http.patch(
-                    f"/api/users/{participant}/friends/{owner}",
-                    headers=acting_as(participant),
-                    json={"accept": True},
-                )
-            ).status_code == 200
+                       await http.patch(
+                           f"/api/users/{participant}/friends/{owner}",
+                           headers=acting_as(participant),
+                           json={"accept": True},
+                       )
+                   ).status_code == 200
             card = await event(http, owner)
             assert card["organizer"]["avatar_url"] == owner_image["content_url"]
             assert (
-                await http.post(
-                    f"/api/events/{card['id']}/participants",
-                    headers=acting_as(participant),
-                    json={"user_id": participant},
-                )
-            ).status_code == 200
+                       await http.post(
+                           f"/api/events/{card['id']}/participants",
+                           headers=acting_as(participant),
+                           json={"user_id": participant},
+                       )
+                   ).status_code == 200
             replacement = await upload(http, participant)
             for asset in (participant_image, replacement, None):
                 response = await http.put(
@@ -245,33 +244,33 @@ def test_upload_validation_stream_limits_and_storage_compensation() -> None:
             owner = await user(http)
             path = f"/api/media?user_id={owner}"
             assert (
-                await http.post(
-                    path,
-                    content=b"not an image",
-                    headers={**acting_as(owner), "Content-Type": "image/png"},
-                )
-            ).status_code == 415
+                       await http.post(
+                           path,
+                           content=b"not an image",
+                           headers={**acting_as(owner), "Content-Type": "image/png"},
+                       )
+                   ).status_code == 415
             assert (
-                await http.post(path, headers=acting_as(owner), content=png((400, 400)))
-            ).status_code == 413
+                       await http.post(path, headers=acting_as(owner), content=png((400, 400)))
+                   ).status_code == 413
             assert (
-                await http.post(
-                    path, content=png(), headers={**acting_as(owner), "Content-Length": "-1"}
-                )
-            ).status_code == 400
+                       await http.post(
+                           path, content=png(), headers={**acting_as(owner), "Content-Length": "-1"}
+                       )
+                   ).status_code == 400
             assert (
-                await http.post(
-                    path, content=png(), headers={**acting_as(owner), "Content-Length": "1048577"}
-                )
-            ).status_code == 413
+                       await http.post(
+                           path, content=png(), headers={**acting_as(owner), "Content-Length": "1048577"}
+                       )
+                   ).status_code == 413
 
             async def too_large() -> AsyncIterator[bytes]:
                 yield b"x" * 524288
                 yield b"x" * 524289
 
             assert (
-                await http.post(path, headers=acting_as(owner), content=too_large())
-            ).status_code == 413
+                       await http.post(path, headers=acting_as(owner), content=too_large())
+                   ).status_code == 413
             original_put = storage.put
 
             async def put_then_fail(bucket: str, key: str, data: bytes) -> None:
@@ -280,17 +279,17 @@ def test_upload_validation_stream_limits_and_storage_compensation() -> None:
 
             storage.put = put_then_fail
             assert (
-                await http.post(path, headers=acting_as(owner), content=png())
-            ).status_code == 503
+                       await http.post(path, headers=acting_as(owner), content=png())
+                   ).status_code == 503
             assert list(storage.client.list_objects("media-test", prefix=f"images/{owner}/")) == []
             async with database.session() as session:
                 assert (
-                    await session.scalar(
-                        select(func.count())
-                        .select_from(MediaAsset)
-                        .where(MediaAsset.uploaded_by_user_id == UUID(owner))
-                    )
-                    == 0
+                        await session.scalar(
+                            select(func.count())
+                            .select_from(MediaAsset)
+                            .where(MediaAsset.uploaded_by_user_id == UUID(owner))
+                        )
+                        == 0
                 )
 
     asyncio.run(scenario())
@@ -305,54 +304,54 @@ def test_draft_publish_update_cancel_and_transactional_notifications() -> None:
             assert card["status"] == "DRAFT" and card["published_at"] is None
             assert (await http.get(f"/api/events/{event_id}")).status_code == 403
             assert (
-                await http.get(
-                    f"/api/events/{event_id}?viewer_id={owner}", headers=acting_as(owner)
-                )
-            ).status_code == 200
+                       await http.get(
+                           f"/api/events/{event_id}?viewer_id={owner}", headers=acting_as(owner)
+                       )
+                   ).status_code == 200
             assert (
-                await http.get(
-                    f"/api/events/{event_id}?viewer_id={stranger}", headers=acting_as(stranger)
-                )
-            ).status_code == 403
+                       await http.get(
+                           f"/api/events/{event_id}?viewer_id={stranger}", headers=acting_as(stranger)
+                       )
+                   ).status_code == 403
             assert (
-                len((await http.get(f"/api/users/{owner}/drafts", headers=acting_as(owner))).json())
-                == 1
+                    len((await http.get(f"/api/users/{owner}/drafts", headers=acting_as(owner))).json())
+                    == 1
             )
             assert event_id not in {
                 item["id"] for item in (await http.get("/api/events?limit=100")).json()
             }
             assert (
-                await http.post(
-                    f"/api/events/{event_id}/participants",
-                    headers=acting_as(participant),
-                    json={"user_id": participant},
-                )
-            ).status_code == 409
+                       await http.post(
+                           f"/api/events/{event_id}/participants",
+                           headers=acting_as(participant),
+                           json={"user_id": participant},
+                       )
+                   ).status_code == 409
             assert (
-                await http.post(
-                    f"/api/events/{event_id}/publish",
-                    headers=acting_as(stranger),
-                    json={"actor_id": stranger},
-                )
-            ).status_code == 403
+                       await http.post(
+                           f"/api/events/{event_id}/publish",
+                           headers=acting_as(stranger),
+                           json={"actor_id": stranger},
+                       )
+                   ).status_code == 403
             for _ in range(2):
                 assert (
-                    await http.post(
-                        f"/api/events/{event_id}/publish",
-                        headers=acting_as(owner),
-                        json={"actor_id": owner},
-                    )
-                ).json()["status"] == "PUBLISHED"
+                           await http.post(
+                               f"/api/events/{event_id}/publish",
+                               headers=acting_as(owner),
+                               json={"actor_id": owner},
+                           )
+                       ).json()["status"] == "PUBLISHED"
             assert (
-                await http.get(f"/api/users/{owner}/drafts", headers=acting_as(owner))
-            ).json() == []
+                       await http.get(f"/api/users/{owner}/drafts", headers=acting_as(owner))
+                   ).json() == []
             assert (
-                await http.post(
-                    f"/api/events/{event_id}/participants",
-                    headers=acting_as(participant),
-                    json={"user_id": participant},
-                )
-            ).status_code == 200
+                       await http.post(
+                           f"/api/events/{event_id}/participants",
+                           headers=acting_as(participant),
+                           json={"user_id": participant},
+                       )
+                   ).status_code == 200
             async with database.session() as session:
                 session.add_all(
                     [
@@ -378,12 +377,12 @@ def test_draft_publish_update_cancel_and_transactional_notifications() -> None:
             updated["tag_ids"] = [tag["id"] for tag in card["tags"]]
             updated["title"] = "Changed title"
             assert (
-                await http.put(
-                    f"/api/events/{event_id}?actor_id={stranger}",
-                    headers=acting_as(stranger),
-                    json=updated,
-                )
-            ).status_code == 403
+                       await http.put(
+                           f"/api/events/{event_id}?actor_id={stranger}",
+                           headers=acting_as(stranger),
+                           json=updated,
+                       )
+                   ).status_code == 403
             for _ in range(2):
                 response = await http.put(
                     f"/api/events/{event_id}?actor_id={owner}",
@@ -399,37 +398,37 @@ def test_draft_publish_update_cancel_and_transactional_notifications() -> None:
             assert len(notices) == 1 and notices[0]["kind"] == "EVENT_UPDATED"
             assert notices[0]["payload"]["changed_fields"] == ["title"]
             assert (
-                len(
-                    (
-                        await http.get(
-                            f"/api/users/{follower}/notifications", headers=acting_as(follower)
-                        )
-                    ).json()
-                )
-                == 1
+                    len(
+                        (
+                            await http.get(
+                                f"/api/users/{follower}/notifications", headers=acting_as(follower)
+                            )
+                        ).json()
+                    )
+                    == 1
             )
             assert (
-                await http.get(f"/api/users/{owner}/notifications", headers=acting_as(owner))
-            ).json() == []
+                       await http.get(f"/api/users/{owner}/notifications", headers=acting_as(owner))
+                   ).json() == []
             assert (
-                await http.put(
-                    f"/api/users/{stranger}/notifications/{notices[0]['id']}/read",
-                    headers=acting_as(stranger),
-                )
-            ).status_code == 403
+                       await http.put(
+                           f"/api/users/{stranger}/notifications/{notices[0]['id']}/read",
+                           headers=acting_as(stranger),
+                       )
+                   ).status_code == 403
             for _ in range(2):
                 assert (
-                    await http.put(
-                        f"/api/users/{participant}/notifications/{notices[0]['id']}/read",
-                        headers=acting_as(participant),
-                    )
-                ).json()["read_at"] is not None
+                           await http.put(
+                               f"/api/users/{participant}/notifications/{notices[0]['id']}/read",
+                               headers=acting_as(participant),
+                           )
+                       ).json()["read_at"] is not None
             assert (
-                await http.get(
-                    f"/api/users/{participant}/notifications?unread_only=true",
-                    headers=acting_as(participant),
-                )
-            ).json() == []
+                       await http.get(
+                           f"/api/users/{participant}/notifications?unread_only=true",
+                           headers=acting_as(participant),
+                       )
+                   ).json() == []
             for _ in range(2):
                 response = await http.post(
                     f"/api/events/{event_id}/cancel",
@@ -438,33 +437,33 @@ def test_draft_publish_update_cancel_and_transactional_notifications() -> None:
                 )
                 assert response.status_code == 200, response.text
             assert (
-                await http.get(f"/api/users/{participant}/calendar", headers=acting_as(participant))
-            ).json() == []
+                       await http.get(f"/api/users/{participant}/calendar", headers=acting_as(participant))
+                   ).json() == []
             assert (
-                await http.post(
-                    f"/api/events/{event_id}/participants",
-                    headers=acting_as(stranger),
-                    json={"user_id": stranger},
-                )
-            ).status_code == 409
+                       await http.post(
+                           f"/api/events/{event_id}/participants",
+                           headers=acting_as(stranger),
+                           json={"user_id": stranger},
+                       )
+                   ).status_code == 409
             assert (
-                len(
-                    (
-                        await http.get(
-                            f"/api/users/{participant}/notifications",
-                            headers=acting_as(participant),
-                        )
-                    ).json()
-                )
-                == 2
+                    len(
+                        (
+                            await http.get(
+                                f"/api/users/{participant}/notifications",
+                                headers=acting_as(participant),
+                            )
+                        ).json()
+                    )
+                    == 2
             )
             assert (
-                await http.post(
-                    f"/api/events/{event_id}/publish",
-                    headers=acting_as(owner),
-                    json={"actor_id": owner},
-                )
-            ).status_code == 409
+                       await http.post(
+                           f"/api/events/{event_id}/publish",
+                           headers=acting_as(owner),
+                           json={"actor_id": owner},
+                       )
+                   ).status_code == 409
 
     asyncio.run(scenario())
 
@@ -483,39 +482,39 @@ def test_manager_draft_access_cover_and_cancel_permissions() -> None:
                     )
                 )
             assert (
-                await http.get(
-                    f"/api/events/{card['id']}?viewer_id={manager}", headers=acting_as(manager)
-                )
-            ).status_code == 200
+                       await http.get(
+                           f"/api/events/{card['id']}?viewer_id={manager}", headers=acting_as(manager)
+                       )
+                   ).status_code == 200
             asset = await upload(http, manager)
             assert (
-                await http.put(
-                    f"/api/events/{card['id']}/cover?actor_id={manager}",
-                    headers=acting_as(manager),
-                    json={"media_id": asset["id"]},
-                )
-            ).status_code == 200
+                       await http.put(
+                           f"/api/events/{card['id']}/cover?actor_id={manager}",
+                           headers=acting_as(manager),
+                           json={"media_id": asset["id"]},
+                       )
+                   ).status_code == 200
             assert (
-                await http.post(
-                    f"/api/events/{card['id']}/cancel",
-                    headers=acting_as(stranger),
-                    json={"actor_id": stranger},
-                )
-            ).status_code == 403
+                       await http.post(
+                           f"/api/events/{card['id']}/cancel",
+                           headers=acting_as(stranger),
+                           json={"actor_id": stranger},
+                       )
+                   ).status_code == 403
             assert (
-                await http.post(
-                    f"/api/events/{card['id']}/cancel",
-                    headers=acting_as(manager),
-                    json={"actor_id": manager},
-                )
-            ).json()["status"] == "CANCELLED"
+                       await http.post(
+                           f"/api/events/{card['id']}/cancel",
+                           headers=acting_as(manager),
+                           json={"actor_id": manager},
+                       )
+                   ).json()["status"] == "CANCELLED"
             assert (
-                await http.put(
-                    f"/api/events/{card['id']}/cover?actor_id={manager}",
-                    headers=acting_as(manager),
-                    json={"media_id": None},
-                )
-            ).status_code == 409
+                       await http.put(
+                           f"/api/events/{card['id']}/cover?actor_id={manager}",
+                           headers=acting_as(manager),
+                           json={"media_id": None},
+                       )
+                   ).status_code == 409
 
     asyncio.run(scenario())
 
@@ -532,12 +531,12 @@ def test_friends_and_unlisted_event_and_cover_access() -> None:
             )
             card = response.json()
             assert (
-                await http.put(
-                    f"/api/events/{card['id']}/cover?actor_id={owner}",
-                    headers=acting_as(owner),
-                    json={"media_id": asset["id"]},
-                )
-            ).status_code == 200
+                       await http.put(
+                           f"/api/events/{card['id']}/cover?actor_id={owner}",
+                           headers=acting_as(owner),
+                           json={"media_id": asset["id"]},
+                       )
+                   ).status_code == 200
             async with database.session() as session:
                 low, high = sorted([UUID(owner), UUID(friend)], key=lambda value: value.int)
                 session.add(
@@ -549,15 +548,15 @@ def test_friends_and_unlisted_event_and_cover_access() -> None:
                     )
                 )
             assert (
-                await http.get(
-                    f"{asset['content_url']}?viewer_id={friend}", headers=acting_as(friend)
-                )
-            ).status_code == 200
+                       await http.get(
+                           f"{asset['content_url']}?viewer_id={friend}", headers=acting_as(friend)
+                       )
+                   ).status_code == 200
             assert (
-                await http.get(
-                    f"{asset['content_url']}?viewer_id={stranger}", headers=acting_as(stranger)
-                )
-            ).status_code == 403
+                       await http.get(
+                           f"{asset['content_url']}?viewer_id={stranger}", headers=acting_as(stranger)
+                       )
+                   ).status_code == 403
             friends_event = f"/api/events/{card['id']}"
             assert (await http.get(friends_event, headers=acting_as(friend))).status_code == 200
             assert (await http.get(friends_event, headers=acting_as(stranger))).status_code == 403
@@ -572,12 +571,12 @@ def test_friends_and_unlisted_event_and_cover_access() -> None:
             unlisted_event = f"/api/events/{card['id']}"
             assert (await http.get(unlisted_event)).status_code == 200
             assert (
-                await http.put(
-                    unlisted_event + f"/cover?actor_id={owner}",
-                    headers=acting_as(owner),
-                    json={"media_id": unlisted_asset["id"]},
-                )
-            ).status_code == 200
+                       await http.put(
+                           unlisted_event + f"/cover?actor_id={owner}",
+                           headers=acting_as(owner),
+                           json={"media_id": unlisted_asset["id"]},
+                       )
+                   ).status_code == 200
             assert (await http.get(unlisted_asset["content_url"])).status_code == 200
 
     asyncio.run(scenario())

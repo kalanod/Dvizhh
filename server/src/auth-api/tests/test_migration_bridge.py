@@ -3,14 +3,13 @@
 import asyncio
 import importlib.util
 import os
-from pathlib import Path
-from uuid import uuid4
-
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from pathlib import Path
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import make_url
+from uuid import uuid4
 
 from dvizh_auth.database import Database
 from dvizh_auth.models import ADMIN_ROLE_ID, USER_ROLE_ID
@@ -91,17 +90,17 @@ def test_role_bridge_preserves_accounts_and_administrator_privileges(source: str
                 assert rows[user_id].password_hash == "unchanged-user-hash"
                 bridge.downgrade()
                 assert (
-                    connection.scalar(
-                        text("SELECT is_admin FROM accounts WHERE id = :id"), {"id": admin_id}
-                    )
-                    is True
+                        connection.scalar(
+                            text("SELECT is_admin FROM accounts WHERE id = :id"), {"id": admin_id}
+                        )
+                        is True
                 )
                 bridge.upgrade()
                 assert (
-                    connection.scalar(
-                        text("SELECT role_id FROM accounts WHERE id = :id"), {"id": admin_id}
-                    )
-                    == ADMIN_ROLE_ID
+                        connection.scalar(
+                            text("SELECT role_id FROM accounts WHERE id = :id"), {"id": admin_id}
+                        )
+                        == ADMIN_ROLE_ID
                 )
 
         try:

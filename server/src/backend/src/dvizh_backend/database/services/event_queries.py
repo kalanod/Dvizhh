@@ -2,17 +2,20 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Literal
-from uuid import UUID
-
 from sqlalchemy import Date, Select, and_, case, cast, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import ColumnElement
+from typing import Literal
+from uuid import UUID
 
 from dvizh_backend.api.schemas.event import EventPersonalStateDTO, EventSort, PersonalEventSort
 from dvizh_backend.api.schemas.tag import CategoryDTO, EventTagDTO
 from dvizh_backend.domain.transitions import OCCUPIED, member_actions, member_state
-
+from .access import event_audience
+from .event_read_scope import private_events_hidden
+from .event_sorting import SORTINGS, SortContext
+from .exceptions import InvalidTagSelectionError
+from .tags import TagRepository
 from ..models import (
     Event,
     EventDismissal,
@@ -43,11 +46,6 @@ from ..models.enums import (
     ParticipationStatus,
     ProfileStatus,
 )
-from .access import event_audience
-from .event_read_scope import private_events_hidden
-from .event_sorting import SORTINGS, SortContext
-from .exceptions import InvalidTagSelectionError
-from .tags import TagRepository
 
 # Количество участников проведения со статусом «иду».
 going_count = (

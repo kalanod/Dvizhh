@@ -1,13 +1,12 @@
 import asyncio
 import json
-from io import BytesIO
-from urllib.error import HTTPError, URLError
-from uuid import uuid4
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from io import BytesIO
 from pydantic import ValidationError
+from urllib.error import HTTPError, URLError
+from uuid import uuid4
 
 from dvizh_backend.api.dependencies import get_timezone_service
 from dvizh_backend.api.routers.maps import router
@@ -45,8 +44,8 @@ def test_compatibility_endpoint_and_unverified_profile_rejection():
         assert result.headers["cache-control"] == "no-store"
         assert result.json()["timezone"] == "Asia/Tokyo"
         assert (
-            http.post("/api/maps/timezone", json={**body, "user_id": str(uuid4())}).status_code
-            == 401
+                http.post("/api/maps/timezone", json={**body, "user_id": str(uuid4())}).status_code
+                == 401
         )
 
 

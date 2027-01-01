@@ -1,11 +1,10 @@
 import asyncio
+import jwt
+import pytest
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
-
-import jwt
-import pytest
 
 from dvizh_auth.config import Settings
 from dvizh_auth.services.session_service import InvalidSessionError, SessionService
@@ -32,7 +31,7 @@ def claims(settings: Settings) -> dict:
 
 
 def test_issue_and_verify_use_configured_identity_signature_and_lifetime(
-    settings: Settings,
+        settings: Settings,
 ) -> None:
     account_id = uuid4()
     service = SessionService(settings)
@@ -112,4 +111,5 @@ def test_current_account_requires_live_account(settings):
         with pytest.raises(InvalidSessionError):
             await service.current_account("invalid-token", accounts)
         accounts.get.assert_not_awaited()
+
     asyncio.run(scenario())

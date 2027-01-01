@@ -11,17 +11,16 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, ClassVar, Literal
-from uuid import UUID
-
 from sqlalchemy import Float, String, case, cast, false, func, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
+from typing import Any, ClassVar, Literal
+from uuid import UUID
 
 from dvizh_backend.api.schemas.event import EventSort
 from dvizh_backend.database.geo import GeographyPoint
 from dvizh_backend.domain.transitions import OCCUPIED
-
+from .exceptions import EventSortError
 from ..models import (
     Event,
     EventDismissal,
@@ -33,7 +32,6 @@ from ..models import (
     Location,
 )
 from ..models.enums import InteractionType
-from .exceptions import EventSortError
 
 
 @dataclass(frozen=True)

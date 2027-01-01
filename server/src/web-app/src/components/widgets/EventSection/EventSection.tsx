@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { errorText } from "../../../api";
-import type { EventDiscoveryController } from "../../../hooks/useEventDiscovery";
-import { Button, Input, Notice, Tag } from "../../ui";
-import { CalendarPreview } from "../CalendarPreview";
-import { EventList } from "../EventList";
-import { RightPanel } from "../Filters";
-import { SortMenu } from "../SortMenu";
-import { discoveryEmptyText } from "../../../utils/discovery";
+import {useState} from "react";
+import {errorText} from "../../../api";
+import type {EventDiscoveryController} from "../../../hooks/useEventDiscovery";
+import {Button, Input, Notice, Tag} from "../../ui";
+import {CalendarPreview} from "../CalendarPreview";
+import {EventList} from "../EventList";
+import {RightPanel} from "../Filters";
+import {SortMenu} from "../SortMenu";
+import {discoveryEmptyText} from "../../../utils/discovery";
 
 interface EventSectionProps {
     title: string;
@@ -14,12 +14,12 @@ interface EventSectionProps {
 }
 
 /** Лента событий: поиск, список и панель фильтров (BookSection шаблона). */
-export const EventSection = ({ title, discovery }: EventSectionProps) => {
-    const { userId, filters, setFilters, clearFilters, activeCount, events, error, loading } = discovery;
+export const EventSection = ({title, discovery}: EventSectionProps) => {
+    const {userId, filters, setFilters, clearFilters, activeCount, events, error, loading} = discovery;
     const [searchValue, setSearchValue] = useState(filters.q);
     const applyFilters = (patch: Parameters<typeof setFilters>[0]) => setFilters(patch);
 
-    const handleSearch = () => applyFilters({ q: searchValue.trim() });
+    const handleSearch = () => applyFilters({q: searchValue.trim()});
 
     const [searchQuery, setSearchQuery] = useState(filters.q);
     // Переход по хештегу и история браузера обновляют URL без размонтирования ленты.
@@ -79,23 +79,26 @@ export const EventSection = ({ title, discovery }: EventSectionProps) => {
                 />
             </div>
             <SortMenu value={discovery.sort} onChange={(value) => void discovery.setSort(value)}
-                distanceLabel={discovery.viewport ? "Ближе к центру карты" : "Рядом со мной"} />
+                      distanceLabel={discovery.viewport ? "Ближе к центру карты" : "Рядом со мной"}/>
         </>
     );
 
     return (
         <section className="flex w-full flex-col gap-[10px] lg:flex-row lg:items-start">
             <div className="flex min-w-0 flex-1 flex-col gap-[10px]">
-                {discovery.selected && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-cards-surface p-3" role="status">
-                    <span className="text-body text-textprimary">Выбрана группа: {discovery.total} мероприятий</span>
-                    <Button onClick={discovery.clearSelection}>Сбросить выбор группы</Button>
-                </div>}
+                {discovery.selected &&
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-cards-surface p-3"
+                         role="status">
+                        <span
+                            className="text-body text-textprimary">Выбрана группа: {discovery.total} мероприятий</span>
+                        <Button onClick={discovery.clearSelection}>Сбросить выбор группы</Button>
+                    </div>}
                 {discovery.notice && <p role="status" className="text-small text-textsecondary">{discovery.notice}</p>}
                 {activeChips.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 rounded-lg bg-cards-surface px-4 py-3">
                         <span className="text-small font-medium text-textsecondary">Активные фильтры:</span>
                         {activeChips.map((chip) => (
-                            <Tag key={chip} label={chip} variant="muted" />
+                            <Tag key={chip} label={chip} variant="muted"/>
                         ))}
                         <button
                             onClick={handleClearAllFilters}
@@ -118,7 +121,7 @@ export const EventSection = ({ title, discovery }: EventSectionProps) => {
                         !discovery.mapCollapsed && discovery.viewport !== null,
                         Boolean(discovery.selected), activeChips.length > 0,
                     )}
-                    onTagClick={(tagId) => applyFilters({ tagId })}
+                    onTagClick={(tagId) => applyFilters({tagId})}
                     collapseDismissed
                     onPersonalChange={discovery.onPersonalChange}
                     footer={
@@ -145,7 +148,7 @@ export const EventSection = ({ title, discovery }: EventSectionProps) => {
                 {/* На телефоне и планшете превью календаря скрыто: оно отодвигало бы ленту, а календарь есть в меню. */}
                 {userId && (
                     <div className="hidden lg:block">
-                        <CalendarPreview userId={userId} />
+                        <CalendarPreview userId={userId}/>
                     </div>
                 )}
             </RightPanel>

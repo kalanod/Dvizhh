@@ -1,10 +1,9 @@
 """One read contract for the geographical map and feed."""
 
 from datetime import date, datetime
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Literal
 from uuid import UUID
-
-from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .event import EventDTO, EventSort
 from .tag import Color

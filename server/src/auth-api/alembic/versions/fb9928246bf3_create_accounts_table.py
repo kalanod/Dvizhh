@@ -1,15 +1,14 @@
 """create accounts table
 
 Revision ID: fb9928246bf3
-Revises: 
+Revises:
 Create Date: 2026-11-06 18:24:55.032906
 
 """
+import sqlalchemy as sa
 from typing import Sequence, Union
 
 from alembic import op
-import sqlalchemy as sa
-
 
 # revision identifiers, used by Alembic.
 revision: str = 'fb9928246bf3'

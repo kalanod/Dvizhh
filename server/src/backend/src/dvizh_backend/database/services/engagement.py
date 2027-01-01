@@ -1,13 +1,17 @@
 from datetime import UTC, datetime
-from typing import Any
-from uuid import UUID, uuid4
-
 from sqlalchemy import delete, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
+from uuid import UUID, uuid4
 
 from dvizh_backend.domain.transitions import INVITATION
-
+from .access import can_manage_event, can_view_event_details, event_audience
+from .exceptions import (
+    EntityNotFoundError,
+    InvalidStateTransitionError,
+    PermissionDeniedError,
+)
 from ..models import (
     Event,
     EventDismissal,
@@ -24,12 +28,6 @@ from ..models.enums import (
     InvitationStatus,
     OccurrenceStatus,
     ParticipationStatus,
-)
-from .access import can_manage_event, can_view_event_details, event_audience
-from .exceptions import (
-    EntityNotFoundError,
-    InvalidStateTransitionError,
-    PermissionDeniedError,
 )
 
 

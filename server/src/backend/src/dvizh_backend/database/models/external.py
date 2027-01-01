@@ -1,7 +1,4 @@
 from datetime import datetime
-from typing import Any
-from uuid import UUID
-
 from sqlalchemy import (
     Boolean,
     DateTime,
@@ -16,9 +13,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
+from typing import Any
+from uuid import UUID
 
-from ..base import Base
 from .common import TimestampMixin
+from ..base import Base
 
 
 class ExternalSource(Base, TimestampMixin):

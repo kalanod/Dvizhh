@@ -1,13 +1,11 @@
-from uuid import UUID
-
 from sqlalchemy import Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from dvizh_backend.domain.transitions import OCCUPIED
-
+from .event_queries import EventQueryService
 from ..models import Event, EventOccurrence, EventParticipation, Friendship, Profile
 from ..models.enums import FriendshipStatus, ProfileStatus
-from .event_queries import EventQueryService
 
 
 class FriendshipService:

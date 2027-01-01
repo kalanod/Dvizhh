@@ -2,10 +2,10 @@ import io
 import os
 import sys
 from contextlib import redirect_stderr, redirect_stdout
+from sqlalchemy import URL
 from tempfile import NamedTemporaryFile
 
 from artifacts import load_credentials
-from sqlalchemy import URL
 
 
 def main() -> None:
@@ -33,7 +33,7 @@ def main() -> None:
 
         if authentication_enabled:
             with NamedTemporaryFile(
-                mode="w", prefix="mlflow-auth-", suffix=".ini", encoding="utf-8", delete=False
+                    mode="w", prefix="mlflow-auth-", suffix=".ini", encoding="utf-8", delete=False
             ) as config:
                 config.write(
                     "[mlflow]\n"

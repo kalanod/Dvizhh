@@ -1,10 +1,9 @@
 import asyncio
+import pytest
 import traceback
 from contextlib import asynccontextmanager
-from types import SimpleNamespace
-
-import pytest
 from redis.exceptions import ConnectionError
+from types import SimpleNamespace
 
 from dvizh_recommendation.config import Settings
 from dvizh_recommendation.main import running_server
@@ -14,9 +13,9 @@ REDIS_URL = "redis://:redis-secret@redis.invalid/0"
 
 @pytest.mark.parametrize("unresponsive", [False, True])
 def test_failed_redis_startup_closes_connections_without_leaking_credentials(
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    unresponsive: bool,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        unresponsive: bool,
 ) -> None:
     closed = []
 

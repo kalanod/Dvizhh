@@ -1,10 +1,9 @@
 from collections.abc import AsyncIterator
-from typing import Annotated
-from urllib.parse import urlsplit
-
 from fastapi import Depends, HTTPException, Request, Security
 from fastapi.security import APIKeyCookie, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Annotated
+from urllib.parse import urlsplit
 
 from dvizh_auth.config import get_settings
 from dvizh_auth.database import Database
@@ -23,7 +22,7 @@ def get_database(request: Request) -> Database:
 
 
 async def get_session(
-    database: Annotated[Database, Depends(get_database)],
+        database: Annotated[Database, Depends(get_database)],
 ) -> AsyncIterator[AsyncSession]:
     async with database.session() as session:
         yield session
@@ -80,11 +79,11 @@ def check_origin(request: Request) -> None:
         except ValueError:
             raise HTTPException(status_code=403, detail="Invalid request origin") from None
         if (
-            parsed.scheme not in {"http", "https"}
-            or parsed.netloc.lower() != request.headers.get("host", "").lower()
-            or parsed.username is not None
-            or parsed.path not in {"", "/"}
-            or parsed.query
-            or parsed.fragment
+                parsed.scheme not in {"http", "https"}
+                or parsed.netloc.lower() != request.headers.get("host", "").lower()
+                or parsed.username is not None
+                or parsed.path not in {"", "/"}
+                or parsed.query
+                or parsed.fragment
         ):
             raise HTTPException(status_code=403, detail="Cross-origin account writes are forbidden")

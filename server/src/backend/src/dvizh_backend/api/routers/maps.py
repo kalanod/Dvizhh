@@ -1,7 +1,6 @@
+from fastapi import APIRouter, Depends, Query, Request, Response
 from typing import Annotated
 from uuid import UUID
-
-from fastapi import APIRouter, Depends, Query, Request, Response
 
 from dvizh_backend.api.dependencies import (
     MapsServiceDep,

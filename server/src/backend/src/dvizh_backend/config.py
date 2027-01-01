@@ -1,10 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
-from secrets import token_urlsafe
-from typing import Literal
-
 from pydantic import Field, HttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from secrets import token_urlsafe
+from typing import Literal
 
 
 class Settings(BaseSettings):

@@ -41,7 +41,7 @@ services:
       s3-init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')" ]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -50,7 +50,7 @@ services:
   app-publisher:
     build: ./app-updates
     logging: *service-logging
-    command: ["uvicorn", "updates.publish:app", "--host", "0.0.0.0", "--port", "8005", "--no-access-log"]
+    command: [ "uvicorn", "updates.publish:app", "--host", "0.0.0.0", "--port", "8005", "--no-access-log" ]
     environment:
       S3_ENDPOINT: ${S3_ENDPOINT:-seaweed:8333}
       S3_SECURE: ${S3_SECURE:-false}
@@ -63,7 +63,7 @@ services:
       - writer-credentials:/credentials:ro
       - updates-publish:/publisher:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8005), timeout=1).close()"]
+      test: [ "CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8005), timeout=1).close()" ]
       interval: 2s
       timeout: 3s
       retries: 10
@@ -81,7 +81,7 @@ services:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8002/health"]
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8002/health" ]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -123,7 +123,7 @@ services:
       auth-api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')" ]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -142,7 +142,7 @@ services:
       database-init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')" ]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -165,7 +165,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-m", "dvizh_recommendation.healthcheck"]
+      test: [ "CMD", "python", "-m", "dvizh_recommendation.healthcheck" ]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -209,7 +209,7 @@ services:
   mlflow:
     volumes:
       - mlflow-credentials:/credentials:ro
-    profiles: [ml]
+    profiles: [ ml ]
     build:
       context: ./mlflow
     environment:
@@ -229,7 +229,7 @@ services:
       s3-init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')" ]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -237,7 +237,7 @@ services:
     restart: unless-stopped
 
   postgres:
-    profiles: [local-db]
+    profiles: [ local-db ]
     build:
       context: ./postgres
     environment:
@@ -247,14 +247,14 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
       interval: 5s
       timeout: 5s
       retries: 10
     restart: unless-stopped
 
   pgvector:
-    profiles: [local-db]
+    profiles: [ local-db ]
     build:
       context: ./pgvector
     environment:
@@ -264,7 +264,7 @@ services:
     volumes:
       - pgvector-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -272,18 +272,18 @@ services:
 
   redis:
     image: redis:8.2.11-alpine
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    command: [ "redis-server", "--appendonly", "yes", "--appendfsync", "everysec" ]
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
       timeout: 3s
       retries: 10
     restart: unless-stopped
 
   seaweed:
-    profiles: [local-s3]
+    profiles: [ local-s3 ]
     build: ./seaweed
     environment:
       SEAWEEDFS_ACCESS_KEY: ${SEAWEEDFS_ACCESS_KEY:?Set SEAWEEDFS_ACCESS_KEY}
@@ -291,7 +291,7 @@ services:
     volumes:
       - seaweed-data:/data
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/status"]
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/status" ]
       interval: 3s
       timeout: 3s
       retries: 20

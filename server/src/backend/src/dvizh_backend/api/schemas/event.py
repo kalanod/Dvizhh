@@ -1,9 +1,5 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal, Self
-from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -13,6 +9,9 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from typing import Any, Literal, Self
+from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dvizh_backend.api.schemas.tag import EventTagDTO
 from dvizh_backend.database.models.enums import (
@@ -237,7 +236,6 @@ class ReviewParticipationDTO(BaseModel):
             data = dict(data)
             data["action"] = ManagerAction.APPROVE if data.pop("accept") else ManagerAction.REJECT
         return data
-
 
 
 class ParticipantDTO(BaseModel):

@@ -1,12 +1,11 @@
+import jwt
 import unittest
 from datetime import UTC, datetime, timedelta
+from fastapi import HTTPException, Response
+from starlette.requests import Request
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
-
-import jwt
-from fastapi import HTTPException, Response
-from starlette.requests import Request
 
 from dvizh_auth.api.routers.auth import current_account, logout, settings
 

@@ -1,12 +1,11 @@
 """HTTP session identity and authorization helpers."""
 
 import asyncio
+from fastapi import Depends, HTTPException, Request, Security
+from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 from typing import Annotated
 from urllib.parse import urlsplit
 from uuid import UUID
-
-from fastapi import Depends, HTTPException, Request, Security
-from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 
 from dvizh_backend.config import Settings, get_settings
 from dvizh_backend.services.account_gateway import (

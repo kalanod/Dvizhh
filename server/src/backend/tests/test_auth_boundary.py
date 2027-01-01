@@ -1,13 +1,12 @@
 """HTTP routes use the session actor even when requests carry another user's UUID."""
 
+import pytest
+from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID
 
-import pytest
 from api_identities import acting_as
 from api_identities import test_actor as fake_actor
-from fastapi.testclient import TestClient
-
 from dvizh_backend.api.dependencies import get_discovery_viewer, get_event_service
 from dvizh_backend.main import app
 

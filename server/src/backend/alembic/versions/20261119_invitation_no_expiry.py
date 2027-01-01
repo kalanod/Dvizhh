@@ -12,10 +12,13 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
-        UPDATE event_invitations
-        SET status = 'EXPIRED', responded_at = COALESCE(responded_at, now())
-        WHERE status = 'PENDING' AND expires_at IS NOT NULL AND expires_at <= now()
-    """)
+               UPDATE event_invitations
+               SET status       = 'EXPIRED',
+                   responded_at = COALESCE(responded_at, now())
+               WHERE status = 'PENDING'
+                 AND expires_at IS NOT NULL
+                 AND expires_at <= now()
+               """)
     op.drop_column("event_invitations", "expires_at")
 
 

@@ -1,13 +1,12 @@
 """Opt-in command-chain test against the disposable password QA auth service."""
 
 import asyncio
+import httpx
 import os
+import pytest
 from unittest.mock import AsyncMock
 from urllib.parse import urlsplit
 from uuid import uuid4
-
-import httpx
-import pytest
 
 from dvizh_backend.api.dependencies import get_user_service
 from dvizh_backend.main import app
@@ -71,4 +70,5 @@ def test_password_command_chain_with_real_auth_and_postgres() -> None:
         finally:
             app.dependency_overrides.clear()
             app.dependency_overrides.update(previous)
+
     asyncio.run(scenario())

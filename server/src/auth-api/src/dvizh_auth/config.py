@@ -1,8 +1,7 @@
 from functools import lru_cache
-from secrets import token_urlsafe
-
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from secrets import token_urlsafe
 
 
 class Settings(BaseSettings):

@@ -1,4 +1,4 @@
-import { ImagePicker, type ImagePickerProps } from "../../ui";
+import {ImagePicker, type ImagePickerProps} from "../../ui";
 
 type EventCoverFieldProps = Pick<ImagePickerProps,
     "value" | "initialUrl" | "viewerId" | "disabled" | "error" | "onChange" | "onError"

@@ -32,7 +32,6 @@ EVENT = Graph({
 })
 OCCURRENCE = Graph({OccurrenceStatus.SCHEDULED: {"cancel": OccurrenceStatus.CANCELLED}})
 
-
 INVITATION = Graph({
     InvitationStatus.PENDING: {
         "accept": InvitationStatus.ACCEPTED,
@@ -108,8 +107,8 @@ def member_state(status: Status | None, invited: bool) -> MemberState:
 
 def active(event, occurrence) -> bool:
     return (
-        event.status == EventStatus.PUBLISHED and event.deleted_at is None
-        and occurrence.status == OccurrenceStatus.SCHEDULED
+            event.status == EventStatus.PUBLISHED and event.deleted_at is None
+            and occurrence.status == OccurrenceStatus.SCHEDULED
     )
 
 
@@ -139,5 +138,5 @@ def manager_actions(status: Status, event, occurrence, count: int) -> list[Manag
     return [
         action for action in MANAGER.actions(status)
         if status in OCCUPIED or MANAGER.target(status, action) not in OCCUPIED
-        or has_space(event, occurrence, count)
+           or has_space(event, occurrence, count)
     ]

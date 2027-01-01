@@ -1,7 +1,6 @@
 import uuid
-from typing import Annotated
-
 from fastapi import APIRouter, Query, status
+from typing import Annotated
 
 from dvizh_backend.api.dependencies import RequiredActorDep, UserServiceDep, check_actor
 from dvizh_backend.api.schemas.user import (

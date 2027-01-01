@@ -1,7 +1,6 @@
 from datetime import datetime
-from uuid import UUID
-
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
+from uuid import UUID
 
 from dvizh_backend.database.models.enums import FriendshipStatus, ProfileStatus
 

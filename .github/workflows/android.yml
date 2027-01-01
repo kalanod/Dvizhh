@@ -1,7 +1,7 @@
 name: Android tag release
 on:
   push:
-    tags: ['app-v*']
+    tags: [ 'app-v*' ]
 
 permissions:
   contents: read

@@ -1,8 +1,7 @@
+from sqlalchemy.engine import Engine, ExceptionContext
 from time import perf_counter
 
 from sqlalchemy import event
-from sqlalchemy.engine import Engine, ExceptionContext
-
 from . import log_dependency, record_dependency
 
 

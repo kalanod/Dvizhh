@@ -1,2 +1,1 @@
 """Dvizh recommendation service."""
-

@@ -1,8 +1,7 @@
 """Version 2 of the server-driven settings UI protocol."""
 
-from typing import Annotated, Literal
-
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator
+from typing import Annotated, Literal
 
 
 class SettingsModel(BaseModel):
