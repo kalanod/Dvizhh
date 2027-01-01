@@ -65,6 +65,8 @@ def test_cover_personal_lists_invitations_and_notifications_work_together() -> N
                     "is_favorite": True,
                     "is_dismissed": False,
                     "participation_status": "GOING",
+                    "available_actions": ["LEAVE"],
+                    "invitation_id": None,
                 }
             invitation = (
                 await http.get(f"/api/users/{invitee}/invitations", headers=acting_as(invitee))

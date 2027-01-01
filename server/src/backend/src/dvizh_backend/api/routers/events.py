@@ -103,7 +103,7 @@ async def list_events(
         limit: Annotated[int, Query(ge=1, le=100, description="Сколько событий вернуть.")] = 20,
         viewer_id: Annotated[
             uuid.UUID | None,
-            Query(description="Пользователь для персональных состояний и исключения «Не интересно»."),
+            Query(description="Пользователь для учёта личных отметок и «Не интересно»."),
         ] = None,
 ) -> list[EventDTO]:
     check_viewer_filters(current_viewer, viewer_id, friends_of)
@@ -247,11 +247,8 @@ async def join_event(
 @router.patch(
     "/{event_id}/participants/{user_id}",
     tags=["participation"],
-    summary="Принять или отклонить заявку на участие.",
-    description=(
-            "Действие организатора или менеджера события. Рассмотреть можно только заявку "
-            "в статусе REQUESTED; принять нельзя, если мест уже нет."
-    ),
+    summary="Выполнить доступное организатору действие с участником.",
+    description="Передайте action из available_actions. Права и места проверяются заново.",
 )
 async def review_participation(
         event_id: uuid.UUID,
@@ -262,7 +259,7 @@ async def review_participation(
 ) -> ParticipantDTO:
     check_actor(actor, body.actor_id)
     return await events.review_participation(
-        event_id, user_id, actor, accept=body.accept, reason=body.reason
+        event_id, user_id, actor, action=body.action, reason=body.reason
     )
 
 

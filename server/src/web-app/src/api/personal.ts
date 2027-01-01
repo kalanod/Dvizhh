@@ -64,12 +64,3 @@ export const listNotifications = (userId: string, { unreadOnly = false, ...page 
 
 export const markNotificationRead = (userId: string, notificationId: string) =>
     request<DvizhNotification>(`/users/${userId}/notifications/${notificationId}/read`, { method: "PUT" });
-
-
-export async function findEventInvitation(userId: string, eventId: string, signal?: AbortSignal) {
-    for (let offset = 0; ; offset += 100) {
-        const page = await listInvitations(userId, { offset, limit: 100, signal });
-        const found = page.find((card) => card.event.id === eventId);
-        if (found || page.length < 100) return found ? [found] : [];
-    }
-}

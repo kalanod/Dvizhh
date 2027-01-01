@@ -5,15 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../design_system/tab_swipe.dart';
 import '../domain/event.dart';
+import 'address_locality.dart';
 import 'event_time.dart';
 
-class EventCard extends StatelessWidget {
+class EventCard extends ConsumerWidget {
   const EventCard({super.key, required this.event});
   final Event event;
 
   @override
-  Widget build(BuildContext context) {
-    final place = event.place?.label;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final place = displayAddress(ref, event.place);
     return TabSwipeBoundary(
       child: Card(
         clipBehavior: Clip.antiAlias,

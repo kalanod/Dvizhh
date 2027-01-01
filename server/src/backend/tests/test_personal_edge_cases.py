@@ -99,6 +99,7 @@ def test_already_going_invitee_does_not_consume_another_place() -> None:
             owner, recipient = await user(http), await user(http)
             recipient_auth = acting_as(recipient)
             card = await event(http, owner, capacity=1)
+            invitation_id = await invite(http, card["id"], owner, recipient)
             assert (
                 await http.post(
                     f"/api/events/{card['id']}/participants",
@@ -108,7 +109,8 @@ def test_already_going_invitee_does_not_consume_another_place() -> None:
                     },
                 )
             ).status_code == 200
-            invitation_id = await invite(http, card["id"], owner, recipient)
+            inbox = await http.get(f"/api/users/{recipient}/invitations", headers=recipient_auth)
+            assert inbox.json() == []
             response = await http.patch(
                 f"/api/invitations/{invitation_id}",
                 headers=recipient_auth,
@@ -119,6 +121,24 @@ def test_already_going_invitee_does_not_consume_another_place() -> None:
             )
             assert response.status_code == 200, response.text
             assert (await http.get(f"/api/events/{card['id']}")).json()["participants_count"] == 1
+
+            url = f"/api/events/{card['id']}"
+            duplicate = await http.post(f"{url}/invitations", headers=acting_as(owner), json={
+                "actor_id": owner, "invitee_id": recipient,
+            })
+            assert duplicate.status_code == 409
+            leave = await http.delete(f"{url}/participants/{recipient}", headers=recipient_auth)
+            assert leave.status_code == 204
+            replacement = await invite(http, card["id"], owner, recipient)
+            assert replacement != invitation_id
+            stale = await http.patch(
+                f"/api/invitations/{invitation_id}", headers=recipient_auth,
+                json={"user_id": recipient, "accept": True},
+            )
+            assert stale.status_code == 404
+            card = (await http.get(url, headers=recipient_auth)).json()
+            assert card["participants_count"] == 0
+            assert card["personal_state"]["invitation_id"] == replacement
 
     asyncio.run(scenario())
 

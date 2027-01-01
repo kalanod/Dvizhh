@@ -83,5 +83,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 });
 
 final apiImageProvider = FutureProvider.autoDispose.family((ref, String url) {
-  return ref.watch(apiClientProvider).media(url);
+  final token = CancelToken();
+  ref.onDispose(token.cancel);
+  return ref.watch(apiClientProvider).media(url, cancelToken: token);
 });

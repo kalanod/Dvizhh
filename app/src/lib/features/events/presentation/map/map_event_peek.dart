@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/participation.dart';
 import '../event_card.dart';
 import '../event_providers.dart';
 import 'map_marker_hold_controller.dart';
@@ -163,7 +164,18 @@ class MapEventPeek extends ConsumerWidget {
                                               height: 1.15,
                                             ),
                                       ),
-                                      if (description != null &&
+                                      if (details?.participationStatus ==
+                                          ParticipationStatus.rejected)
+                                        const Text(
+                                          'Заявка отклонена',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Color(0xFFFF8787),
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        )
+                                      else if (description != null &&
                                           description.isNotEmpty) ...[
                                         const SizedBox(height: 4),
                                         Text(

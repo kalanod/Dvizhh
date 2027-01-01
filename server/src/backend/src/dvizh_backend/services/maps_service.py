@@ -138,13 +138,11 @@ class MapsService:
         longitude, latitude = place["Point"]["pos"].split()
         metadata = place["metaDataProperty"]["GeocoderMetaData"]
         address = metadata.get("Address", {})
-        city = next(
-            (part["name"] for part in address.get("Components", []) if part["kind"] == "locality"),
-            None,
-        )
+        components = {part["kind"]: part["name"] for part in address.get("Components", [])}
         return {
             "address_line": metadata["text"],
-            "city": city,
+            "city": components.get("locality"),
+            "country": components.get("country"),
             "latitude": latitude,
             "longitude": longitude,
         }

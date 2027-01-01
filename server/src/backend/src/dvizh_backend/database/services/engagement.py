@@ -1,10 +1,12 @@
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from dvizh_backend.domain.transitions import INVITATION
 
 from ..models import (
     Event,
@@ -13,6 +15,7 @@ from ..models import (
     EventInteraction,
     EventInvitation,
     EventOccurrence,
+    EventParticipation,
 )
 from ..models.enums import (
     EventParticipationType,
@@ -20,6 +23,7 @@ from ..models.enums import (
     InteractionType,
     InvitationStatus,
     OccurrenceStatus,
+    ParticipationStatus,
 )
 from .access import can_manage_event, can_view_event_details, event_audience
 from .exceptions import (
@@ -179,6 +183,14 @@ class InvitationService:
             )
             .with_for_update()
         )
+        participation = await self.session.scalar(
+            select(EventParticipation.status).where(
+                EventParticipation.occurrence_id == occurrence_id,
+                EventParticipation.user_id == invitee_user_id,
+            )
+        )
+        if participation not in (None, ParticipationStatus.CANCELLED):
+            raise InvalidStateTransitionError("Cannot invite from current participation")
         if invitation is None:
             invitation = EventInvitation(
                 occurrence_id=occurrence_id,
@@ -189,9 +201,11 @@ class InvitationService:
             self.session.add(invitation)
         else:
             if invitation.status == InvitationStatus.ACCEPTED:
-                raise InvalidStateTransitionError("Invitation has already been accepted")
+                # A stale retry from before a voluntary exit must not re-enrol the user.
+                invitation.id = uuid4()
             if invitation.status == InvitationStatus.PENDING:
                 return invitation
+            invitation.created_at = datetime.now(UTC)
             invitation.inviter_user_id = inviter_user_id
             invitation.status = InvitationStatus.PENDING
             invitation.message = message
@@ -215,10 +229,11 @@ class InvitationService:
             raise PermissionDeniedError("Invitation belongs to another user")
         if invitation.status == InvitationStatus.DECLINED:
             return invitation
-        if invitation.status != InvitationStatus.PENDING:
+        target = INVITATION.target(invitation.status, "decline")
+        if target is None:
             raise InvalidStateTransitionError("Invitation is no longer pending")
 
-        invitation.status = InvitationStatus.DECLINED
+        invitation.status = target
         invitation.responded_at = datetime.now(UTC)
         await self.session.flush()
         await self.session.refresh(invitation)
@@ -234,6 +249,13 @@ class InvitationService:
             .where(
                 EventInvitation.invitee_user_id == user_id,
                 EventInvitation.status == InvitationStatus.PENDING,
+                ~exists().where(
+                    EventParticipation.occurrence_id == EventOccurrence.id,
+                    EventParticipation.user_id == user_id,
+                    EventParticipation.status.not_in((
+                        ParticipationStatus.CANCELLED, ParticipationStatus.REQUESTED,
+                    )),
+                ),
                 event_audience(user_id),
                 Event.status == EventStatus.PUBLISHED,
                 EventOccurrence.status == OccurrenceStatus.SCHEDULED,
@@ -262,11 +284,14 @@ class InvitationService:
             .with_for_update()
             .execution_options(populate_existing=True)
         )
+        if invitation is None:
+            raise EntityNotFoundError("Invitation not found")
         if invitation.status == InvitationStatus.REVOKED:
             return invitation
-        if invitation.status != InvitationStatus.PENDING:
+        target = INVITATION.target(invitation.status, "revoke")
+        if target is None:
             raise InvalidStateTransitionError("Only pending invitations can be revoked")
-        invitation.status = InvitationStatus.REVOKED
+        invitation.status = target
         invitation.responded_at = datetime.now(UTC)
         await self.session.flush()
         await self.session.refresh(invitation)

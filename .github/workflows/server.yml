@@ -1,158 +1,42 @@
-name: Server release
-run-name: Deploy ${{ inputs.tag || github.ref_name }}
-
+name: Server tag release
 on:
-  workflow_call:
-    secrets:
-      MAPKIT_API_KEY:
-        required: false
-      DEPLOY_HOST:
-        required: true
-      DEPLOY_PORT:
-        required: false
-      DEPLOY_USER:
-        required: true
-      DEPLOY_SSH_KEY:
-        required: true
-      DEPLOY_KNOWN_HOSTS:
-        required: true
-    inputs:
-      app_tag:
-        type: string
-        default: ''
-      tag:
-        type: string
-        required: true
   push:
     tags: ['server-v*']
   workflow_dispatch:
 
-env:
-  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-
 permissions:
   contents: read
-
-# Never interrupt an in-flight deployment, including database backups.
 concurrency:
-  group: server-production
-  cancel-in-progress: false
+  group: release-main
+  queue: max
 
 jobs:
-  verify:
-    if: github.repository == 'kalanod/Dvizhh' && !github.event.deleted
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Require a versioned tag on main
-        run: |
-          set -euo pipefail
-          part='(0|[1-9][0-9]{0,8})'
-          [[ "$GITHUB_REF" == "refs/tags/$RELEASE_TAG" || ("$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push) ]]
-          [[ "$RELEASE_TAG" =~ ^server-v$part\.$part\.$part$ ]]
-          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-          bash -n server/deploy/apply.sh
-
   checks:
-    needs: verify
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && !github.event.deleted
     uses: ./.github/workflows/server-checks.yml
 
-  publish:
-    needs: [verify, checks]
-    if: >-
-      !cancelled() && github.event_name == 'push' && needs.verify.result == 'success' &&
-      (needs.checks.result == 'success' ||
-      (github.ref == 'refs/heads/main' && inputs.tag != '' && needs.checks.result == 'skipped'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+  prepare:
+    needs: checks
     permissions:
       contents: write
       packages: write
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - name: Docker and BuildKit versions
-        run: |
-          docker version
-          docker compose version
-          docker buildx version
-          docker buildx ls
-          docker info --format 'storage={{.Driver}}'
-      - name: Publish images and versioned Compose bundle
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release already exists. Reusing the published bundle."
-            exit 0
-          fi
-          docker buildx create --driver docker-container --use --bootstrap
-          trap 'docker logout ghcr.io' EXIT
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          env -u GH_TOKEN python3 .github/ci/server_release.py "$RELEASE_TAG"
-          gh release create "$RELEASE_TAG" server.tar.gz --verify-tag \
-            --title "Server $RELEASE_TAG" --generate-notes --latest=false
-
-  android-build:
-    needs: verify
-    if: inputs.app_tag != ''
-    uses: ./.github/workflows/android-build.yml
+    uses: ./.github/workflows/server-build.yml
     with:
-      tag: ${{ inputs.app_tag }}
-    secrets:
-      MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
+      tag: ${{ github.ref_name }}
 
   deploy:
-    needs: [verify, publish, android-build]
+    needs: prepare
     if: >-
-      always() && !cancelled() && needs.verify.result == 'success' &&
-      ((inputs.app_tag == '' && needs.android-build.result == 'skipped') ||
-      (inputs.app_tag != '' && needs.android-build.result == 'success')) &&
-      (needs.publish.result == 'success' ||
-      (github.event_name == 'workflow_dispatch' && needs.publish.result == 'skipped'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    environment: prod
-    steps:
-      - name: Fetch published bundle
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern server.tar.gz
-          test "$(tar -xOzf server.tar.gz VERSION)" = "$RELEASE_TAG"
-      - name: Send release to the restricted deployment account
-        env:
-          HOST: ${{ secrets.DEPLOY_HOST }}
-          PORT: ${{ secrets.DEPLOY_PORT }}
-          USERNAME: ${{ secrets.DEPLOY_USER }}
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          set -euo pipefail
-          : "${HOST:?Missing DEPLOY_HOST in prod}"
-          : "${USERNAME:?Missing DEPLOY_USER in prod}"
-          : "${SSH_KEY:?Missing DEPLOY_SSH_KEY in prod}"
-          : "${KNOWN_HOSTS:?Missing DEPLOY_KNOWN_HOSTS in prod}"
-          umask 077
-          dir=$(mktemp -d)
-          trap 'rm -rf "$dir"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$dir/key"
-          printf '%s\n' "$KNOWN_HOSTS" > "$dir/known_hosts"
-          unset SSH_KEY KNOWN_HOSTS
-          ssh -T -F /dev/null -i "$dir/key" -p "${PORT:-22}" \
-            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=20 \
-            -o ServerAliveInterval=20 -o ServerAliveCountMax=6 \
-            "$USERNAME@$HOST" < server.tar.gz
-      - name: Verify the public API over HTTPS
-        run: |
-          curl -fsS --retry 5 --retry-all-errors --max-time 15 \
-            https://dvizzh.space/api/health | jq -e '.service == "backend" and .status == "ok" and .database == "ok"'
+      !cancelled() && (needs.prepare.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && needs.prepare.result == 'skipped'))
+    permissions:
+      contents: read
+    uses: ./.github/workflows/server-deploy.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}

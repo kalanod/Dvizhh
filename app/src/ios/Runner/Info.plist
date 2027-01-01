@@ -5,7 +5,9 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Чтобы показывать события рядом с вами.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Чтобы выбрать обложку события или фото профиля.</string>
+	<string>Чтобы выбрать фото для события или профиля.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Чтобы сохранять выбранные фотографии событий на устройстве.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

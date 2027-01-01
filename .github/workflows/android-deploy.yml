@@ -1,0 +1,61 @@
+name: Deploy Android
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      APP_PUBLISH_TOKEN:
+        required: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    environment: android-beta
+    concurrency:
+      group: android-beta-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android-signed
+      - name: Publish to app-updates and verify public manifest
+        env:
+          TOKEN: ${{ secrets.APP_PUBLISH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$TOKEN"
+          test "app-v$(jq -er '.version' release.json)" = "$RELEASE_TAG"
+          size=$(stat -c %s signed.apk)
+          digest=$(sha256sum signed.apk | cut -d ' ' -f1)
+          jq -c --arg sha "$digest" --argjson size "$size" \
+            '. + {sha256:$sha, size_bytes:$size}' release.json > request.bin
+          cat signed.apk >> request.bin
+          base=https://dvizzh.space/updates/v1
+          curl --retry 5 --retry-connrefused --silent --show-error --fail --max-time 900 --upload-file request.bin \
+            --request POST -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/octet-stream' "$base/publish" -o published.json
+          curl -fsS --retry 5 --retry-connrefused --max-time 20 "$base/check" -o live.json
+          jq -e --arg sha "$digest" --slurpfile meta release.json \
+            '.sha256 == $sha and .latest_build == $meta[0].latest_build and .version == $meta[0].version' live.json
+          jq -r '.release_notes[]' live.json > notes.md
+          printf '\n[Скачать APK](https://dvizzh.space%s)\n\nSHA-256 %s\n' \
+            "$(jq -r '.download_url' live.json)" "$digest" >> notes.md
+      - name: Record published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --verify-tag --repo "$GITHUB_REPOSITORY" \
+              --title "Android $RELEASE_TAG" --notes-file notes.md --prerelease
+          fi

@@ -76,6 +76,11 @@ class ProfileDTO(UserDTO):
         )
 
 
+class FriendPreviewDTO(BaseModel):
+    total: int
+    items: list[ProfileDTO]
+
+
 class FriendshipDTO(UserDTO):
     user_low_id: UUID
     user_high_id: UUID

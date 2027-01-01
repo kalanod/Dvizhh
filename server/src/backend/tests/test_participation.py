@@ -24,6 +24,7 @@ from dvizh_backend.database.services.exceptions import (
     PermissionDeniedError,
 )
 from dvizh_backend.database.services.participation import ParticipationService
+from dvizh_backend.domain.transitions import ManagerAction
 
 ORGANIZER_ID = UUID("00000000-0000-0000-0000-000000000001")
 USER_ID = UUID("00000000-0000-0000-0000-000000000002")
@@ -87,6 +88,7 @@ def make_service(
     service._lock_occurrence_and_event = AsyncMock(
         return_value=(occurrence or make_occurrence(), event)
     )
+    service._lock_pending_invitation = AsyncMock(return_value=None)
     service._get_participation = AsyncMock(return_value=participation)
     return service
 
@@ -255,7 +257,9 @@ def test_organizer_approves_request() -> None:
         event = make_event(participation_type=EventParticipationType.REQUEST, capacity=5)
         service = make_service(event, participation_by_id=request, scalars=[request, 4])
 
-        participation = await service.decide_request(PARTICIPATION_ID, ORGANIZER_ID, approve=True)
+        participation = await service.manage(
+            PARTICIPATION_ID, ORGANIZER_ID, action=ManagerAction.APPROVE,
+        )
 
         assert participation.status == ParticipationStatus.GOING
         assert participation.decided_by_user_id == ORGANIZER_ID
@@ -275,7 +279,7 @@ def test_request_cannot_be_approved_when_event_is_full() -> None:
         service = make_service(event, participation_by_id=request, scalars=[request, 5])
 
         with pytest.raises(CapacityReachedError):
-            await service.decide_request(PARTICIPATION_ID, ORGANIZER_ID, approve=True)
+            await service.manage(PARTICIPATION_ID, ORGANIZER_ID, action=ManagerAction.APPROVE)
         assert request.status == ParticipationStatus.REQUESTED
 
     asyncio.run(scenario())
@@ -287,8 +291,8 @@ def test_organizer_rejects_request_with_reason_even_when_event_is_full() -> None
         event = make_event(participation_type=EventParticipationType.REQUEST, capacity=1)
         service = make_service(event, participation_by_id=request, scalars=[request])
 
-        participation = await service.decide_request(
-            PARTICIPATION_ID, ORGANIZER_ID, approve=False, reason="Нет мест"
+        participation = await service.manage(
+            PARTICIPATION_ID, ORGANIZER_ID, action=ManagerAction.REJECT, reason="Нет мест"
         )
 
         assert participation.status == ParticipationStatus.REJECTED
@@ -301,8 +305,8 @@ def test_organizer_rejects_request_with_reason_even_when_event_is_full() -> None
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("approve", [True, False])
-def test_only_event_manager_can_decide_request(approve: bool) -> None:
+@pytest.mark.parametrize("action", [ManagerAction.APPROVE, ManagerAction.REJECT])
+def test_only_event_manager_can_decide_request(action: ManagerAction) -> None:
     async def scenario() -> None:
         request = make_participation(ParticipationStatus.REQUESTED)
         event = make_event(participation_type=EventParticipationType.REQUEST)
@@ -310,7 +314,7 @@ def test_only_event_manager_can_decide_request(approve: bool) -> None:
         service = make_service(event, participation_by_id=request, scalars=[request, False])
 
         with pytest.raises(PermissionDeniedError):
-            await service.decide_request(PARTICIPATION_ID, STRANGER_ID, approve=approve)
+            await service.manage(PARTICIPATION_ID, STRANGER_ID, action=action)
         assert request.status == ParticipationStatus.REQUESTED
         assert history(service) == []
 
@@ -327,7 +331,7 @@ def test_only_pending_request_can_be_decided(status: ParticipationStatus) -> Non
         service = make_service(make_event(), participation_by_id=request, scalars=[request])
 
         with pytest.raises(InvalidStateTransitionError):
-            await service.decide_request(PARTICIPATION_ID, ORGANIZER_ID, approve=True)
+            await service.manage(PARTICIPATION_ID, ORGANIZER_ID, action=ManagerAction.APPROVE)
         assert request.status == status
         service.session.add.assert_not_called()
         service.session.flush.assert_not_awaited()
@@ -340,7 +344,7 @@ def test_deciding_missing_request_is_reported() -> None:
         service = make_service(make_event())
 
         with pytest.raises(EntityNotFoundError):
-            await service.decide_request(PARTICIPATION_ID, ORGANIZER_ID, approve=True)
+            await service.manage(PARTICIPATION_ID, ORGANIZER_ID, action=ManagerAction.APPROVE)
         service._lock_occurrence_and_event.assert_not_awaited()
         service.session.add.assert_not_called()
 
@@ -360,7 +364,7 @@ def test_request_changed_while_waiting_for_lock_cannot_be_decided(
         service = make_service(make_event(), participation_by_id=initial, scalars=[current])
 
         with pytest.raises(InvalidStateTransitionError):
-            await service.decide_request(PARTICIPATION_ID, ORGANIZER_ID, approve=True)
+            await service.manage(PARTICIPATION_ID, ORGANIZER_ID, action=ManagerAction.APPROVE)
         service._lock_occurrence_and_event.assert_awaited_once_with(OCCURRENCE_ID)
         assert current.status == status
         service.session.add.assert_not_called()
@@ -375,7 +379,7 @@ def test_request_deleted_while_waiting_for_lock_is_reported() -> None:
         service = make_service(make_event(), participation_by_id=initial, scalars=[None])
 
         with pytest.raises(EntityNotFoundError):
-            await service.decide_request(PARTICIPATION_ID, ORGANIZER_ID, approve=True)
+            await service.manage(PARTICIPATION_ID, ORGANIZER_ID, action=ManagerAction.APPROVE)
         service.session.add.assert_not_called()
 
     asyncio.run(scenario())

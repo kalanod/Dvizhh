@@ -1,10 +1,13 @@
 from uuid import UUID
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import Friendship, Profile
+from dvizh_backend.domain.transitions import OCCUPIED
+
+from ..models import Event, EventOccurrence, EventParticipation, Friendship, Profile
 from ..models.enums import FriendshipStatus, ProfileStatus
+from .event_queries import EventQueryService
 
 
 class FriendshipService:
@@ -45,18 +48,56 @@ class FriendshipService:
         )
         return list(result.all())
 
-    async def search_friends(
-            self, user_id: UUID, query: str, *, offset: int, limit: int,
-    ) -> list[Profile]:
+    @staticmethod
+    def _active_friends(user_id: UUID) -> Select[tuple[Profile]]:
         other_id = case(
             (Friendship.user_low_id == user_id, Friendship.user_high_id),
             else_=Friendship.user_low_id,
         )
-        statement = select(Profile).join(Friendship, Profile.id == other_id).where(
+        return select(Profile).join(Friendship, Profile.id == other_id).where(
             Friendship.status == FriendshipStatus.ACCEPTED,
             or_(Friendship.user_low_id == user_id, Friendship.user_high_id == user_id),
             Profile.status == ProfileStatus.ACTIVE,
+            Profile.deleted_at.is_(None),
         )
+
+    async def preview(self, user_id: UUID, *, limit: int) -> tuple[list[Profile], int]:
+        mine = (
+            select(EventParticipation.occurrence_id)
+            .join(EventOccurrence, EventOccurrence.id == EventParticipation.occurrence_id)
+            .join(Event, Event.id == EventOccurrence.event_id)
+            .where(
+                EventParticipation.user_id == user_id,
+                EventParticipation.status.in_(OCCUPIED),
+                Event.deleted_at.is_(None),
+                EventQueryService.active_or_completed(),
+                ~EventQueryService.current_occurrence(func.now()),
+            )
+        )
+        shared = (
+            select(EventParticipation.user_id, func.count().label("meetings"))
+            .where(
+                EventParticipation.occurrence_id.in_(mine),
+                EventParticipation.status.in_(OCCUPIED),
+            )
+            .group_by(EventParticipation.user_id)
+            .subquery()
+        )
+        rows = (await self.session.execute(
+            self._active_friends(user_id)
+            .outerjoin(shared, shared.c.user_id == Profile.id)
+            .add_columns(func.count().over())
+            .order_by(
+                shared.c.meetings.desc().nulls_last(), func.lower(Profile.display_name), Profile.id,
+            )
+            .limit(limit)
+        )).all()
+        return [row[0] for row in rows], rows[0][1] if rows else 0
+
+    async def search_friends(
+            self, user_id: UUID, query: str, *, offset: int, limit: int,
+    ) -> list[Profile]:
+        statement = self._active_friends(user_id)
         if query:
             statement = statement.where(or_(
                 func.lower(Profile.display_name).contains(query.lower(), autoescape=True),

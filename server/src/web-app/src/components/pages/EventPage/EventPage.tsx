@@ -15,6 +15,7 @@ import {
     FORMAT_LABELS,
 } from "../../../utils/format";
 import { InvitePanel } from "./InvitePanel";
+import { EventGallery } from "./EventGallery";
 import { OrganizerPanel } from "./OrganizerPanel";
 import { ParticipationPanel } from "./ParticipationPanel";
 import { EventLocationMap } from "../../widgets/EventLocation/EventLocationMap";
@@ -61,6 +62,8 @@ export const EventPage = () => {
     const isOrganizer = Boolean(userId && event.organizer?.id === userId);
     const price = formatPrice(event);
     const canInvite = isOrganizer && event.status === "PUBLISHED";
+    const membership = event.personal_state?.participation_status;
+    const showGallery = userId && (isOrganizer || membership === "GOING" || membership === "ATTENDED");
 
     return (
         <MainLayout>
@@ -178,7 +181,9 @@ export const EventPage = () => {
                     onChanged={reloadAll}
                 />
 
-                {canInvite && userId && <InvitePanel event={event} userId={userId} participants={participantsState.data} />}
+                {showGallery && <EventGallery key={`${event.id}:${userId}:${membership}`} eventId={event.id} />}
+
+                {canInvite && userId && <InvitePanel event={event} userId={userId} participants={participantsState.data} onChanged={participantsState.reload} />}
             </section>
         </MainLayout>
     );

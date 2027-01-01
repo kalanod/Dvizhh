@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../design_system/scrolling_text.dart';
 import '../domain/event.dart';
+import 'address_locality.dart';
 import 'discovery_options.dart';
 
 Uri externalPlaceUri(EventPlace place, TargetPlatform platform) {
@@ -40,6 +42,7 @@ class EventPlaceActions extends ConsumerWidget {
     final label = place.label;
     final located = latitude != null && longitude != null;
     if (!located && label.isEmpty) return const SizedBox.shrink();
+    final display = displayAddress(ref, place)!;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     void message(String text) {
@@ -96,51 +99,57 @@ class EventPlaceActions extends ConsumerWidget {
       message('Не удалось открыть приложение карт');
     }
 
-    return Row(
-      spacing: 8,
-      children: [
-        Expanded(
-          child: Material(
-            color: colors.surfaceContainer,
-            borderRadius: BorderRadius.circular(18),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: const ValueKey('event-place'),
-              onTap: showOnMap,
-              onLongPress: copy,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 13,
-                ),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    Icon(Icons.place_outlined, size: 20, color: colors.primary),
-                    Expanded(
-                      child: Text(
-                        label.isEmpty ? 'Показать на карте' : label,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+    const height = 48.0;
+    return SizedBox(
+      height: height,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Expanded(
+            child: Material(
+              color: colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: const ValueKey('event-place'),
+                onTap: showOnMap,
+                onLongPress: copy,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      Icon(
+                        Icons.place_outlined,
+                        size: 20,
+                        color: colors.primary,
+                      ),
+                      Expanded(
+                        child: ScrollingText(
+                          display.isEmpty ? 'Показать на карте' : display,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        IconButton.filledTonal(
-          tooltip: 'Открыть в картах',
-          style: IconButton.styleFrom(
-            minimumSize: const Size.square(48),
-            shape: const CircleBorder(),
+          IconButton.filledTonal(
+            tooltip: 'Открыть в картах',
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(height),
+              shape: const CircleBorder(),
+            ),
+            onPressed: openMaps,
+            icon: const Icon(Icons.route_outlined),
           ),
-          onPressed: openMaps,
-          icon: const Icon(Icons.route_outlined),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

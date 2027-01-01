@@ -10,7 +10,7 @@ from sqlalchemy import delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dvizh_backend.api.schemas.event import EventDTO
-from dvizh_backend.api.schemas.media import MediaDTO
+from dvizh_backend.api.schemas.media import GalleryPageDTO, GalleryPhotoDTO, MediaDTO
 from dvizh_backend.api.schemas.user import ProfileDTO, UpdateProfileDTO
 from dvizh_backend.config import Settings
 from dvizh_backend.database.models import Event, EventMedia, MediaAsset, Profile
@@ -21,6 +21,7 @@ from dvizh_backend.database.models.enums import (
     ProfileStatus,
 )
 from dvizh_backend.database.services.access import can_view_event_details
+from dvizh_backend.database.services.catalog import MediaAssetService
 from dvizh_backend.database.services.exceptions import (
     EntityNotFoundError,
     InvalidStateTransitionError,
@@ -67,6 +68,7 @@ def normalize_image(data: bytes, *, max_pixels: int, max_bytes: int) -> tuple[by
 class MediaService:
     def __init__(self, session: AsyncSession, storage: MediaStorage, settings: Settings) -> None:
         self.session, self.storage, self.settings = session, storage, settings
+        self.assets = MediaAssetService(session)
 
     @property
     def max_upload_bytes(self) -> int:
@@ -124,13 +126,79 @@ class MediaService:
             raise PermissionDeniedError("Media belongs to another user")
         if media.status != MediaStatus.READY or media.deleted_at is not None:
             raise MediaUnavailableError("Media is not ready")
+        if await self.assets.gallery_event_id(media_id) is not None:
+            raise MediaUnavailableError("Gallery photos cannot be used as public images")
         return media
+
+    async def _gallery_access(self, event_id: UUID, actor: UUID) -> bool:
+        """Require membership and return whether the actor is the organizer."""
+        await EventService(self.session)._require_active_profile(actor)
+        return await self.assets.require_gallery_access(event_id, actor)
+
+    async def gallery(
+        self, event_id: UUID, actor: UUID, *, limit: int, offset: int
+    ) -> GalleryPageDTO:
+        organizer = await self._gallery_access(event_id, actor)
+        photos, total = await self.assets.gallery_photos(event_id, limit=limit, offset=offset)
+        return GalleryPageDTO(
+            items=[
+                GalleryPhotoDTO.from_photo(
+                    photo,
+                    can_delete=organizer or photo.uploaded_by_user_id == actor,
+                )
+                for photo in photos
+            ],
+            can_upload=True,
+            total=total,
+            has_more=offset + len(photos) < total,
+        )
+
+    async def add_gallery_photo(
+        self, event_id: UUID, actor: UUID, data: bytes
+    ) -> GalleryPhotoDTO:
+        await self._gallery_access(event_id, actor)
+        photo = await self.upload(actor, data, None)
+        # Do not lock an event during S3 I/O. Recheck after serializing with participation writes.
+        await EventService(self.session).events._get_locked(event_id)
+        await self._gallery_access(event_id, actor)
+        self.session.add(
+            EventMedia(event_id=event_id, media_id=photo.id, role=EventMediaRole.GALLERY)
+        )
+        await self.session.flush()
+        return GalleryPhotoDTO.from_photo(photo, can_delete=True)
+
+    async def delete_gallery_photo(self, event_id: UUID, actor: UUID, media_id: UUID) -> None:
+        events = EventService(self.session)
+        await events._require_active_profile(actor)
+        event = await events.events._get_locked(event_id)
+        link = await self.session.get(EventMedia, (event_id, media_id))
+        if link is None or link.role != EventMediaRole.GALLERY:
+            raise EntityNotFoundError("Gallery photo not found")
+        photo = await self.session.get(MediaAsset, media_id)
+        if photo is None:
+            raise EntityNotFoundError("Gallery photo not found")
+        if actor not in (event.organizer_user_id, photo.uploaded_by_user_id):
+            raise PermissionDeniedError("Only the author or organizer can delete this photo")
+        await self.session.delete(link)
+        photo.status = MediaStatus.DELETED
+        photo.deleted_at = datetime.now(UTC)
+        await self.session.flush()
+
+        async def cleanup() -> None:
+            await self.storage.remove(photo.bucket, photo.object_key)
+
+        self.session.info.setdefault("commit_callbacks", []).append(cleanup)
 
     async def content(self, media_id: UUID, viewer_id: UUID | None) -> tuple[bytes, str]:
         media = await self.session.get(MediaAsset, media_id)
         if media is None or media.status != MediaStatus.READY or media.deleted_at is not None:
             raise EntityNotFoundError("Media not found")
-        allowed = media.uploaded_by_user_id == viewer_id
+        event_id = await self.assets.gallery_event_id(media_id)
+        if event_id is not None:
+            if viewer_id is None:
+                raise PermissionDeniedError("Gallery photos are private")
+            await self._gallery_access(event_id, viewer_id)
+        allowed = event_id is not None or media.uploaded_by_user_id == viewer_id
         if not allowed:
             allowed = bool(
                 await self.session.scalar(
@@ -148,7 +216,11 @@ class MediaService:
                 await self.session.scalars(
                     select(Event)
                     .join(EventMedia, EventMedia.event_id == Event.id)
-                    .where(EventMedia.media_id == media_id, Event.deleted_at.is_(None))
+                    .where(
+                        EventMedia.media_id == media_id,
+                        EventMedia.role == EventMediaRole.COVER,
+                        Event.deleted_at.is_(None),
+                    )
                 )
             ).all()
             for event in events:

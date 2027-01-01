@@ -14,6 +14,7 @@ class AutoReleaseTests(unittest.TestCase):
             "app/src/android/app/build.gradle.kts",
             ".github/workflows/android-build.yml",
             ".github/workflows/android.yml",
+            ".github/workflows/android-deploy.yml",
             "app/src/lib/main.dart",
             "app/src/pubspec.lock",
             "app/src/assets/icon.png",
@@ -22,6 +23,8 @@ class AutoReleaseTests(unittest.TestCase):
             self.assertEqual(components([path]), {"app"})
         for path in (
             ".github/workflows/server.yml",
+            ".github/workflows/server-build.yml",
+            ".github/workflows/server-deploy.yml",
             ".github/ci/server_release.py",
             "server/src/compose.yaml",
             "server/src/web-app/nginx.conf",

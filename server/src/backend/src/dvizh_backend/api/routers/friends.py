@@ -4,9 +4,22 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 
 from dvizh_backend.api.dependencies import RequiredActorDep, UserServiceDep, check_actor
-from dvizh_backend.api.schemas.user import FriendshipDTO, FriendshipResponse, ProfileDTO
+from dvizh_backend.api.schemas.user import (
+    FriendPreviewDTO,
+    FriendshipDTO,
+    FriendshipResponse,
+    ProfileDTO,
+)
 
 router = APIRouter(prefix="/api/users/{user_id}/friends", tags=["friends"])
+
+
+@router.get("/preview", summary="Число друзей и трое с наибольшим числом общих движей.")
+async def friend_preview(
+        user_id: uuid.UUID, users: UserServiceDep, actor: RequiredActorDep,
+) -> FriendPreviewDTO:
+    check_actor(actor, user_id)
+    return await users.friend_preview(actor)
 
 
 @router.get("/search", summary="Поиск друзей по имени или никнейму с пагинацией.")

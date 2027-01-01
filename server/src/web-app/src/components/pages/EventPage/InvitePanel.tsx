@@ -10,22 +10,23 @@ interface InvitePanelProps {
     event: DvizhEvent;
     userId: string;
     participants: Participant[] | undefined;
+    onChanged: () => void;
 }
 
-export const InvitePanel = ({ event, userId, participants }: InvitePanelProps) => {
+export const InvitePanel = ({ event, userId, participants, onChanged }: InvitePanelProps) => {
     const [limit, setLimit] = useState(20);
     const sent = useAsync((signal) => listEventInvitations(event.id, userId, { limit, signal }), `${event.id}:${userId}:${limit}`);
     const [friend, setFriend] = useState<Profile | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
-    const unavailable = (id: string) => participants?.some((item) => item.user.id === id && item.status === "GOING")
-        ? "Уже идёт" : sent.data?.some((invitation) => invitation.invitee_user_id === id && invitation.status === "PENDING")
+    const unavailable = (id: string) => participants?.some((item) => item.user.id === id && item.status !== "CANCELLED")
+        ? "Приглашение недоступно" : sent.data?.some((invitation) => invitation.invitee_user_id === id && invitation.status === "PENDING")
             ? "Приглашение уже отправлено" : undefined;
     const run = async (action: () => Promise<unknown>, text: string) => {
         if (busy) return;
         setBusy(true); setError(null); setSuccess(null);
-        try { await action(); setSuccess(text); sent.reload(); }
+        try { await action(); setSuccess(text); sent.reload(); onChanged(); }
         catch (err) { setError(errorText(err)); }
         finally { setBusy(false); }
     };

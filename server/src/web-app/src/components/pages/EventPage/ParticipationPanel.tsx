@@ -1,11 +1,22 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { errorText, joinEvent, leaveEvent, findEventInvitation, respondToInvitation, reviewParticipation } from "../../../api";
-import { notifyInboxChanged, useAsync, useCurrentUser } from "../../../hooks";
-import type { DvizhEvent, Participant } from "../../../models";
+import { errorText, joinEvent, leaveEvent, respondToInvitation, reviewParticipation } from "../../../api";
+import { notifyInboxChanged, useCurrentUser } from "../../../hooks";
+import type { DvizhEvent, ManagerAction, Participant, ParticipationStatus } from "../../../models";
 import { Button, Input, Notice } from "../../ui";
 import { PeopleList } from "../../widgets";
 import { formatGoing, formatSeats, PARTICIPATION_LABELS, seatsLeft } from "../../../utils/format";
+
+const labels: Record<ManagerAction, string> = {
+    APPROVE: "Подтвердить заявку", REJECT: "Отклонить заявку", EXCLUDE: "Исключить",
+    RESTORE: "Восстановить участие", REOPEN: "Вернуть в заявки",
+    MARK_ATTENDED: "Посетил", MARK_NO_SHOW: "Не пришёл",
+};
+
+const groups: [ParticipationStatus, string][] = [
+    ["REQUESTED", "Заявки"], ["GOING", "Участники"], ["INVITED", "Приглашённые"],
+    ["ATTENDED", "Посетили"], ["NO_SHOW", "Не пришли"], ["REJECTED", "Отклонённые"],
+];
 
 interface ParticipationPanelProps {
     event: DvizhEvent;
@@ -29,18 +40,10 @@ export const ParticipationPanel = ({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [message, setMessage] = useState<string | null>(null);
-    // Отдельного GET приглашения на событие нет: ищем его среди действующих входящих.
-    const invitationsState = useAsync(
-        (signal) => (userId ? findEventInvitation(userId, event.id, signal) : Promise.resolve([])),
-        `${userId}:${event.id}`,
-    );
-    const invitation = invitationsState.data?.find((card) => card.event.id === event.id)?.invitation;
-
     const seats = seatsLeft(event);
-    const myStatus = event.personal_state?.participation_status
-        ?? participants?.find((p) => p.user.id === userId)?.status;
-    const going = participants?.filter((p) => p.status === "GOING") ?? [];
-    const requests = participants?.filter((p) => p.status === "REQUESTED") ?? [];
+    const state = event.personal_state;
+    const myStatus = state?.participation_status;
+    const actions = state?.available_actions ?? [];
 
     const run = async (action: () => Promise<unknown>, success: string) => {
         setBusy(true);
@@ -57,15 +60,10 @@ export const ParticipationPanel = ({
         }
     };
 
-    const join = async (participantId: string) => {
-        await joinEvent(event.id, participantId);
-        if (event.participation_type === "PRIVATE") {
-            invitationsState.reload();
-            notifyInboxChanged();
-        }
-    };
-
     const renderAction = () => {
+        if (myStatus === "REJECTED") {
+            return <span className="text-h3 text-texterror">Заявка отклонена</span>;
+        }
         if (event.status !== "PUBLISHED") {
             return <span className="text-h3 text-textsecondary">Запись на это событие закрыта.</span>;
         }
@@ -76,76 +74,28 @@ export const ParticipationPanel = ({
                 </Button>
             );
         }
-        if (myStatus === "GOING") {
-            return (
-                <>
-                    <span className="text-h3 text-textsuccess">Вы идёте! Событие уже в вашем календаре.</span>
-                    <Button state="hover1" disabled={busy} onClick={() => run(() => leaveEvent(event.id, userId), "Участие отменено.")}>
-                        Отменить участие
-                    </Button>
-                </>
-            );
-        }
-        if (myStatus === "REQUESTED") {
-            return (
-                <>
-                    {event.participation_type === "PRIVATE" ? (
-                        <Button state="hover2" disabled={busy || seats === 0} onClick={() => run(() => join(userId), "Готово, вы в списке участников!")}>
-                            {seats === 0 ? "Мест нет" : "Иду"}
-                        </Button>
-                    ) : (
-                        <span className="text-h3 text-textprimary">Заявка отправлена — ждём решения организатора.</span>
-                    )}
-                    <Button state="hover1" disabled={busy} onClick={() => run(() => leaveEvent(event.id, userId), "Заявка отозвана.")}>
-                        Отозвать заявку
-                    </Button>
-                </>
-            );
-        }
-        if (myStatus === "REJECTED") {
-            return <span className="text-h3 text-textsecondary">Заявка отклонена организатором.</span>;
-        }
-        if (invitation) {
-            const respond = (accept: boolean) =>
-                run(async () => {
-                    await respondToInvitation(invitation.id, userId, accept);
-                    invitationsState.reload();
-                    notifyInboxChanged();
-                }, accept ? "Приглашение принято — вы в списке участников!" : "Приглашение отклонено.");
-            return (
-                <>
-                    <span className="text-h3 text-textprimary">
-                        Вас пригласили!
-                    </span>
-                    <Button state="hover2" disabled={busy || seats === 0} onClick={() => respond(true)}>
-                        {seats === 0 ? "Мест нет" : "Принять — иду"}
-                    </Button>
-                    <Button state="hover1" disabled={busy} onClick={() => respond(false)}>
-                        Отклонить
-                    </Button>
-                </>
-            );
-        }
-        if (event.participation_type === "REQUEST") {
-            return (
-                <Button
-                    state="hover2"
-                    disabled={busy}
-                    onClick={() => run(() => joinEvent(event.id, userId), "Заявка отправлена организатору.")}
-                >
-                    Подать заявку
-                </Button>
-            );
-        }
-        return (
-            <Button
-                state="hover2"
-                disabled={busy || seats === 0}
-                onClick={() => run(() => join(userId), "Готово, вы в списке участников!")}
-            >
-                {seats === 0 ? "Мест нет" : "Иду"}
-            </Button>
-        );
+        const invitationId = state?.invitation_id;
+        const respond = (accept: boolean) => invitationId && run(async () => {
+            await respondToInvitation(invitationId, userId, accept);
+            notifyInboxChanged();
+        }, accept ? "Приглашение принято." : "Приглашение отклонено.");
+        const request = actions.includes("REQUEST");
+        const withdrawing = actions.includes("WITHDRAW");
+        return <>
+            {myStatus && myStatus !== "CANCELLED" && <span>{PARTICIPATION_LABELS[myStatus]}</span>}
+            {invitationId && actions.includes("ACCEPT_INVITATION") &&
+                <Button state="hover2" disabled={busy} onClick={() => respond(true)}>Принять приглашение</Button>}
+            {invitationId && actions.includes("DECLINE_INVITATION") &&
+                <Button state="hover1" disabled={busy} onClick={() => respond(false)}>Отклонить приглашение</Button>}
+            {(withdrawing || actions.includes("LEAVE")) &&
+                <Button state="hover1" disabled={busy} onClick={() => run(() => leaveEvent(event.id, userId), "Участие отменено.")}>
+                    {withdrawing ? "Отозвать заявку" : "Отменить участие"}
+                </Button>}
+            {!isOrganizer && (request || actions.includes("JOIN")) &&
+                <Button state="hover2" disabled={busy} onClick={() => run(() => joinEvent(event.id, userId), request ? "Заявка отправлена." : "Вы участвуете!")}>
+                    {request ? "Подать заявку" : "Иду"}
+                </Button>}
+        </>;
     };
 
     return (
@@ -164,57 +114,32 @@ export const ParticipationPanel = ({
                 {error && <Notice tone="error">{error}</Notice>}
             </div>
 
-            {isOrganizer && event.status === "PUBLISHED" && requests.length > 0 && (
-                <div className="flex w-full flex-col gap-2.5 rounded-lg bg-cards-surface p-4">
-                    <h2 className="text-h2 text-textprimary">Заявки ({requests.length})</h2>
-                    <PeopleList
-                        emptyText=""
-                        people={requests.map(({ user }) => ({
-                            user,
-                            actions: (
-                                <>
-                                    <Input aria-label={`Причина отказа для ${user.display_name}`} placeholder="Причина отказа (необязательно)" maxLength={500} value={reasons[user.id] ?? ""} onChange={(value) => setReasons((previous) => ({ ...previous, [user.id]: value }))} />
-                                    <Button
-                                        state="hover2"
-                                        className="!h-[30px] !px-4"
-                                        disabled={busy}
-                                        onClick={() =>
-                                            userId && run(() => reviewParticipation(event.id, user.id, userId, true), "Заявка принята.")
-                                        }
-                                    >
-                                        Принять
-                                    </Button>
-                                    <Button
-                                        state="hover1"
-                                        className="!h-[30px] !px-4"
-                                        disabled={busy}
-                                        onClick={() =>
-                                            userId && run(() => reviewParticipation(event.id, user.id, userId, false, reasons[user.id]?.trim() || undefined), "Заявка отклонена.")
-                                        }
-                                    >
-                                        Отклонить
-                                    </Button>
-                                </>
-                            ),
-                        }))}
-                    />
-                </div>
-            )}
-
-            <div className="flex w-full flex-col gap-2.5 rounded-lg bg-cards-surface p-4">
-                <h2 className="text-h2 text-textprimary">Участники</h2>
-                {participantsLoading && !participants ? (
-                    <span className="text-body text-textsecondary">Загрузка...</span>
-                ) : (
-                    <PeopleList
-                        emptyText="Пока никого — станьте первым!"
-                        people={going.map(({ user, status }) => ({
-                            user,
-                            note: user.id === event.organizer?.id ? "организатор" : PARTICIPATION_LABELS[status].toLowerCase(),
-                        }))}
-                    />
-                )}
-            </div>
+            {participantsLoading && !participants && <span>Загрузка...</span>}
+            {groups.map(([status, title]) => {
+                const members = participants?.filter((p) => p.status === status &&
+                    (status === "GOING" || status === "ATTENDED" || p.user.id !== userId)) ?? [];
+                if (!members.length && (status !== "GOING" || participantsLoading)) return null;
+                return <div key={status} className="flex w-full flex-col gap-2.5 rounded-lg bg-cards-surface p-4">
+                    <h2 className="text-h2 text-textprimary">{title} ({members.length})</h2>
+                    <PeopleList emptyText="Пока никого" people={members.map(({ user, available_actions: allowed = [] }) => ({
+                        user,
+                        note: user.id === event.organizer?.id ? "организатор" : undefined,
+                        actions: userId && allowed.length > 0 ? <>
+                            {allowed.includes("REJECT") && (
+                                <Input aria-label={`Причина отказа для ${user.display_name}`} placeholder="Причина отказа (необязательно)" maxLength={500}
+                                    value={reasons[user.id] ?? ""} onChange={(value) => setReasons((previous) => ({ ...previous, [user.id]: value }))} />
+                            )}
+                            {allowed.map((action) => (
+                                <Button key={action} state={action === "APPROVE" ? "hover2" : "hover1"} disabled={busy}
+                                    onClick={() => run(() => reviewParticipation(event.id, user.id, userId, action,
+                                        action === "REJECT" ? reasons[user.id]?.trim() || undefined : undefined), "Статус обновлён.")}>
+                                    {labels[action]}
+                                </Button>
+                            ))}
+                        </> : undefined,
+                    }))} />
+                </div>;
+            })}
         </div>
     );
 };

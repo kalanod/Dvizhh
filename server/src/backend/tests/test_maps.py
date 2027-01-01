@@ -241,6 +241,7 @@ def test_geocode_resolves_selected_uri_and_preserves_coordinate_order(client, mo
         "latitude": "59.939095",
         "longitude": "30.315868",
         "city": "Санкт-Петербург",
+        "country": "Россия",
         "address_line": "Россия, Санкт-Петербург, Невский проспект, 1",
     }
     params = parse_qs(urlparse(requests[0].full_url).query)

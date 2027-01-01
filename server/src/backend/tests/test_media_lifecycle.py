@@ -603,6 +603,7 @@ def test_pending_participant_is_visible_only_to_managers_and_author() -> None:
             assert (await http.get(path, headers=acting_as(stranger))).json() == []
             for viewer in (participant, owner):
                 listed = await http.get(path, headers=acting_as(viewer))
-                assert listed.json() == [requested.json()]
+                actions = ["APPROVE", "REJECT"] if viewer == owner else []
+                assert listed.json() == [{**requested.json(), "available_actions": actions}]
 
     asyncio.run(scenario())

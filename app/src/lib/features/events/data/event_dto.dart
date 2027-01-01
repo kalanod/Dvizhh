@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../../profile/data/api_profile_repository.dart';
 import '../domain/event.dart';
+import '../domain/participation.dart';
 import '../domain/participation_type.dart';
 import 'event_tag_dto.dart';
 
@@ -36,7 +37,16 @@ class EventDto {
         decodeProfile,
       ),
       isFavorite: personal?['is_favorite'] as bool? ?? false,
-      participationStatus: personal?['participation_status'] as String?,
+      participationStatus: ParticipationStatus.fromId(
+        personal?['participation_status'],
+      ),
+      invitationId: personal?['invitation_id'] as String?,
+      availableActions: {
+        for (final action in ParticipationAction.values)
+          if ((personal?['available_actions'] as List?)?.contains(action.id) ==
+              true)
+            action,
+      },
       participantsCount: json['participants_count'] as int,
       onlineUrl: json['online_url'] as String?,
       priceType: json['price_type'] as String,
@@ -52,6 +62,7 @@ EventPlace decodeEventPlace(Json place) => EventPlace(
   name: place['name'] as String?,
   address: place['address_line'] as String?,
   city: place['city'] as String?,
+  country: place['country'] as String?,
   latitude: double.tryParse(place['latitude'].toString()),
   longitude: double.tryParse(place['longitude'].toString()),
 );

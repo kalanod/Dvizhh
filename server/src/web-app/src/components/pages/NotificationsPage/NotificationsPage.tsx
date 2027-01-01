@@ -106,17 +106,18 @@ const InvitationsBlock = ({ userId }: { userId: string }) => {
 
 const InvitationRow = ({ card, busy, onRespond }: { card: InvitationCard; busy: boolean; onRespond: (accept: boolean) => void }) => {
     const { invitation, event } = card;
+    const actions = event.personal_state?.available_actions ?? [];
 
     return (
         <div className="flex w-full flex-col gap-2 rounded-lg border-2 border-borderlight p-2 sm:p-3">
             <EventCard event={event} />
             <div className="flex flex-wrap items-center gap-2">
-                <Button state="hover2" className="!h-[30px] !px-4" disabled={busy} onClick={() => onRespond(true)}>
+                {actions.includes("ACCEPT_INVITATION") && <Button state="hover2" className="!h-[30px] !px-4" disabled={busy} onClick={() => onRespond(true)}>
                     Принять — иду
-                </Button>
-                <Button state="hover1" className="!h-[30px] !px-4" disabled={busy} onClick={() => onRespond(false)}>
+                </Button>}
+                {actions.includes("DECLINE_INVITATION") && <Button state="hover1" className="!h-[30px] !px-4" disabled={busy} onClick={() => onRespond(false)}>
                     Отклонить
-                </Button>
+                </Button>}
                 <span className="text-small text-textsecondary">
                     {formatAgo(invitation.created_at)}
                 </span>

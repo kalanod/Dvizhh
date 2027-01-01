@@ -30,17 +30,25 @@ class MediaUpload {
   final ApiClient _api;
 
   Future<String> upload(String ownerId, SelectedImage image) async {
+    final result = await send(
+      '/media',
+      image.bytes,
+      query: {'user_id': ownerId, 'filename': image.name},
+    );
+    return result['id'] as String;
+  }
+
+  Future<Json> send(String path, Uint8List bytes, {Json? query}) async {
     final config = await _api.request('/media/config') as Json;
-    if (image.bytes.length > (config['max_bytes'] as int)) {
+    if (bytes.length > (config['max_bytes'] as int)) {
       throw const FormatException('Изображение превышает допустимый размер.');
     }
-    final result = await _api.request(
-      '/media',
+    return await _api.request(
+      path,
       method: 'POST',
       contentType: 'application/octet-stream',
-      query: {'user_id': ownerId, 'filename': image.name},
-      body: image.bytes,
+      query: query,
+      body: bytes,
     ) as Json;
-    return result['id'] as String;
   }
 }

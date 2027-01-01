@@ -8,6 +8,9 @@ export const FORMAT_LABELS: Record<EventFormat, string> = {
 
 export const PARTICIPATION_LABELS: Record<ParticipationStatus, string> = {
     GOING: "Идёт",
+    INVITED: "Приглашён",
+    ATTENDED: "Посетил",
+    NO_SHOW: "Не пришёл",
     REQUESTED: "Заявка",
     REJECTED: "Отклонено",
     CANCELLED: "Отменено",

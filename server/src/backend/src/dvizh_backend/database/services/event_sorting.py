@@ -20,6 +20,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from dvizh_backend.api.schemas.event import EventSort
 from dvizh_backend.database.geo import GeographyPoint
+from dvizh_backend.domain.transitions import OCCUPIED
 
 from ..models import (
     Event,
@@ -31,7 +32,7 @@ from ..models import (
     EventTag,
     Location,
 )
-from ..models.enums import InteractionType, ParticipationStatus
+from ..models.enums import InteractionType
 from .exceptions import EventSortError
 
 
@@ -235,7 +236,7 @@ class RelevanceSorting(EventSorting):
                 select(func.count(EventParticipation.id))
                 .where(
                     EventParticipation.occurrence_id == EventOccurrence.id,
-                    EventParticipation.status == ParticipationStatus.GOING,
+                    EventParticipation.status.in_(OCCUPIED),
                 )
                 .correlate(EventOccurrence)
                 .scalar_subquery()

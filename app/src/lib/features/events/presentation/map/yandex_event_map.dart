@@ -168,7 +168,6 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
     _mapBrightness = null;
     final map = window.map;
     map
-      ..rotateGesturesEnabled = false
       ..tiltGesturesEnabled = false
       ..poiLimit = 12
       ..set2DMode(true)
@@ -198,6 +197,7 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
   void _syncMapGestures(ya.Map map) {
     final enabled = !widget.surface.holdingPreview;
     map
+      ..rotateGesturesEnabled = enabled
       ..scrollGesturesEnabled = enabled
       ..zoomGesturesEnabled = enabled;
   }
@@ -218,23 +218,26 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
       );
   }
 
-  ya.CameraPosition _cameraPosition(MapCameraTarget target) =>
-      ya.CameraPosition(
-        ya.Point(
-          latitude: target.center.latitude,
-          longitude: target.center.longitude,
-        ),
-        zoom: target.zoom,
-        azimuth: 0,
-        tilt: 0,
-      );
+  ya.CameraPosition _cameraPosition(
+    MapCameraTarget target, {
+    double azimuth = 0,
+  }) => ya.CameraPosition(
+    ya.Point(
+      latitude: target.center.latitude,
+      longitude: target.center.longitude,
+    ),
+    zoom: target.zoom,
+    azimuth: azimuth,
+    tilt: 0,
+  );
 
   void _move() {
     final window = _window;
     final target = widget.surface.cameraTarget.value;
     if (window == null || !window.isValid() || target == null) return;
     final map = window.map;
-    var position = _cameraPosition(target);
+    final azimuth = map.cameraPosition.azimuth;
+    var position = _cameraPosition(target, azimuth: azimuth);
     final bounds = target.bounds;
     if (bounds != null &&
         bounds.west < bounds.east &&
@@ -247,14 +250,14 @@ class _YandexEventMapState extends ConsumerState<YandexEventMap>
       );
       final fitted = map.cameraPositionForGeometry(
         geometry,
-        azimuth: 0,
+        azimuth: azimuth,
         tilt: 0,
       );
       if (fitted.zoom > target.zoom) {
         position = ya.CameraPosition(
           fitted.target,
           zoom: math.min(fitted.zoom, maxEventMapZoom),
-          azimuth: 0,
+          azimuth: azimuth,
           tilt: 0,
         );
       }

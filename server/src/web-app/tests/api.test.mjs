@@ -98,6 +98,33 @@ after(() => {
     rmSync(output, { recursive: true, force: true });
 });
 
+test("gallery lists by page, posts raw photos and removes by event and media ID", async (t) => {
+    const calls = [];
+    const signal = new AbortController().signal;
+    const file = new File(["photo"], "private.jpg", { type: "image/jpeg" });
+    const photo = { id: "p", can_delete: true };
+    const page = { items: [photo], can_upload: true, has_more: false };
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+        calls.push([options.method, url.pathname + url.search]);
+        assert.equal(options.signal, signal);
+        assert.equal(options.credentials, "same-origin");
+        if (options.method === "GET") return Response.json(page);
+        assert.equal(options.headers["X-Dvizh-Account"], "1");
+        if (options.method === "DELETE") return new Response(null, { status: 204 });
+        assert.equal(options.headers["Content-Type"], "application/octet-stream");
+        assert.equal(options.body, file);
+        return Response.json(photo, { status: 201 });
+    });
+    assert.deepEqual(await media.getGallery("e", 24, 24, signal), page);
+    assert.deepEqual(await media.uploadGalleryPhoto("e", file, signal), photo);
+    assert.equal(await media.deleteGalleryPhoto("e", "p", signal), undefined);
+    assert.deepEqual(calls, [
+        ["GET", "/api/events/e/gallery?offset=24&limit=24"],
+        ["POST", "/api/events/e/gallery"],
+        ["DELETE", "/api/events/e/gallery/p"],
+    ]);
+});
+
 test("parallel expired-access responses wait for one cookie refresh and retry", async (t) => {
     let restored = false;
     let refreshes = 0;
@@ -970,13 +997,13 @@ test("invitations without expiry, revocation, sent list and rejection reason fol
     await api.inviteToEvent("event-1", { actor_id: "owner-1", invitee_id: "stranger-1", message: "Hello" });
     await personal.listEventInvitations("event-1", "owner-1", { offset: 100, limit: 20 });
     await personal.revokeInvitation("inv-1", "owner-1");
-    await api.reviewParticipation("event-1", "user-1", "owner-1", false, "No places");
+    await api.reviewParticipation("event-1", "user-1", "owner-1", "REJECT", "No places");
     assert.equal(JSON.parse(calls[0].body).expires_at, undefined);
     assert.equal(calls[1].url.searchParams.get("actor_id"), "owner-1");
     assert.equal(calls[1].url.searchParams.get("offset"), "100");
     assert.equal(calls[2].options.method, "DELETE");
     assert.equal(calls[2].url.searchParams.get("actor_id"), "owner-1");
-    assert.equal(JSON.parse(calls[3].body).reason, "No places");
+    assert.deepEqual(JSON.parse(calls[3].body), { actor_id: "owner-1", action: "REJECT", reason: "No places" });
 });
 
 test("event wall times use the selected zone and reject DST gaps", () => {

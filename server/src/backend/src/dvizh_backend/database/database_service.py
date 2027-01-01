@@ -47,6 +47,13 @@ class DatabaseService:
                             "Media rollback cleanup failed", extra=error_fields(exc)
                         )
                 raise
+            for cleanup in session.info.pop("commit_callbacks", []):
+                try:
+                    await cleanup()
+                except Exception as exc:
+                    logging.getLogger(__name__).error(
+                        "Media post-commit cleanup failed", extra=error_fields(exc)
+                    )
 
     async def ping(self) -> None:
         async with self.engine.connect() as connection:

@@ -32,38 +32,71 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/ci/auto_release.py
 
+  android:
+    needs: versions
+    if: needs.versions.outputs.app != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-build.yml
+    with:
+      tag: ${{ needs.versions.outputs.app }}
+    secrets:
+      MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      APP_PUBLISH_TOKEN: ${{ secrets.APP_PUBLISH_TOKEN }}
+
   server:
     needs: versions
     if: needs.versions.outputs.server != ''
     permissions:
       contents: write
       packages: write
-    uses: ./.github/workflows/server.yml
+    uses: ./.github/workflows/server-build.yml
     with:
       tag: ${{ needs.versions.outputs.server }}
-      app_tag: ${{ needs.versions.outputs.app }}
+
+  ready:
+    needs: [versions, android, server]
+    if: >-
+      !cancelled() && needs.versions.result == 'success' &&
+      (needs.versions.outputs.app != '' || needs.versions.outputs.server != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every planned publication
+        env:
+          APP: ${{ needs.versions.outputs.app }}
+          SERVER: ${{ needs.versions.outputs.server }}
+          APK_RESULT: ${{ needs.android.result }}
+          SERVER_RESULT: ${{ needs.server.result }}
+        run: |
+          set -eu
+          if [[ -n "$APP" ]]; then test "$APK_RESULT" = success; fi
+          if [[ -n "$SERVER" ]]; then test "$SERVER_RESULT" = success; fi
+
+  android-deploy:
+    needs: [versions, ready]
+    if: "!cancelled() && needs.ready.result == 'success' && needs.versions.outputs.app != ''"
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-deploy.yml
+    with:
+      tag: ${{ needs.versions.outputs.app }}
     secrets:
-      MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
+      APP_PUBLISH_TOKEN: ${{ secrets.APP_PUBLISH_TOKEN }}
+
+  server-deploy:
+    needs: [versions, ready]
+    if: "!cancelled() && needs.ready.result == 'success' && needs.versions.outputs.server != ''"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/server-deploy.yml
+    with:
+      tag: ${{ needs.versions.outputs.server }}
+    secrets:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-
-  android:
-    needs: [versions, server]
-    if: >-
-      !cancelled() && needs.versions.result == 'success' && needs.versions.outputs.app != '' &&
-      (needs.server.result == 'success' ||
-      (needs.versions.outputs.server == '' && needs.server.result == 'skipped'))
-    permissions:
-      contents: write
-    uses: ./.github/workflows/android.yml
-    with:
-      tag: ${{ needs.versions.outputs.app }}
-      prebuilt: ${{ needs.versions.outputs.server != '' }}
-    secrets:
-      MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      APP_PUBLISH_TOKEN: ${{ secrets.APP_PUBLISH_TOKEN }}

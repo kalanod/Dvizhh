@@ -1,23 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/network/api_providers.dart';
 import '../../../design_system/async_content.dart';
 import '../../../design_system/tab_swipe.dart';
 import '../../auth/presentation/session_provider.dart';
-import '../data/api_profile_repository.dart';
 import '../domain/profile.dart';
+import 'friends_providers.dart';
 import 'friendship_actions.dart';
 import 'profile_avatar.dart';
-
-final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
-  return ApiProfileRepository(ref.watch(apiClientProvider));
-});
-
-final profileProvider = FutureProvider.autoDispose.family((ref, String id) {
-  return ref.watch(profileRepositoryProvider).get(id);
-});
+import 'profile_providers.dart';
+import 'user_preview_tile.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key, this.id});
@@ -63,18 +58,48 @@ class ProfileScreen extends ConsumerWidget {
             builder: (profile) => _ProfileContent(
               profile: profile,
               viewerId: account?.id,
-              onRefresh: () => ref
-                  .refresh(provider.future)
-                  .then<void>(
-                    (_) {},
-                    onError: (
-                      Object _,
-                    ) {}, // AsyncContent shows the refresh error.
-                  ),
+              onRefresh: () async {
+                if (profileId == account?.id) {
+                  ref.invalidate(friendPreviewProvider(profileId));
+                }
+                await ref
+                    .refresh(provider.future)
+                    .then<void>((_) {}, onError: (Object _) {});
+              },
             ),
           );
         },
       ),
+    );
+  }
+}
+
+class _FriendsPreview extends ConsumerWidget {
+  const _FriendsPreview({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final preview = ref.watch(friendPreviewProvider(id)).value;
+    final total = preview?.total ?? 0;
+    final word = switch (total % 100) {
+      >= 11 && <= 14 => 'друзей',
+      _ => switch (total % 10) {
+        1 => 'друг',
+        >= 2 && <= 4 => 'друга',
+        _ => 'друзей',
+      },
+    };
+    return UserPreviewTile(
+      title: 'Друзья',
+      people: preview?.people ?? const [],
+      total: total,
+      caption: preview == null
+          ? 'Открыть список'
+          : total == 0
+          ? 'Пока нет друзей'
+          : '$total $word',
+      onTap: () => context.pushNamed('friends'),
     );
   }
 }
@@ -95,7 +120,6 @@ class _ProfileContent extends StatelessWidget {
     final ownsProfile = viewerId == profile.id;
     final bio = profile.bio?.trim();
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
 
     return SafeArea(
       top: false,
@@ -142,46 +166,74 @@ class _ProfileContent extends StatelessWidget {
                           ),
                         ),
                       ),
-                    if (ownsProfile) ...[
-                      TabSwipeBoundary(
-                        child: _ProfilePanel(
-                          child: ListTile(
-                            minTileHeight: 68,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                            ),
-                            leading: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: colors.secondaryContainer,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: SizedBox.square(
-                                dimension: 42,
-                                child: Icon(
-                                  Icons.people_outline_rounded,
-                                  color: colors.onSecondaryContainer,
-                                ),
-                              ),
-                            ),
-                            title: Text(
-                              'Друзья',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            trailing: Icon(
-                              Icons.chevron_right_rounded,
-                              color: colors.onSurfaceVariant,
-                            ),
-                            onTap: () => context.pushNamed('friends'),
-                          ),
-                        ),
-                      ),
-                    ],
+                    if (ownsProfile)
+                      TabSwipeBoundary(child: _FriendsPreview(id: profile.id)),
+                    if (profile.createdAt case final createdAt?)
+                      _ProfileAge(createdAt: createdAt),
                   ],
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+String profileAgeLabel(DateTime createdAt, DateTime now) {
+  DateTime day(DateTime date) => DateTime.utc(date.year, date.month, date.day);
+  final elapsed = day(now.toLocal())
+      .difference(day(createdAt.toLocal()))
+      .inDays;
+  final days = elapsed < 0 ? 1 : elapsed + 1;
+  final unit = switch (days % 100) {
+    >= 11 && <= 14 => 'дней',
+    _ => switch (days % 10) {
+      1 => 'день',
+      >= 2 && <= 4 => 'дня',
+      _ => 'дней',
+    },
+  };
+  return 'На движ уже $days $unit';
+}
+
+final _todayProvider = Provider.autoDispose((ref) {
+  final now = DateTime.now();
+  final midnight = DateTime(now.year, now.month, now.day + 1);
+  final timer = Timer(midnight.difference(now), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return now;
+});
+
+class _ProfileAge extends ConsumerWidget {
+  const _ProfileAge({required this.createdAt});
+  final DateTime createdAt;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 6,
+        children: [
+          Flexible(
+            child: Text(
+              profileAgeLabel(createdAt, ref.watch(_todayProvider)),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const Icon(
+            Icons.favorite_rounded,
+            color: Color(0xffed526e),
+            size: 18,
+          ),
+        ],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dvizzh_app/core/media/media_upload.dart';
 import 'package:dvizzh_app/features/auth/presentation/session_provider.dart';
+import 'package:dvizzh_app/features/events/domain/participation.dart';
 import 'package:dvizzh_app/features/events/presentation/event_editor_providers.dart';
 import 'package:dvizzh_app/features/events/presentation/event_providers.dart';
 import 'package:dvizzh_app/features/notifications/presentation/inbox_providers.dart';
@@ -23,15 +24,29 @@ void main() {
     await inbox.invite(eventId, organizer.id, 'demo-user');
     final sent = await inbox.sent(eventId, organizer.id, offset: 0, limit: 20);
     expect(sent.single.status, 'PENDING');
+    final pending = (await editor.participants(eventId)).single;
+    expect(pending.status, ParticipationStatus.invited);
+    expect(pending.actions, isEmpty);
+    expect(pending.profile.id, 'demo-user');
     await auth.logout();
 
     final guest = await auth.login('demo', 'demo12345');
     final incoming = await inbox.incoming(guest.id, offset: 0, limit: 20);
     expect(incoming.single.event.id, eventId);
+    expect(
+      incoming.single.event.participationStatus,
+      ParticipationStatus.invited,
+    );
+    expect(incoming.single.event.invitationId, incoming.single.invitation.id);
+    expect(incoming.single.event.availableActions, {
+      ParticipationAction.acceptInvitation,
+      ParticipationAction.declineInvitation,
+    });
+    expect(incoming.single.event.participantsCount, 0);
     await inbox.respond(incoming.single.invitation.id, guest.id, true);
     expect(
       (await events.get(eventId, viewerId: guest.id)).participationStatus,
-      'GOING',
+      ParticipationStatus.going,
     );
     expect(await inbox.incoming(guest.id, offset: 0, limit: 20), isEmpty);
     await auth.logout();

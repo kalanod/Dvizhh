@@ -61,6 +61,7 @@ class MediaAsset(Base):
 class EventMedia(Base):
     __tablename__ = "event_media"
     __table_args__ = (
+        Index("ix_event_media_media_id", "media_id"),
         Index("ix_event_media_event_role_sort", "event_id", "role", "sort_order"),
         Index(
             "uq_event_media_cover",

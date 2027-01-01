@@ -28,7 +28,6 @@ from dvizh_backend.database.models.enums import (
     EventOrigin,
     EventParticipationType,
     EventStatus,
-    ParticipationStatus,
     ProfileStatus,
 )
 from dvizh_backend.database.services.access import can_manage_event, can_view_event_details
@@ -43,6 +42,7 @@ from dvizh_backend.database.services.exceptions import (
     PermissionDeniedError,
 )
 from dvizh_backend.database.services.participation import ParticipationService
+from dvizh_backend.domain.transitions import OCCUPIED, ManagerAction, manager_actions
 from dvizh_backend.services.event_presenter import EventPresenter
 from dvizh_backend.services.place_geocoding import ProfileCityGeocoder
 
@@ -191,10 +191,11 @@ class EventService:
         }
         return [
             InvitationCardDTO(
-                invitation=InvitationDTO.model_validate(item), event=dtos[item.occurrence_id]
+                invitation=InvitationDTO.model_validate(item), event=card
             )
             for item in invitations
-            if item.occurrence_id in dtos
+            if (card := dtos.get(item.occurrence_id)) is not None
+            and card.personal_state is not None and card.personal_state.invitation_id == item.id
         ]
 
     async def list_event_invitations(
@@ -340,12 +341,15 @@ class EventService:
         )
         participants = await self.queries.list_participants(row.occurrence.id)
         return [
-            ParticipantDTO(user=UserSummaryDTO.model_validate(profile), status=participation.status)
-            for participation, profile in participants
-            if (
-                    is_manager or participation.status == ParticipationStatus.GOING
-                    or participation.user_id == viewer_id
+            ParticipantDTO(
+                user=UserSummaryDTO.model_validate(profile),
+                status=status,
+                available_actions=manager_actions(
+                    status, row.event, row.occurrence, row.participants_count,
+                ) if is_manager and viewer_id != profile.id and status != "INVITED" else [],
             )
+            for profile, status in participants
+            if is_manager or status in OCCUPIED or profile.id == viewer_id
         ]
 
     async def join(self, event_id: UUID, user_id: UUID) -> ParticipantDTO:
@@ -362,7 +366,7 @@ class EventService:
             user_id: UUID,
             actor_user_id: UUID,
             *,
-            accept: bool,
+            action: ManagerAction,
             reason: str | None = None,
     ) -> ParticipantDTO:
         row = await self._require_row(event_id)
@@ -370,11 +374,15 @@ class EventService:
         if participation is None:
             raise EntityNotFoundError("Participation not found")
         profile = await self._require_profile(user_id)
-        participation = await self.participations.decide_request(
-            participation.id, actor_user_id, approve=accept, reason=reason
+        participation = await self.participations.manage(
+            participation.id, actor_user_id, action=action, reason=reason
         )
+        updated = await self._require_row(event_id)
         return ParticipantDTO(
-            user=UserSummaryDTO.model_validate(profile), status=participation.status
+            user=UserSummaryDTO.model_validate(profile), status=participation.status,
+            available_actions=manager_actions(
+                participation.status, updated.event, updated.occurrence, updated.participants_count,
+            ),
         )
 
     async def leave(self, event_id: UUID, user_id: UUID) -> None:

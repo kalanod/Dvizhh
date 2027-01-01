@@ -1,8 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/app_date.dart';
 import '../../../design_system/tab_swipe.dart';
+import '../../events/presentation/address_locality.dart';
 import '../../events/presentation/event_card.dart';
 import '../domain/calendar_schedule.dart';
 import 'calendar_grid.dart';
@@ -11,7 +13,7 @@ String _clock(BuildContext context, DateTime value) => MaterialLocalizations.of(
   context,
 ).formatTimeOfDay(TimeOfDay.fromDateTime(value), alwaysUse24HourFormat: true);
 
-class AgendaTile extends StatelessWidget {
+class AgendaTile extends ConsumerWidget {
   const AgendaTile({super.key, required this.entry, required this.day});
   final CalendarEntry entry;
   final DateTime day;
@@ -32,11 +34,13 @@ class AgendaTile extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final event = entry.event;
     final theme = Theme.of(context);
     final color = calendarColor(context, entry);
-    final place = event.format == 'ONLINE' ? 'Онлайн' : event.place?.label;
+    final place = event.format == 'ONLINE'
+        ? 'Онлайн'
+        : displayAddress(ref, event.place);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: calendarMotion(context),

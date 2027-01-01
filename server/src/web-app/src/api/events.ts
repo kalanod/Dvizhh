@@ -7,6 +7,7 @@ import type {
     EventFilters,
     EventInput,
     Invitation,
+    ManagerAction,
     Participant,
     ParticipationType,
 } from "../models";
@@ -66,10 +67,10 @@ export const listParticipants = (eventId: string, signal?: AbortSignal, viewerId
 export const joinEvent = (eventId: string, userId: string) =>
     request<Participant>(`/events/${eventId}/participants`, { method: "POST", body: { user_id: userId } });
 
-export const reviewParticipation = (eventId: string, userId: string, actorId: string, accept: boolean, reason?: string) =>
+export const reviewParticipation = (eventId: string, userId: string, actorId: string, action: ManagerAction, reason?: string) =>
     request<Participant>(`/events/${eventId}/participants/${userId}`, {
         method: "PATCH",
-        body: { actor_id: actorId, accept, reason },
+        body: { actor_id: actorId, action, reason },
     });
 
 export const leaveEvent = (eventId: string, userId: string) =>

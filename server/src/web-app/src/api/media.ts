@@ -16,7 +16,32 @@ export interface UploadedMedia {
     height: number;
 }
 
-export const getMediaConfig = () => request<MediaConfig>("/media/config");
+export const getMediaConfig = (signal?: AbortSignal) => request<MediaConfig>("/media/config", { signal });
+
+export interface GalleryPhoto {
+    id: string;
+    content_url: string;
+    uploaded_by_user_id: string;
+    created_at: string;
+    width: number | null;
+    height: number | null;
+    can_delete: boolean;
+}
+
+interface GalleryPage {
+    items: GalleryPhoto[];
+    can_upload: boolean;
+    has_more: boolean;
+}
+
+export const getGallery = (eventId: string, offset: number, limit: number, signal?: AbortSignal) =>
+    request<GalleryPage>(`/events/${eventId}/gallery`, { query: { offset, limit }, signal });
+
+export const uploadGalleryPhoto = (eventId: string, file: File, signal?: AbortSignal) =>
+    request<GalleryPhoto>(`/events/${eventId}/gallery`, { method: "POST", rawBody: file, signal });
+
+export const deleteGalleryPhoto = (eventId: string, mediaId: string, signal?: AbortSignal) =>
+    request<void>(`/events/${eventId}/gallery/${mediaId}`, { method: "DELETE", signal });
 
 export const uploadImage = (userId: string, file: File) =>
     request<UploadedMedia>("/media", {

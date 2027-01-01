@@ -320,6 +320,8 @@ def test_favorites_dismissal_personal_cards_and_retry_logs() -> None:
                 "is_favorite": False,
                 "is_dismissed": True,
                 "participation_status": None,
+                "invitation_id": None,
+                "available_actions": ["JOIN"],
             }
             assert (await http.get(f"/api/events/{event_id}")).json()["personal_state"] is None
             mine = await http.get(favorites, headers=viewer_auth)
@@ -329,6 +331,8 @@ def test_favorites_dismissal_personal_cards_and_retry_logs() -> None:
                 "is_favorite": True,
                 "is_dismissed": False,
                 "participation_status": None,
+                "invitation_id": None,
+                "available_actions": ["JOIN"],
             }
             cleared_dismissal = await http.delete(dismissal, headers=viewer_auth)
             assert cleared_dismissal.json()["personal_state"]["is_favorite"]
@@ -488,6 +492,10 @@ def test_invitation_permission_capacity_and_idempotent_acceptance() -> None:
             )
             assert sorted(response.status_code for response in responses) == [200, 409]
             winner = 0 if responses[0].status_code == 200 else 1
+            loser = (second, first)[winner]
+            inbox = await http.get(f"/api/users/{loser}/invitations", headers=acting_as(loser))
+            state = inbox.json()[0]["event"]["personal_state"]
+            assert state["available_actions"] == ["DECLINE_INVITATION"]
             for _ in range(2):
                 retry = await http.patch(
                     f"/api/invitations/{invitations[winner]}",
@@ -783,5 +791,132 @@ def test_organizer_can_list_and_revoke_sent_invitations_after_reload() -> None:
             assert refreshed.json()[0]["status"] == "REVOKED"
             inbox = await http.get(f"/api/users/{recipient}/invitations", headers=recipient_auth)
             assert inbox.json() == []
+
+    asyncio.run(scenario())
+
+
+def test_participation_graph_and_invitation_projection() -> None:
+    async def scenario() -> None:
+        async with client() as (http, database):
+            owner, member, other = await user(http), await user(http), await user(http)
+            auth = acting_as(member)
+            admin = acting_as(owner)
+            card = await event(http, owner, participation_type="REQUEST", capacity=1)
+            url = f"/api/events/{card['id']}"
+            roster = f"{url}/participants"
+            invitation = await invite(http, card["id"], owner, member)
+
+            async def detail():
+                response = await http.get(url, headers=auth)
+                assert response.status_code == 200, response.text
+                return response.json()
+
+            async def manage(action, expected=200, actor=owner, target=member):
+                response = await http.patch(
+                    f"{roster}/{target}", headers=acting_as(actor),
+                    json={"actor_id": actor, "action": action},
+                )
+                assert response.status_code == expected, response.text
+                return response.json()
+
+            invited = await detail()
+            assert invited["participants_count"] == 0
+            state = invited["personal_state"]
+            assert state["participation_status"] == "INVITED"
+            assert state["invitation_id"] == invitation
+            assert state["available_actions"] == ["ACCEPT_INVITATION", "DECLINE_INVITATION"]
+            assert (await http.get(roster, headers=admin)).json()[0]["status"] == "INVITED"
+            assert (await http.get(roster, headers=acting_as(other))).json() == []
+            assert (await http.get(f"/api/users/{member}/calendar", headers=auth)).json() == []
+            answer = f"/api/invitations/{invitation}"
+            response = await http.patch(answer, headers=auth, json={
+                "user_id": member, "accept": False,
+            })
+            assert response.status_code == 200
+            assert (await detail())["personal_state"]["available_actions"] == ["REQUEST"]
+            assert await invite(http, card["id"], owner, member) == invitation
+            response = await http.patch(answer, headers=auth, json={
+                "user_id": member, "accept": True,
+            })
+            assert response.status_code == 200
+            assert (await detail())["participants_count"] == 1
+            await manage("EXCLUDE", 403, actor=other)
+            await manage("REJECT", 409)
+            excluded = await manage("EXCLUDE")
+            assert excluded["status"] == "REJECTED"
+            assert excluded["available_actions"] == ["RESTORE", "REOPEN"]
+            assert (await detail())["personal_state"]["available_actions"] == []
+            assert (await http.get(roster, headers=acting_as(other))).json() == []
+            for collection in ("events?kind=participating", "events?kind=requested", "calendar"):
+                response = await http.get(f"/api/users/{member}/{collection}", headers=auth)
+                assert response.json() == []
+            response = await http.post(roster, headers=auth, json={"user_id": member})
+            assert response.status_code == 409
+            response = await http.post(f"{url}/invitations", headers=admin, json={
+                "actor_id": owner, "invitee_id": member,
+            })
+            assert response.status_code == 409
+            response = await http.patch(answer, headers=auth, json={
+                "user_id": member, "accept": True,
+            })
+            assert response.status_code == 409
+            assert (await manage("REOPEN"))["status"] == "REQUESTED"
+            assert (await manage("APPROVE"))["status"] == "GOING"
+            assert (await manage("MARK_ATTENDED"))["status"] == "ATTENDED"
+            assert (await detail())["participants_count"] == 1
+            assert (await manage("MARK_NO_SHOW"))["status"] == "NO_SHOW"
+            assert (await detail())["participants_count"] == 0
+            await http.post(roster, headers=acting_as(other), json={"user_id": other})
+            await manage("APPROVE", target=other)
+            await manage("MARK_ATTENDED", 409)
+            await http.delete(f"{roster}/{other}", headers=acting_as(other))
+            await manage("RESTORE", 409, target=other)
+            assert (await manage("MARK_ATTENDED"))["status"] == "ATTENDED"
+            async with database.session() as session:
+                changes = (await session.scalars(
+                    select(ParticipationStatusHistory.to_status)
+                    .join(EventParticipation)
+                    .where(EventParticipation.user_id == member)
+                    .order_by(ParticipationStatusHistory.id)
+                )).all()
+                assert changes == [
+                    "GOING", "REJECTED", "REQUESTED", "GOING", "ATTENDED", "NO_SHOW", "ATTENDED",
+                ]
+
+    asyncio.run(scenario())
+
+
+def test_friend_preview_ranks_shared_past_participations() -> None:
+    async def scenario() -> None:
+        async with client() as (http, database):
+            me, host = await user(http), await user(http)
+            auth = acting_as(me)
+            url = f"/api/users/{me}/friends"
+            assert (await http.get(url + "/preview", headers=auth)).json() == {
+                "items": [], "total": 0,
+            }
+            assert (await http.get(url + "/preview", headers=acting_as(host))).status_code == 403
+            friends = [await user(http) for _ in range(4)]
+            for friend in [*friends, host]:
+                assert (await http.put(f"{url}/{friend}", headers=auth)).status_code == 200
+                if friend != host:
+                    response = await http.patch(
+                        f"/api/users/{friend}/friends/{me}", headers=acting_as(friend),
+                        json={"accept": True},
+                    )
+                    assert response.status_code == 200
+            for days in (-1, -2, -3, 1, 2):
+                start = datetime.now(UTC) + timedelta(days=days)
+                card = await event(http, host, starts_at=start.isoformat())
+                going = friends[:4 + days] if days < 0 else friends[3:]
+                async with database.session() as session:
+                    for uid in [me, *friends]:
+                        session.add(EventParticipation(
+                            occurrence_id=card["occurrence_id"], user_id=uid,
+                            status="GOING" if uid == me or uid in going else "REJECTED",
+                        ))
+            data = (await http.get(url + "/preview", headers=auth)).json()
+            assert data["total"] == 4
+            assert [item["id"] for item in data["items"]] == friends[:3]
 
     asyncio.run(scenario())

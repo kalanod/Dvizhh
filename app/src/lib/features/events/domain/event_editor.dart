@@ -1,5 +1,6 @@
 import '../../profile/domain/profile.dart';
 import 'event.dart';
+import 'participation.dart';
 import 'participation_type.dart';
 
 typedef EventInput = ({
@@ -24,7 +25,11 @@ typedef PlaceSuggestion = ({
   String address,
   String uri,
 });
-typedef EventParticipant = ({Profile profile, String status});
+typedef EventParticipant = ({
+  Profile profile,
+  ParticipationStatus status,
+  Set<ParticipantAction> actions,
+});
 
 abstract interface class EventEditorRepository {
   Future<Event> createDraft(String actorId, EventInput input);
@@ -35,7 +40,12 @@ abstract interface class EventEditorRepository {
   Future<List<PlaceSuggestion>> suggest(String query);
   Future<EventPlace> resolvePlace(String query, {String uri = ''});
   Future<List<EventParticipant>> participants(String id);
-  Future<void> review(String id, String userId, String actorId, bool accept);
+  Future<void> manageParticipant(
+    String id,
+    String userId,
+    String actorId,
+    ParticipantAction action,
+  );
 }
 
 extension EventEditorPlaceLookup on EventEditorRepository {
@@ -47,6 +57,7 @@ extension EventEditorPlaceLookup on EventEditorRepository {
     return EventPlace(
       name: place.name,
       city: place.city,
+      country: place.country,
       address: place.address,
       latitude: latitude,
       longitude: longitude,

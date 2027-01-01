@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../design_system/action_button.dart';
 import '../../../design_system/async_content.dart';
 import '../../auth/presentation/session_provider.dart';
+import '../../gallery/presentation/gallery_preview.dart';
 import '../domain/event.dart';
 import 'event_hero_cover.dart';
 import 'event_organizer.dart';
@@ -88,6 +89,10 @@ class EventDetailScreen extends ConsumerWidget {
                 ],
                 const SizedBox(height: 12),
                 EventParticipantsTile(event: value),
+                if (value.canViewGallery(viewerId)) ...[
+                  const SizedBox(height: 12),
+                  GalleryPreview(eventId: id),
+                ],
                 if (viewerId != null &&
                     viewerId == value.organizerId &&
                     value.status == 'PUBLISHED') ...[

@@ -4,13 +4,14 @@ from uuid import UUID
 
 from sqlalchemy import Select, func, or_, select, update
 
+from dvizh_backend.domain.transitions import EVENT, OCCUPIED, OCCURRENCE
+
 from ..models import Event, EventOccurrence, EventParticipation, EventTag
 from ..models.enums import (
     PUBLIC_PARTICIPATION_TYPES,
     EventPriceType,
     EventStatus,
     OccurrenceStatus,
-    ParticipationStatus,
 )
 from .access import can_manage_event
 from .base import BaseCRUDService
@@ -45,7 +46,8 @@ class EventService(BaseCRUDService[Event]):
         await self._require_manager(event, actor_user_id)
         if event.status == EventStatus.PUBLISHED:
             return event
-        if event.status != EventStatus.DRAFT:
+        target = EVENT.target(event.status, "publish")
+        if target is None:
             raise InvalidStateTransitionError("Only a draft event can be published")
 
         has_occurrence = await self.session.scalar(
@@ -54,7 +56,7 @@ class EventService(BaseCRUDService[Event]):
         if has_occurrence is None:
             raise InvalidStateTransitionError("An event needs at least one occurrence")
 
-        event.status = EventStatus.PUBLISHED
+        event.status = target
         event.published_at = datetime.now(UTC)
         await self.session.flush()
         await self.session.refresh(event)
@@ -65,17 +67,18 @@ class EventService(BaseCRUDService[Event]):
         await self._require_manager(event, actor_user_id)
         if event.status == EventStatus.CANCELLED:
             return event
-        if event.status not in {EventStatus.DRAFT, EventStatus.PUBLISHED}:
+        target = EVENT.target(event.status, "cancel")
+        if target is None:
             raise InvalidStateTransitionError("This event cannot be cancelled")
 
         now = datetime.now(UTC)
-        event.status = EventStatus.CANCELLED
+        event.status = target
         event.cancelled_at = now
         await self.session.execute(
             update(EventOccurrence)
             .where(
                 EventOccurrence.event_id == event.id,
-                EventOccurrence.status == OccurrenceStatus.SCHEDULED,
+                EventOccurrence.status.in_(tuple(OCCURRENCE.edges)),
             )
             .values(status=OccurrenceStatus.CANCELLED, cancelled_at=now)
         )
@@ -133,7 +136,7 @@ class EventService(BaseCRUDService[Event]):
                 select(func.count(EventParticipation.id))
                 .where(
                     EventParticipation.occurrence_id == EventOccurrence.id,
-                    EventParticipation.status == ParticipationStatus.GOING,
+                    EventParticipation.status.in_(OCCUPIED),
                 )
                 .correlate(EventOccurrence)
                 .scalar_subquery()

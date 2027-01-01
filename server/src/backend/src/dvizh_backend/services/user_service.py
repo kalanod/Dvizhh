@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dvizh_backend.api.schemas.account import ChangePasswordCommand
 from dvizh_backend.api.schemas.user import (
     CreateProfileDTO,
+    FriendPreviewDTO,
     FriendshipDTO,
     FriendshipRequestDTO,
     ProfileDTO,
@@ -176,6 +177,13 @@ class UserService:
         await self.friendships.flush()
         return FriendshipDTO.model_validate(friendship)
 
+    async def friend_preview(self, user_id: UUID) -> FriendPreviewDTO:
+        await self._require_active_profile(user_id)
+        profiles, total = await self.friendships.preview(user_id, limit=3)
+        return FriendPreviewDTO(
+            total=total, items=[ProfileDTO.model_validate(profile) for profile in profiles],
+        )
+
     async def search_friends(
             self, user_id: UUID, query: str, *, offset: int = 0, limit: int = 20,
     ) -> list[ProfileDTO]:
@@ -254,6 +262,7 @@ class UserService:
                 media is None
                 or media.status != MediaStatus.READY
                 or media.uploaded_by_user_id != user_id
+                or await self.media.gallery_event_id(media_id) is not None
         ):
             raise AvatarUnavailableError("Avatar must be a ready media asset owned by the user")
 
