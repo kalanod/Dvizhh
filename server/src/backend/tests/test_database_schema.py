@@ -1,7 +1,9 @@
-import pytest
+import re
 from pathlib import Path
-from sqlalchemy import CheckConstraint
 from uuid import UUID
+
+import pytest
+from sqlalchemy import CheckConstraint
 
 from dvizh_backend.database import models  # noqa: F401
 from dvizh_backend.database.base import Base
@@ -49,9 +51,10 @@ def test_migration_snapshot_covers_every_model() -> None:
         "topics",
         "event_topics",
     }
-    for table_name in legacy_tables:
-        assert f"CREATE TABLE {table_name} (" in upgrade_sql
-        assert f"DROP TABLE {table_name};" in downgrade_sql
+    created = re.findall(r"^\s*CREATE\s+TABLE\s+(\w+)\s*\(", upgrade_sql, re.I | re.M)
+    dropped = re.findall(r"^\s*DROP\s+TABLE\s+(\w+)\s*;", downgrade_sql, re.I | re.M)
+    assert set(created) == legacy_tables
+    assert set(dropped) == legacy_tables
 
 
 def test_critical_event_constraints_are_present() -> None:
