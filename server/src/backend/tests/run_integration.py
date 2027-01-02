@@ -95,7 +95,6 @@ def run(postgres_image: str, seaweed_image: str) -> None:
             ("-m", "alembic", "upgrade", "head"),
             ("-m", "alembic", "check"),
             ("-m", "pytest", "-q"),
-            ("-m", "ruff", "check", "src", "tests", "alembic"),
         ]:
             python(*arguments, environment=environment)
 

@@ -189,8 +189,8 @@ uv run python tests/run_integration.py
 
 Скрипт требует Docker и образы dvizh-postgres и chrislusf/seaweedfs:4.55. Он создаёт отдельные
 PostgreSQL и SeaweedFS с автоматически удаляемыми тестовыми данными, проверяет миграции,
-HTTP-сценарии personal и media, их совместную работу и Ruff,
-затем останавливает только свои контейнеры.
+HTTP-сценарии personal и media и их совместную работу.
+Затем он останавливает только свои контейнеры.
 Без TEST_DATABASE_URL/TEST_S3_ENDPOINT интеграционные тесты пропускаются.
 
 Проверки React-клиента: `cd web-app; npm ci; npm test; npm run lint; npm run build`.
