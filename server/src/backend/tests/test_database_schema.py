@@ -1,9 +1,8 @@
+import pytest
 import re
 from pathlib import Path
-from uuid import UUID
-
-import pytest
 from sqlalchemy import CheckConstraint
+from uuid import UUID
 
 from dvizh_backend.database import models  # noqa: F401
 from dvizh_backend.database.base import Base

@@ -1,9 +1,8 @@
 """Remove the legacy catch-all tag category and its event assignments."""
 
+import sqlalchemy as sa
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
-
-import sqlalchemy as sa
 
 from alembic import op
 

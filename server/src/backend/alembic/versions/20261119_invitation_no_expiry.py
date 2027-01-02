@@ -1,8 +1,7 @@
 """Remove invitation expiry while keeping already expired invitations closed."""
 
-from pathlib import Path
-
 import sqlalchemy as sa
+from pathlib import Path
 
 from alembic import op
 

@@ -1,8 +1,7 @@
 """Store one event price in rubles."""
 
-from pathlib import Path
-
 import sqlalchemy as sa
+from pathlib import Path
 
 from alembic import op
 

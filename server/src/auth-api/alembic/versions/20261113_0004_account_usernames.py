@@ -1,9 +1,8 @@
 """Use mandatory usernames and optional email addresses for account credentials."""
 
+import sqlalchemy as sa
 from pathlib import Path
 from uuid import UUID
-
-import sqlalchemy as sa
 
 from alembic import op
 

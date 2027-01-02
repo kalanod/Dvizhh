@@ -1,8 +1,7 @@
 """Store independently revocable web and mobile sessions."""
 
-from pathlib import Path
-
 import sqlalchemy as sa
+from pathlib import Path
 
 from alembic import op
 

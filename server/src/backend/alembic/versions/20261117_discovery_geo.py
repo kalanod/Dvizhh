@@ -1,8 +1,7 @@
 """Indexed generated geographic position for event discovery."""
 
-from pathlib import Path
-
 import sqlalchemy as sa
+from pathlib import Path
 
 from alembic import op
 from dvizh_backend.database.geo import GeoPoint
