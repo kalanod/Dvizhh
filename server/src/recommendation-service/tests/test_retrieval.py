@@ -1,7 +1,6 @@
-from uuid import UUID
-
 import pytest
 from pydantic import ValidationError
+from uuid import UUID
 
 from dvizh_recommendation.retrieval import Embedding, EmbeddingSpace, ScoredItem
 

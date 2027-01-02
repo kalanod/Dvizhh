@@ -4,6 +4,19 @@ extension _MockEventWrites on MockServer {
   bool _isOrganizer(String id, String? userId) =>
       userId != null && (events[id]?['organizer'] as Json?)?['id'] == userId;
 
+  Map<String, String> _transitions(String? status) => switch (status) {
+    'REQUESTED' => {'APPROVE': 'GOING', 'REJECT': 'REJECTED'},
+    'GOING' => {
+      'EXCLUDE': 'REJECTED',
+      'MARK_ATTENDED': 'ATTENDED',
+      'MARK_NO_SHOW': 'NO_SHOW',
+    },
+    'REJECTED' => {'RESTORE': 'GOING', 'REOPEN': 'REQUESTED'},
+    'ATTENDED' => {'MARK_NO_SHOW': 'NO_SHOW'},
+    'NO_SHOW' => {'MARK_ATTENDED': 'ATTENDED'},
+    _ => const {},
+  };
+
   MockResponse? _writeEvent(
     String method,
     List<String> path,
@@ -53,16 +66,29 @@ extension _MockEventWrites on MockServer {
         return reply(eventFor(id, userId));
       case ('GET', ['events', final id, 'participants'])
           when events.containsKey(id):
+        final manager = _isOrganizer(id, userId);
         return reply([
           for (final entry
               in (_participation[id] ?? <String, String>{}).entries)
-            if (entry.value == 'GOING' || entry.value == 'REQUESTED')
-              participant(entry.key, entry.value),
+            if (manager ||
+                entry.value == 'GOING' ||
+                entry.value == 'ATTENDED' ||
+                entry.key == userId)
+              {
+                ...participant(entry.key, entry.value),
+                'available_actions': manager
+                    ? _transitions(entry.value).keys.toList()
+                    : <String>[],
+              },
+          if (manager)
+            for (final item in _invitations.values)
+              if (item['event_id'] == id && item['status'] == 'PENDING')
+                participant(item['invitee_user_id'] as String, 'INVITED'),
         ]);
       case ('PATCH', ['events', final id, 'participants', final uid])
           when _isOrganizer(id, userId) && data['actor_id'] == userId:
-        if (_participation[id]?[uid] != 'REQUESTED') return missing();
-        final status = data['accept'] == true ? 'GOING' : 'REJECTED';
+        final status = _transitions(_participation[id]?[uid])[data['action']];
+        if (status == null) return _conflict();
         _participation[id]![uid] = status;
         return reply(participant(uid, status));
       case ('GET', ['maps', 'suggest']):
@@ -80,6 +106,7 @@ extension _MockEventWrites on MockServer {
         final query = uri.queryParameters['query'] ?? '';
         final coordinates = query.split(',').map(double.tryParse).toList();
         return reply({
+          'country': 'Россия',
           'address_line':
               coordinates.length == 2 &&
                   coordinates.every((part) => part != null)
@@ -121,6 +148,13 @@ extension _MockMediaWrites on MockServer {
     Uri uri,
   ) {
     switch ((method, path)) {
+      case ('GET', ['events', _, 'gallery']) when userId != null:
+        return reply({
+          'items': [],
+          'can_upload': true,
+          'has_more': false,
+          'total': 0,
+        });
       case ('GET', ['media', 'config']):
         return reply({
           'max_bytes': 10485760,

@@ -1,7 +1,5 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
-from os import environ
-
 from opentelemetry.context import Context
 from opentelemetry.trace import (
     INVALID_SPAN,
@@ -12,6 +10,7 @@ from opentelemetry.trace import (
     get_current_span,
 )
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+from os import environ
 
 from .errors import error_fields
 

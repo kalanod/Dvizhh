@@ -1,11 +1,10 @@
 import json
-from io import BytesIO
-from urllib.error import HTTPError
-from urllib.parse import parse_qs, urlparse
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from io import BytesIO
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlparse
 
 from dvizh_backend.api.errors import register_error_handlers
 from dvizh_backend.api.routers import maps
@@ -241,6 +240,7 @@ def test_geocode_resolves_selected_uri_and_preserves_coordinate_order(client, mo
         "latitude": "59.939095",
         "longitude": "30.315868",
         "city": "Санкт-Петербург",
+        "country": "Россия",
         "address_line": "Россия, Санкт-Петербург, Невский проспект, 1",
     }
     params = parse_qs(urlparse(requests[0].full_url).query)

@@ -1,5 +1,5 @@
 /** Варианты меток шаблона, переосмысленные для событий. */
-import { tagColorStyle } from "../../../utils/tags";
+import {tagColorStyle} from "../../../utils/tags";
 
 export type TagVariant = "topic" | "format" | "price" | "policy" | "muted";
 
@@ -19,7 +19,7 @@ const variantClassMap: Record<TagVariant, string> = {
     muted: "bg-secondary text-textthird",
 };
 
-export const Tag = ({ label, variant = "topic", className = "", onClick, color }: TagProps) => {
+export const Tag = ({label, variant = "topic", className = "", onClick, color}: TagProps) => {
     const classes = `inline-flex min-h-[20px] max-w-full w-fit items-center justify-center rounded-lg px-[6px] ${color ? "border text-textprimary" : variantClassMap[variant]} ${className}`;
     const style = color ? tagColorStyle(color) : undefined;
     const content = <span className="text-small">{label}</span>;

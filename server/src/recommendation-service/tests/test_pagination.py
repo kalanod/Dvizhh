@@ -1,10 +1,9 @@
 import asyncio
+import pytest
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from uuid import uuid4
-
-import pytest
 from redis.asyncio import Redis
+from uuid import uuid4
 
 from dvizh_recommendation.pagination import (
     IncompleteRecommendations,

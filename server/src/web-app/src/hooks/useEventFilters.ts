@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import {useMemo} from "react";
+import {useSearchParams} from "react-router-dom";
 
 export interface FeedFilters {
     q: string;
@@ -45,10 +45,10 @@ export const useEventFilters = () => {
                 next.set(param, value === true ? "1" : value);
             }
         }
-        setSearchParams(next, { replace: true });
+        setSearchParams(next, {replace: true});
     };
 
-    const clearFilters = () => setSearchParams({}, { replace: true });
+    const clearFilters = () => setSearchParams({}, {replace: true});
 
     const activeCount = [
         filters.tagId,
@@ -58,5 +58,5 @@ export const useEventFilters = () => {
         filters.withFriends,
     ].filter(Boolean).length;
 
-    return { filters, setFilters, clearFilters, activeCount };
+    return {filters, setFilters, clearFilters, activeCount};
 };

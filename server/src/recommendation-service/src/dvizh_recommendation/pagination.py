@@ -3,12 +3,10 @@ import hashlib
 import json
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from redis.asyncio import Redis
 from uuid import uuid4
 
-from redis.asyncio import Redis
-
 from dvizh_recommendation.logging import log_dependency
-
 from .recommendations import RecommendationBatch, RecommendationProvider, RecommendationQuery
 
 BATCH_SIZE = 100

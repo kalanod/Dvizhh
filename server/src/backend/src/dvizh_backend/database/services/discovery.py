@@ -3,11 +3,10 @@
 from dataclasses import replace
 from datetime import datetime
 from math import pi
-from uuid import UUID
-
-from sqlalchemy import Date, Float, String, and_, case, cast, exists, func, literal, or_, select
+from sqlalchemy import Float, String, and_, case, cast, exists, func, literal, or_, select
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from dvizh_backend.api.schemas.discovery import DiscoveryFilters, MapPoint, MapViewport
 from dvizh_backend.database.models import (
@@ -19,13 +18,10 @@ from dvizh_backend.database.models import (
     Location,
 )
 from dvizh_backend.database.models.enums import (
-    EventStatus,
     FriendshipStatus,
     MapMarkerPriority,
-    OccurrenceStatus,
-    ParticipationStatus,
 )
-
+from dvizh_backend.domain.transitions import OCCUPIED
 from .event_queries import EventQueryService, going_count
 from .event_sorting import SORTINGS, DistanceSorting, SortContext, SortKey
 from .exceptions import EventSortError
@@ -60,11 +56,11 @@ def viewport_predicate(position, viewport: MapViewport):
 
 class DiscoveryRepository:
     def __init__(
-            self,
-            session: AsyncSession,
-            filters: DiscoveryFilters,
-            as_of: datetime,
-            viewport: MapViewport | None,
+        self,
+        session: AsyncSession,
+        filters: DiscoveryFilters,
+        as_of: datetime,
+        viewport: MapViewport | None,
     ):
         self.session = session
         self.viewport = viewport
@@ -83,17 +79,7 @@ class DiscoveryRepository:
             available_only=filters.available_only,
             viewer_id=filters.viewer_id,
         ).outerjoin(Location, Location.id == Event.location_id)
-        end = func.coalesce(EventOccurrence.ends_at, EventOccurrence.starts_at)
-        local_today = cast(func.timezone(EventOccurrence.timezone, as_of), Date)
-        local_start = query._local_date(EventOccurrence.starts_at)
-        current = and_(
-            Event.status == EventStatus.PUBLISHED,
-            EventOccurrence.status == OccurrenceStatus.SCHEDULED,
-            or_(
-                end >= as_of,
-                and_(EventOccurrence.is_all_day, local_start == local_today),
-            ),
-        )
+        current = query.current_occurrence(as_of)
         if filters.period == "current":
             statement = statement.where(current)
         elif filters.period == "past":
@@ -121,7 +107,7 @@ class DiscoveryRepository:
                 select(func.count(EventParticipation.id))
                 .where(
                     EventParticipation.occurrence_id == EventOccurrence.id,
-                    EventParticipation.status == ParticipationStatus.GOING,
+                    EventParticipation.status.in_(OCCUPIED),
                     EventParticipation.user_id.in_(friend_ids),
                 )
                 .correlate(EventOccurrence)
@@ -136,7 +122,7 @@ class DiscoveryRepository:
             going = exists().where(
                 EventParticipation.occurrence_id == EventOccurrence.id,
                 EventParticipation.user_id == filters.viewer_id,
-                EventParticipation.status == ParticipationStatus.GOING,
+                EventParticipation.status.in_(OCCUPIED),
             ).correlate(EventOccurrence)
             priority = case(
                 (favorite, MapMarkerPriority.FAVORITE.value),
@@ -229,8 +215,8 @@ class DiscoveryRepository:
         return (await self.session.execute(statement)).mappings().first()
 
     async def feed(
-            self, sort: str, center, limit: int, after=None, cell=None, *, ranking=None,
-            include_total: bool = True, include_map_rank: bool = False,
+        self, sort: str, center, limit: int, after=None, cell=None, *, ranking=None,
+        include_total: bool = True, include_map_rank: bool = False,
     ):
         c = self.candidates.c
         context = SortContext(

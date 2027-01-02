@@ -1,6 +1,5 @@
-from typing import Literal
-
 from pydantic import BaseModel, Field
+from typing import Literal
 
 
 class MapClientError(BaseModel):
@@ -19,6 +18,7 @@ class PlaceSuggestion(BaseModel):
 
 
 class GeocodedPlace(BaseModel):
+    country: str | None = None
     name: str | None = None
     address_line: str | None
     city: str | None

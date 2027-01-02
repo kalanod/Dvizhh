@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/app_date.dart';
-import '../../../design_system/app_segmented_control.dart';
 import '../../../design_system/async_content.dart';
 import '../../../design_system/tab_swipe.dart';
 import '../../auth/presentation/session_provider.dart';
@@ -23,7 +22,6 @@ class CalendarScreen extends ConsumerStatefulWidget {
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   DateTime today = calendarDay(DateTime.now());
   late DateTime selected = today;
-  bool month = false;
   Timer? _midnight;
   final _scroll = ScrollController();
   late final AppLifecycleListener _lifecycle;
@@ -128,23 +126,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   itemBuilder: (context, index) {
                     if (index == 0) {
                       return TabSwipeBoundary(
-                        child: Column(
-                          spacing: 12,
-                          children: [
-                            AppSegmentedControl<bool>(
-                              options: const {false: 'Неделя', true: 'Месяц'},
-                              value: month,
-                              onChanged: (value) =>
-                                  setState(() => month = value),
-                            ),
-                            CalendarGrid(
-                              schedule: schedule,
-                              selected: selected,
-                              today: today,
-                              month: month,
-                              onSelected: select,
-                            ),
-                          ],
+                        child: CalendarGrid(
+                          schedule: schedule,
+                          selected: selected,
+                          today: today,
+                          onSelected: select,
                         ),
                       );
                     }

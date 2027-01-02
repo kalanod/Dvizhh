@@ -1,8 +1,7 @@
 import json
-from uuid import UUID
-
 import pytest
 from pydantic import ValidationError
+from uuid import UUID
 
 from dvizh_backend.api.schemas.interaction import (
     InteractionBatchDTO,

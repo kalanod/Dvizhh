@@ -1,15 +1,14 @@
 import asyncio
-import json
-import logging
-from contextlib import asynccontextmanager
-from io import StringIO
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
-
 import asyncpg
 import grpc
+import json
+import logging
 import pytest
+from contextlib import asynccontextmanager
+from io import StringIO
 from redis.exceptions import ConnectionError as RedisConnectionError
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 from dvizh_recommendation.config import Settings
 from dvizh_recommendation.database import Databases

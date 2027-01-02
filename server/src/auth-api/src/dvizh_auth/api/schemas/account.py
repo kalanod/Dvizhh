@@ -1,7 +1,4 @@
 from datetime import datetime
-from typing import Annotated, Literal
-from uuid import UUID
-
 from pydantic import (
     BaseModel,
     BeforeValidator,
@@ -13,6 +10,8 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from typing import Annotated, Literal
+from uuid import UUID
 
 from dvizh_auth.config import get_settings
 

@@ -1,8 +1,7 @@
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 
 
 class PlaceCoordinates(BaseModel):

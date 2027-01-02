@@ -3,7 +3,65 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/action_button.dart';
 import '../../../design_system/async_content.dart';
+import '../domain/friends_repository.dart';
 import 'friends_providers.dart';
+
+enum FriendshipAction {
+  request('Добавить в друзья', Icons.person_add_alt_1_rounded),
+  accept('Принять в друзья', Icons.check_rounded),
+  decline('Отклонить', Icons.close_rounded),
+  cancel('Отменить заявку', Icons.close_rounded),
+  remove('Удалить из друзей', Icons.person_remove_outlined);
+
+  const FriendshipAction(this.label, this.icon);
+  final String label;
+  final IconData icon;
+
+  static List<FriendshipAction> available(
+    Friendship? relationship,
+    String viewer,
+  ) => switch (relationship) {
+    (status: 'PENDING', :final senderId) when senderId == viewer => const [
+      cancel,
+    ],
+    (status: 'PENDING', senderId: _) => const [decline, accept],
+    (status: 'ACCEPTED', senderId: _) => const [remove],
+    _ => const [request],
+  };
+
+  Future<void> run(WidgetRef ref, String viewer, String other) async {
+    final context = ref.context;
+    if (this == remove) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Удалить из друзей?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Удалить'),
+            ),
+          ],
+        ),
+      );
+      if (!context.mounted || confirmed != true) return;
+    }
+    final repository = ref.read(friendsRepositoryProvider);
+    switch (this) {
+      case request:
+        await repository.request(viewer, other);
+      case accept || decline:
+        await repository.respond(viewer, other, this == accept);
+      case cancel || remove:
+        await repository.remove(viewer, other);
+    }
+    if (context.mounted) refreshFriends(ref, viewer, other);
+  }
+}
 
 class FriendshipActions extends ConsumerWidget {
   const FriendshipActions({
@@ -16,44 +74,19 @@ class FriendshipActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final provider = friendshipProvider((id: viewer, other: other));
-    Future<void> change(String action) async {
-      final repository = ref.read(friendsRepositoryProvider);
-      switch (action) {
-        case 'request':
-          await repository.request(viewer, other);
-        case 'accept' || 'decline':
-          await repository.respond(viewer, other, action == 'accept');
-        default:
-          await repository.remove(viewer, other);
-      }
-      if (context.mounted) refreshFriends(ref, viewer, other);
-    }
-
     return AsyncContent(
       value: ref.watch(provider),
       retry: () => ref.invalidate(provider),
       builder: (relationship) {
-        final actions = switch (relationship) {
-          (status: 'PENDING', :final senderId) when senderId == viewer => [
-            ('Отменить заявку', 'remove'),
-          ],
-          (status: 'PENDING', senderId: _) => [
-            ('Принять в друзья', 'accept'),
-            ('Отклонить', 'decline'),
-          ],
-          (status: 'ACCEPTED', senderId: _) => [
-            ('Удалить из друзей', 'remove'),
-          ],
-          _ => [('Добавить в друзья', 'request')],
-        };
+        final actions = FriendshipAction.available(relationship, viewer);
         return Wrap(
           spacing: 8,
           children: [
-            for (final (label, action) in actions)
+            for (final action in actions)
               ActionButton(
-                key: ValueKey(action),
-                label: label,
-                action: () => change(action),
+                key: ValueKey(action.name),
+                label: action.label,
+                action: () => action.run(ref, viewer, other),
               ),
           ],
         );

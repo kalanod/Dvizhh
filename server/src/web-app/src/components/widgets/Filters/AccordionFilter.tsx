@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { useState } from "react";
+import type {ReactNode} from "react";
+import {useState} from "react";
 
 interface AccordionFilterProps {
     title: string;
@@ -8,7 +8,7 @@ interface AccordionFilterProps {
     children: ReactNode;
 }
 
-export const AccordionFilter = ({ title, activeCount = 0, defaultOpen = false, children }: AccordionFilterProps) => {
+export const AccordionFilter = ({title, activeCount = 0, defaultOpen = false, children}: AccordionFilterProps) => {
     const [isOpen, setIsOpen] = useState(defaultOpen || activeCount > 0);
 
     return (

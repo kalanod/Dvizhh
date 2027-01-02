@@ -1,8 +1,7 @@
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
-
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 from dvizh_auth.api.dependencies import get_session
 from dvizh_auth.api.routers.auth import router

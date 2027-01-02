@@ -1,10 +1,9 @@
 from collections.abc import AsyncIterator
-from typing import Annotated
-from urllib.parse import urlsplit
-
 from fastapi import Depends, HTTPException, Request, Security
 from fastapi.security import APIKeyCookie, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Annotated
+from urllib.parse import urlsplit
 
 from dvizh_auth.config import get_settings
 from dvizh_auth.database import Database

@@ -1,9 +1,8 @@
 import asyncio
+import asyncpg
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-
-import asyncpg
 from pydantic import SecretStr
 
 from .config import Settings

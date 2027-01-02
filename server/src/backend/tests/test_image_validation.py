@@ -1,7 +1,6 @@
-from io import BytesIO
-
 import pytest
 from PIL import Image
+from io import BytesIO
 
 from dvizh_backend.services.media_errors import InvalidImageError, MediaTooLargeError
 from dvizh_backend.services.media_service import normalize_image

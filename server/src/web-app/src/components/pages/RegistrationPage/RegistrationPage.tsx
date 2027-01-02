@@ -1,17 +1,17 @@
-import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { errorText, normalizeUsername, registerProfile, validateUsernameAvailability } from "../../../api";
-import { useCurrentUser } from "../../../hooks";
-import { AuthLayout } from "../../layouts";
-import { Button, FormField, Input, Notice } from "../../ui";
+import {useState} from "react";
+import {useNavigate, useSearchParams} from "react-router-dom";
+import {errorText, normalizeUsername, registerProfile, validateUsernameAvailability} from "../../../api";
+import {useCurrentUser} from "../../../hooks";
+import {AuthLayout} from "../../layouts";
+import {Button, FormField, Input, Notice} from "../../ui";
 
 const USERNAME_RE = /^[a-z0-9_]{3,50}$/;
 
 export const RegistrationPage = () => {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const { signIn } = useCurrentUser();
-    const [formData, setFormData] = useState({ username: "", displayName: "" });
+    const {signIn} = useCurrentUser();
+    const [formData, setFormData] = useState({username: "", displayName: ""});
     const [password, setPassword] = useState("");
     const [confirmation, setConfirmation] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -21,7 +21,7 @@ export const RegistrationPage = () => {
     const usernameInvalid = formData.username !== "" && !USERNAME_RE.test(normalizeUsername(formData.username));
 
     const handleChange = (field: keyof typeof formData) => (value: string) =>
-        setFormData((prev) => ({ ...prev, [field]: value }));
+        setFormData((prev) => ({...prev, [field]: value}));
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -37,11 +37,11 @@ export const RegistrationPage = () => {
         setSubmitting(true);
         setError(null);
         try {
-            const profile = await registerProfile({ username, password }, {
+            const profile = await registerProfile({username, password}, {
                 display_name: formData.displayName.trim(),
             });
             signIn(profile);
-            navigate(next && next !== "/" ? next : "/profile", { replace: true });
+            navigate(next && next !== "/" ? next : "/profile", {replace: true});
         } catch (err) {
             setError(errorText(err));
         } finally {
@@ -63,7 +63,8 @@ export const RegistrationPage = () => {
                         onChange={handleChange("displayName")}
                     />
                 </FormField>
-                <FormField label="Никнейм" htmlFor="username" hint="Строчные латинские буквы, цифры и «_», от 3 символов" required>
+                <FormField label="Никнейм" htmlFor="username"
+                           hint="Строчные латинские буквы, цифры и «_», от 3 символов" required>
                     <Input
                         id="username"
                         name="username"
@@ -82,13 +83,13 @@ export const RegistrationPage = () => {
                 </FormField>
                 <FormField label="Пароль" htmlFor="password" hint="От 8 до 128 символов" required>
                     <Input id="password" name="password" type="password" autoComplete="new-password"
-                        required minLength={8} maxLength={128} value={password} onChange={setPassword} />
+                           required minLength={8} maxLength={128} value={password} onChange={setPassword}/>
                 </FormField>
                 <FormField label="Повторите пароль" htmlFor="password-confirmation" required>
                     <Input id="password-confirmation" name="password-confirmation" type="password"
-                        autoComplete="new-password" required minLength={8} maxLength={128}
-                        validate={(value) => value === password ? null : "Пароли не совпадают."}
-                        value={confirmation} onChange={setConfirmation} />
+                           autoComplete="new-password" required minLength={8} maxLength={128}
+                           validate={(value) => value === password ? null : "Пароли не совпадают."}
+                           value={confirmation} onChange={setConfirmation}/>
                 </FormField>
 
                 {error && <Notice tone="error">{error}</Notice>}

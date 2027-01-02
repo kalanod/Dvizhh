@@ -1,0 +1,4 @@
+ALTER TABLE events
+    ALTER COLUMN visibility SET DEFAULT 'PUBLIC',
+ALTER
+COLUMN join_policy SET DEFAULT 'OPEN';

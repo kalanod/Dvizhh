@@ -1,8 +1,7 @@
-from uuid import UUID
-
 from sqlalchemy import and_, exists, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
+from uuid import UUID
 
 from ..models import (
     Event,
@@ -22,9 +21,9 @@ LINK_ACCESS_TYPES = (*PUBLIC_PARTICIPATION_TYPES, EventParticipationType.PRIVATE
 
 
 def event_audience(
-        user_id: UUID | None,
-        *,
-        include_deleted: bool = False,
+    user_id: UUID | None,
+    *,
+    include_deleted: bool = False,
 ) -> ColumnElement[bool]:
     """Visibility predicate for a query whose outer event is Event."""
     published_to_guests = Event.participation_type.in_(LINK_ACCESS_TYPES)
@@ -54,9 +53,9 @@ def event_audience(
 
 
 async def can_view_event_details(
-        session: AsyncSession,
-        event: Event,
-        user_id: UUID | None,
+    session: AsyncSession,
+    event: Event,
+    user_id: UUID | None,
 ) -> bool:
     if event.deleted_at is not None:
         return False

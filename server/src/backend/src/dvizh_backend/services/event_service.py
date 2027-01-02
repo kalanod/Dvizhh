@@ -1,10 +1,9 @@
 import re
 from datetime import UTC, date, datetime
-from typing import Literal
-from uuid import UUID, uuid4
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Literal
+from uuid import UUID, uuid4
 
 from dvizh_backend.api.schemas.event import (
     CreateEventDTO,
@@ -28,7 +27,6 @@ from dvizh_backend.database.models.enums import (
     EventOrigin,
     EventParticipationType,
     EventStatus,
-    ParticipationStatus,
     ProfileStatus,
 )
 from dvizh_backend.database.services.access import can_manage_event, can_view_event_details
@@ -43,9 +41,9 @@ from dvizh_backend.database.services.exceptions import (
     PermissionDeniedError,
 )
 from dvizh_backend.database.services.participation import ParticipationService
+from dvizh_backend.domain.transitions import OCCUPIED, ManagerAction, manager_actions
 from dvizh_backend.services.event_presenter import EventPresenter
 from dvizh_backend.services.place_geocoding import ProfileCityGeocoder
-
 from .errors import UserInactiveError, UserNotFoundError
 from .notification_service import NotificationService
 
@@ -71,21 +69,21 @@ class EventService:
         self.invitations = InvitationService(session)
 
     async def list_public(
-            self,
-            *,
-            text_query: str | None = None,
-            tag_id: UUID | None = None,
-            date_from: date | None = None,
-            date_to: date | None = None,
-            free_only: bool = False,
-            available_only: bool = False,
-            friends_of: UUID | None = None,
-            sort: EventSort = "novelty",
-            latitude: float | None = None,
-            longitude: float | None = None,
-            offset: int = 0,
-            limit: int = 20,
-            viewer_id: UUID | None = None,
+        self,
+        *,
+        text_query: str | None = None,
+        tag_id: UUID | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        free_only: bool = False,
+        available_only: bool = False,
+        friends_of: UUID | None = None,
+        sort: EventSort = "novelty",
+        latitude: float | None = None,
+        longitude: float | None = None,
+        offset: int = 0,
+        limit: int = 20,
+        viewer_id: UUID | None = None,
     ) -> list[EventDTO]:
         if viewer_id is not None:
             await self._require_active_profile(viewer_id)
@@ -118,7 +116,7 @@ class EventService:
         )
 
     async def get_event(
-            self, event_id: UUID, viewer_id: UUID | None = None,
+        self, event_id: UUID, viewer_id: UUID | None = None,
     ) -> EventDetailDTO:
         if viewer_id is not None:
             await self._require_active_profile(viewer_id)
@@ -135,19 +133,19 @@ class EventService:
     async def _require_visible_row(self, event_id: UUID, viewer_id: UUID | None) -> EventRow:
         row = await self._require_row(event_id)
         if not await can_view_event_details(
-                self.session, row.event, viewer_id,
+            self.session, row.event, viewer_id,
         ):
             raise PermissionDeniedError("Event details are not available")
         return row
 
     async def list_personal(
-            self,
-            user_id: UUID,
-            *,
-            kind: Literal["organized", "participating", "requested", "favorites", "dismissed"],
-            offset: int = 0,
-            limit: int = 20,
-            sort: PersonalEventSort | None = None,
+        self,
+        user_id: UUID,
+        *,
+        kind: Literal["organized", "participating", "requested", "favorites", "dismissed"],
+        offset: int = 0,
+        limit: int = 20,
+        sort: PersonalEventSort | None = None,
     ) -> list[EventDTO]:
         await self._require_active_profile(user_id)
         rows = await self.queries.list_personal(
@@ -180,7 +178,7 @@ class EventService:
         return InvitationDTO.model_validate(invitation)
 
     async def list_invitations(
-            self, user_id: UUID, *, offset: int = 0, limit: int = 20
+        self, user_id: UUID, *, offset: int = 0, limit: int = 20
     ) -> list[InvitationCardDTO]:
         await self._require_active_profile(user_id)
         invitations = await self.invitations.list_incoming(user_id, offset=offset, limit=limit)
@@ -191,14 +189,15 @@ class EventService:
         }
         return [
             InvitationCardDTO(
-                invitation=InvitationDTO.model_validate(item), event=dtos[item.occurrence_id]
+                invitation=InvitationDTO.model_validate(item), event=card
             )
             for item in invitations
-            if item.occurrence_id in dtos
+            if (card := dtos.get(item.occurrence_id)) is not None
+               and card.personal_state is not None and card.personal_state.invitation_id == item.id
         ]
 
     async def list_event_invitations(
-            self, event_id: UUID, actor_id: UUID, *, offset: int = 0, limit: int = 20
+        self, event_id: UUID, actor_id: UUID, *, offset: int = 0, limit: int = 20
     ) -> list[InvitationDTO]:
         await self._require_active_profile(actor_id)
         row = await self._require_row(event_id)
@@ -220,7 +219,7 @@ class EventService:
         }) for item in invitations]
 
     async def respond_to_invitation(
-            self, invitation_id: UUID, user_id: UUID, *, accept: bool
+        self, invitation_id: UUID, user_id: UUID, *, accept: bool
     ) -> InvitationDTO:
         await self._require_active_profile(user_id)
         if accept:
@@ -235,11 +234,11 @@ class EventService:
         return InvitationDTO.model_validate(await self.invitations.revoke(invitation_id, actor_id))
 
     def _require_supported_participation_type(
-            self, participation_type: EventParticipationType,
+        self, participation_type: EventParticipationType,
     ) -> None:
         if (
-                participation_type == EventParticipationType.PRIVATE
-                and private_events_hidden(self.session)
+            participation_type == EventParticipationType.PRIVATE
+            and private_events_hidden(self.session)
         ):
             raise PermissionDeniedError("Private events are not available in the mobile app")
 
@@ -263,8 +262,8 @@ class EventService:
         return await self.get_event(event.id, viewer_id=data.organizer_id)
 
     async def list_drafts(
-            self, user_id: UUID, *, offset: int = 0, limit: int = 20,
-            sort: PersonalEventSort | None = None,
+        self, user_id: UUID, *, offset: int = 0, limit: int = 20,
+        sort: PersonalEventSort | None = None,
     ) -> list[EventDTO]:
         await self._require_active_profile(user_id)
         return await self.presenter.to_dtos(
@@ -328,11 +327,11 @@ class EventService:
         await self.events.update(row.event, deleted_at=datetime.now(UTC))
 
     async def list_participants(
-            self, event_id: UUID, viewer_id: UUID | None = None,
+        self, event_id: UUID, viewer_id: UUID | None = None,
     ) -> list[ParticipantDTO]:
         row = await self._require_row(event_id)
         if not await can_view_event_details(
-                self.session, row.event, viewer_id,
+            self.session, row.event, viewer_id,
         ):
             raise PermissionDeniedError("Participant list is not available")
         is_manager = viewer_id is not None and await can_manage_event(
@@ -340,12 +339,15 @@ class EventService:
         )
         participants = await self.queries.list_participants(row.occurrence.id)
         return [
-            ParticipantDTO(user=UserSummaryDTO.model_validate(profile), status=participation.status)
-            for participation, profile in participants
-            if (
-                    is_manager or participation.status == ParticipationStatus.GOING
-                    or participation.user_id == viewer_id
+            ParticipantDTO(
+                user=UserSummaryDTO.model_validate(profile),
+                status=status,
+                available_actions=manager_actions(
+                    status, row.event, row.occurrence, row.participants_count,
+                ) if is_manager and viewer_id != profile.id and status != "INVITED" else [],
             )
+            for profile, status in participants
+            if is_manager or status in OCCUPIED or profile.id == viewer_id
         ]
 
     async def join(self, event_id: UUID, user_id: UUID) -> ParticipantDTO:
@@ -357,24 +359,28 @@ class EventService:
         )
 
     async def review_participation(
-            self,
-            event_id: UUID,
-            user_id: UUID,
-            actor_user_id: UUID,
-            *,
-            accept: bool,
-            reason: str | None = None,
+        self,
+        event_id: UUID,
+        user_id: UUID,
+        actor_user_id: UUID,
+        *,
+        action: ManagerAction,
+        reason: str | None = None,
     ) -> ParticipantDTO:
         row = await self._require_row(event_id)
         participation = await self.queries.get_participation(row.occurrence.id, user_id)
         if participation is None:
             raise EntityNotFoundError("Participation not found")
         profile = await self._require_profile(user_id)
-        participation = await self.participations.decide_request(
-            participation.id, actor_user_id, approve=accept, reason=reason
+        participation = await self.participations.manage(
+            participation.id, actor_user_id, action=action, reason=reason
         )
+        updated = await self._require_row(event_id)
         return ParticipantDTO(
-            user=UserSummaryDTO.model_validate(profile), status=participation.status
+            user=UserSummaryDTO.model_validate(profile), status=participation.status,
+            available_actions=manager_actions(
+                participation.status, updated.event, updated.occurrence, updated.participants_count,
+            ),
         )
 
     async def leave(self, event_id: UUID, user_id: UUID) -> None:
@@ -400,7 +406,7 @@ class EventService:
         return profile
 
     async def _save_location(
-            self, location_id: UUID | None, data: LocationDTO | None
+        self, location_id: UUID | None, data: LocationDTO | None
     ) -> UUID | None:
         """Create or update the event's own location row; returns its ID, if any."""
         if data is None:

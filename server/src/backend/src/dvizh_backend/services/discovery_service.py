@@ -1,9 +1,8 @@
 """Single application pipeline for map aggregates and paginated event cards."""
 
 from datetime import UTC, datetime
-from uuid import UUID
-
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from dvizh_backend.api.schemas.discovery import (
     MAP_POINT_LIMIT,
@@ -44,7 +43,10 @@ from dvizh_backend.services.user_service import UserService
 
 class EventDiscoveryService:
     def __init__(
-            self, session: AsyncSession, settings: Settings, cities: ProfileCityGeocoder | None = None
+        self,
+        session: AsyncSession,
+        settings: Settings,
+        cities: ProfileCityGeocoder | None = None,
     ):
         self.cities = cities or ProfileCityGeocoder.from_settings(settings)
         self.session = session
@@ -55,7 +57,7 @@ class EventDiscoveryService:
         self.presenter = EventPresenter(self.queries)
 
     async def bootstrap(
-            self, request: DiscoveryBootstrapRequest, viewer_id: UUID | None,
+        self, request: DiscoveryBootstrapRequest, viewer_id: UUID | None,
     ) -> DiscoveryBootstrapResponse:
         if viewer_id:
             await UserService(self.session).get_profile(viewer_id)
@@ -78,7 +80,7 @@ class EventDiscoveryService:
         )
 
     async def points(
-            self, request: DiscoveryPointsRequest, viewer_id: UUID | None,
+        self, request: DiscoveryPointsRequest, viewer_id: UUID | None,
     ) -> DiscoveryPointsResponse:
         if viewer_id is not None:
             await UserService(self.session).get_profile(viewer_id)
@@ -97,7 +99,7 @@ class EventDiscoveryService:
         return DiscoveryPointsResponse(items=points, complete=True)
 
     async def _points(
-            self, occurrence_ids: list[UUID], viewer_id: UUID | None,
+        self, occurrence_ids: list[UUID], viewer_id: UUID | None,
     ) -> list[DiscoveryPoint]:
         events = await self._events(occurrence_ids, viewer_id)
         items = []
@@ -117,7 +119,7 @@ class EventDiscoveryService:
         return items
 
     async def cell(
-            self, request: DiscoveryCellRequest, viewer_id: UUID | None,
+        self, request: DiscoveryCellRequest, viewer_id: UUID | None,
     ) -> DiscoveryCellResponse:
         if viewer_id is not None:
             await UserService(self.session).get_profile(viewer_id)
@@ -187,9 +189,9 @@ class EventDiscoveryService:
         )
 
     async def discover(
-            self,
-            request: DiscoveryRequest,
-            viewer_id: UUID | None,
+        self,
+        request: DiscoveryRequest,
+        viewer_id: UUID | None,
     ) -> DiscoveryResponse:
         filters = request.filters.model_copy(
             update={"q": request.filters.q.strip(), "viewer_id": viewer_id}
@@ -228,11 +230,11 @@ class EventDiscoveryService:
         feed_repository = DiscoveryRepository(self.session, filters, as_of, scope)
         center = scope.center if scope else request.origin
         if (
-                request.sort == "distance"
-                and center is None
-                and ranking is None
-                and profile
-                and profile.city
+            request.sort == "distance"
+            and center is None
+            and ranking is None
+            and profile
+            and profile.city
         ):
             city = await self.cities.coordinates(profile.city)
             if city:

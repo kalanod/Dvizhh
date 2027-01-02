@@ -4,11 +4,11 @@ Flutter и веб используют один сервер и одни про�
 адрес для релизной сборки — `https://dvizzh.space`. В текущем Flutter-проекте
 `API_ORIGIN` содержит только origin, а `ApiClient` добавляет `/api` к пути.
 
-| Окружение | `API_ORIGIN` | Конфигурация Flutter |
-| --- | --- | --- |
-| Android Emulator, Docker на компьютере | `http://10.0.2.2:8080` | `config/android-local.json` |
-| Физическое устройство в локальной сети | `http://<LAN-IP-компьютера>:8080` | Локальная debug-конфигурация |
-| Релиз | `https://dvizzh.space` | `config/live.json`, после выкладки сервера |
+| Окружение                              | `API_ORIGIN`                      | Конфигурация Flutter                       |
+|----------------------------------------|-----------------------------------|--------------------------------------------|
+| Android Emulator, Docker на компьютере | `http://10.0.2.2:8080`            | `config/android-local.json`                |
+| Физическое устройство в локальной сети | `http://<LAN-IP-компьютера>:8080` | Локальная debug-конфигурация               |
+| Релиз                                  | `https://dvizzh.space`            | `config/live.json`, после выкладки сервера |
 
 Flutter запускается с `--dart-define-from-file=config/android-local.json`
 или `--dart-define-from-file=config/live.json`. Из Docker наружу запросы
@@ -17,10 +17,10 @@ Flutter запускается с `--dart-define-from-file=config/android-local.
 
 ## OpenAPI
 
-| Контракт | JSON | Swagger |
-| --- | --- | --- |
-| Аккаунт, вход и сессии | `/api/auth/openapi.json` | `/api/auth/docs` |
-| События, профили, карта, медиа | `/api/openapi.json` | `/api/docs` |
+| Контракт                       | JSON                     | Swagger          |
+|--------------------------------|--------------------------|------------------|
+| Аккаунт, вход и сессии         | `/api/auth/openapi.json` | `/api/auth/docs` |
+| События, профили, карта, медиа | `/api/openapi.json`      | `/api/docs`      |
 
 Схемы формируются из фактических маршрутов и DTO. В Swagger для защищённых
 операций выберите `DvizhBearer` и вставьте значение `access_token`.
@@ -28,16 +28,16 @@ Flutter запускается с `--dart-define-from-file=config/android-local.
 
 ## Сессия и регистрация
 
-| Операция | Метод и путь | Тело / ответ |
-| --- | --- | --- |
-| Проверить никнейм | `GET /api/auth/username-availability?username=…` | `{username, available}` |
-| Создать аккаунт | `POST /api/auth/register` | `{username, email?, password}` → `201 {id, username, email}` |
-| Войти | `POST /api/auth/mobile/login` | `{login, password}` → `200 {access_token, refresh_token, expires_in}` |
-| Обновить токены | `POST /api/auth/mobile/refresh` | `{refresh_token}` → новая пара |
-| Выйти | `POST /api/auth/mobile/logout` | `{refresh_token}` → `204` |
-| Прочитать или изменить аккаунт | `GET/PATCH /api/auth/me` | `PATCH {username?, email?}`, ответ `{id, username, email, role}` |
-| Сменить пароль | `POST /api/auth/password` | `{current_password, new_password}` → `204` |
-| Управлять устройствами | `GET /api/auth/sessions`, `DELETE /api/auth/sessions/{id}` | Список сессий или `204` |
+| Операция                       | Метод и путь                                               | Тело / ответ                                                          |
+|--------------------------------|------------------------------------------------------------|-----------------------------------------------------------------------|
+| Проверить никнейм              | `GET /api/auth/username-availability?username=…`           | `{username, available}`                                               |
+| Создать аккаунт                | `POST /api/auth/register`                                  | `{username, email?, password}` → `201 {id, username, email}`          |
+| Войти                          | `POST /api/auth/mobile/login`                              | `{login, password}` → `200 {access_token, refresh_token, expires_in}` |
+| Обновить токены                | `POST /api/auth/mobile/refresh`                            | `{refresh_token}` → новая пара                                        |
+| Выйти                          | `POST /api/auth/mobile/logout`                             | `{refresh_token}` → `204`                                             |
+| Прочитать или изменить аккаунт | `GET/PATCH /api/auth/me`                                   | `PATCH {username?, email?}`, ответ `{id, username, email, role}`      |
+| Сменить пароль                 | `POST /api/auth/password`                                  | `{current_password, new_password}` → `204`                            |
+| Управлять устройствами         | `GET /api/auth/sessions`, `DELETE /api/auth/sessions/{id}` | Список сессий или `204`                                               |
 
 Для запросов с сессией передавайте `Authorization: Bearer <access_token>`.
 После регистрации выполните вход, получите `id` и `username` из `/auth/me`
@@ -103,15 +103,15 @@ Content-Type: application/json
 
 ### Поиск, лента и карта
 
-| Операция | Метод и путь | Доступ |
-| --- | --- | --- |
-| Тематики | `GET /api/tags` | Гость |
-| Лента и маркеры | `POST /api/events/discovery` | Гость, с Bearer персонализируется |
-| Точки для локальной кластеризации | `POST /api/events/discovery/points` | Гость, с Bearer персонализируется |
-| Начальное положение карты | `POST /api/events/discovery/bootstrap` | Гость, с Bearer персонализируется |
-| Карточка события | `GET /api/events/{event_id}` | По типу участия и статусу события |
-| Подсказки и координаты | `GET /api/maps/suggest`, `GET /api/maps/geocode` | Гость |
-| Часовой пояс | `POST /api/maps/timezone` | Гость, профильный fallback с Bearer |
+| Операция                          | Метод и путь                                     | Доступ                              |
+|-----------------------------------|--------------------------------------------------|-------------------------------------|
+| Тематики                          | `GET /api/tags`                                  | Гость                               |
+| Лента и маркеры                   | `POST /api/events/discovery`                     | Гость, с Bearer персонализируется   |
+| Точки для локальной кластеризации | `POST /api/events/discovery/points`              | Гость, с Bearer персонализируется   |
+| Начальное положение карты         | `POST /api/events/discovery/bootstrap`           | Гость, с Bearer персонализируется   |
+| Карточка события                  | `GET /api/events/{event_id}`                     | По типу участия и статусу события   |
+| Подсказки и координаты            | `GET /api/maps/suggest`, `GET /api/maps/geocode` | Гость                               |
+| Часовой пояс                      | `POST /api/maps/timezone`                        | Гость, профильный fallback с Bearer |
 
 Минимальный запрос ленты — `{"filters":{},"include_map":false,"limit":20}`.
 Для Android beta передавайте `X-Dvizh-Client: flutter`, `X-Dvizh-Platform: android`,
@@ -162,6 +162,11 @@ Content-Type: application/json
 полем `items` и сохраняет новую `revision`. Пагинацию и память ячеек ведёт
 приложение. Серверный курсор подписан и привязан к запросу.
 
+В ответе `GET /api/maps/geocode` поля `country` и `city` содержат названия страны
+и населённого пункта из компонентов адреса. Оба могут отсутствовать, в том числе
+при поиске организаций. Для отображения сокращайте совпадающие части адреса
+на клиенте. Для редактирования и копирования сохраняйте полный адрес.
+
 Для тайлов Flutter использует отдельный источник. Ручка `/api/maps/config`
 относится к Яндекс Картам в браузере. Подсказки и геокодирование могут
 возвращать `503` при недоступности провайдера. Сохраните возможность ввести
@@ -169,16 +174,16 @@ Content-Type: application/json
 
 ### События и участие
 
-| Операция | Метод и путь | Что передать |
-| --- | --- | --- |
-| Типы участия | `GET /api/events/participation-types` | Гость, список `{id, name, description}` |
-| Создать событие или черновик | `POST /api/events`, `POST /api/events/drafts` | `CreateEventDTO`, `organizer_id: me` |
-| Изменить или удалить событие | `PUT/DELETE /api/events/{event_id}?actor_id={me}` | `PUT` с `UpdateEventDTO` |
-| Опубликовать или отменить | `POST /api/events/{event_id}/publish`, `POST /api/events/{event_id}/cancel` | `{actor_id: me}` |
-| Участники | `GET /api/events/{event_id}/participants` | Права просмотра события, заявки видны только тем, кому доступны |
-| Вступить или подать заявку | `POST /api/events/{event_id}/participants` | `{user_id: me}` |
-| Ответить на заявку | `PATCH /api/events/{event_id}/participants/{applicant_id}` | `{actor_id: me, accept, reason?}`, права организатора/менеджера |
-| Выйти или отозвать свою заявку | `DELETE /api/events/{event_id}/participants/{me}` | Bearer текущего участника |
+| Операция                       | Метод и путь                                                                | Что передать                                                    |
+|--------------------------------|-----------------------------------------------------------------------------|-----------------------------------------------------------------|
+| Типы участия                   | `GET /api/events/participation-types`                                       | Гость, список `{id, name, description}`                         |
+| Создать событие или черновик   | `POST /api/events`, `POST /api/events/drafts`                               | `CreateEventDTO`, `organizer_id: me`                            |
+| Изменить или удалить событие   | `PUT/DELETE /api/events/{event_id}?actor_id={me}`                           | `PUT` с `UpdateEventDTO`                                        |
+| Опубликовать или отменить      | `POST /api/events/{event_id}/publish`, `POST /api/events/{event_id}/cancel` | `{actor_id: me}`                                                |
+| Участники                      | `GET /api/events/{event_id}/participants`                                   | Права просмотра события, заявки видны только тем, кому доступны |
+| Вступить или подать заявку     | `POST /api/events/{event_id}/participants`                                  | `{user_id: me}`                                                 |
+| Ответить на заявку             | `PATCH /api/events/{event_id}/participants/{applicant_id}`                  | `{actor_id: me, accept, reason?}`, права организатора/менеджера |
+| Выйти или отозвать свою заявку | `DELETE /api/events/{event_id}/participants/{me}`                           | Bearer текущего участника                                       |
 
 Сохраняйте отдельно `EventDTO.id` и `occurrence_id`. В путях
 `/events/{event_id}` нужен ID события. Даты передавайте в ISO 8601 со
@@ -196,24 +201,31 @@ Content-Type: application/json
 Участники `PRIVATE` открывают ссылки, карточки и приглашения через веб. Автор видит
 свои частные события в приложении и может редактировать их, сохраняя текущий тип.
 
+Для кнопок в карточке и входящих приглашениях используйте
+`personal_state.available_actions`, для списка участников — `available_actions`
+конкретного участника. [Действия и статусы](PERSONAL_API.md#действия-с-участием).
+В ячейках карты этот же `personal_state` входит в ревизию. При `REJECTED`
+покажите «Заявка отклонена» без кнопки вступления.
+
 ### Профиль, личные данные и связи
 
-| Операция | Метод и путь |
-| --- | --- |
-| Публичный профиль | `GET /api/users/{id}` |
-| Создать или обновить свой профиль | `POST /api/users`, `PATCH /api/users/{me}` |
-| Календарь | `GET /api/users/{me}/calendar` |
-| Созданные, участия, заявки | `GET /api/users/{me}/events?kind=organized` с `organized`, `participating` или `requested` |
-| Черновики | `GET /api/users/{me}/drafts` |
-| Избранное и «Не интересно» | `GET /api/users/{me}/{favorites\|dismissed}`, `PUT/DELETE /api/users/{me}/{favorites\|dismissed}/{event_id}` |
-| Список друзей | `GET /api/users/{id}/friends` |
-| Поиск друзей и запросов | `GET /api/users/{me}/friends/search?q=…`, `GET /api/users/{me}/friends/requests?direction=incoming` |
-| Состояние дружбы, заявка, ответ, удаление | `GET/PUT/PATCH/DELETE /api/users/{me}/friends/{friend_id}`. Для `PATCH` тело `{accept}` |
-| Отправленные приглашения | `GET /api/events/{event_id}/invitations?actor_id={me}` |
-| Пригласить | `POST /api/events/{event_id}/invitations` с `{actor_id: me, invitee_id, message?}` |
-| Входящие приглашения | `GET /api/users/{me}/invitations` |
-| Ответить или отозвать приглашение | `PATCH /api/invitations/{id}` с `{user_id: me, accept}`; `DELETE /api/invitations/{id}?actor_id={me}` |
-| Уведомления в приложении | `GET /api/users/{me}/notifications?unread_only=true`, `PUT /api/users/{me}/notifications/{id}/read` |
+| Операция                                  | Метод и путь                                                                                                                   |
+|-------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| Публичный профиль                         | `GET /api/users/{id}`                                                                                                          |
+| Создать или обновить свой профиль         | `POST /api/users`, `PATCH /api/users/{me}`                                                                                     |
+| Календарь                                 | `GET /api/users/{me}/calendar`                                                                                                 |
+| Созданные, участия, заявки                | `GET /api/users/{me}/events?kind=organized` с `organized`, `participating` или `requested`                                     |
+| Черновики                                 | `GET /api/users/{me}/drafts`                                                                                                   |
+| Избранное и «Не интересно»                | `GET /api/users/{me}/{favorites\|dismissed}`, `PUT/DELETE /api/users/{me}/{favorites\|dismissed}/{event_id}`                   |
+| Список друзей                             | `GET /api/users/{id}/friends`                                                                                                  |
+| Друзья в профиле                          | `GET /api/users/{me}/friends/preview` возвращает `total` и до трёх профилей в `items` по убыванию числа общих прошедших встреч |
+| Поиск друзей и запросов                   | `GET /api/users/{me}/friends/search?q=…`, `GET /api/users/{me}/friends/requests?direction=incoming`                            |
+| Состояние дружбы, заявка, ответ, удаление | `GET/PUT/PATCH/DELETE /api/users/{me}/friends/{friend_id}`. Для `PATCH` тело `{accept}`                                        |
+| Отправленные приглашения                  | `GET /api/events/{event_id}/invitations?actor_id={me}`                                                                         |
+| Пригласить                                | `POST /api/events/{event_id}/invitations` с `{actor_id: me, invitee_id, message?}`                                             |
+| Входящие приглашения                      | `GET /api/users/{me}/invitations`                                                                                              |
+| Ответить или отозвать приглашение         | `PATCH /api/invitations/{id}` с `{user_id: me, accept}`; `DELETE /api/invitations/{id}?actor_id={me}`                          |
+| Уведомления в приложении                  | `GET /api/users/{me}/notifications?unread_only=true`, `PUT /api/users/{me}/notifications/{id}/read`                            |
 
 Личные списки, у которых в OpenAPI есть `offset` и `limit`,
 используют смещение. Запрашивайте следующую порцию после полной предыдущей
@@ -237,14 +249,14 @@ Content-Type: application/json
 
 ## Ошибки
 
-| HTTP | Поведение клиента |
-| --- | --- |
-| `401` | Для запроса с access обновить сессию и повторить один раз. Для login/refresh разобрать ошибку на месте. |
-| `403` | Показать ошибку прав и не выполнять refresh. |
-| `404` | Ресурс отсутствует или скрыт от текущего пользователя. При первом входе `404` профиля означает, что требуется заполнение. |
-| `409` | Обновить актуальное состояние перед новым действием. Для discovery запросить первую страницу. |
-| `413`, `415`, `422` | Показать ограничение загрузки, неподдерживаемый тип или ошибки формы. |
-| `502`, `503`, таймаут | Сохранить вход. Дать возможность повторить запрос после восстановления связи. |
+| HTTP                  | Поведение клиента                                                                                                         |
+|-----------------------|---------------------------------------------------------------------------------------------------------------------------|
+| `401`                 | Для запроса с access обновить сессию и повторить один раз. Для login/refresh разобрать ошибку на месте.                   |
+| `403`                 | Показать ошибку прав и не выполнять refresh.                                                                              |
+| `404`                 | Ресурс отсутствует или скрыт от текущего пользователя. При первом входе `404` профиля означает, что требуется заполнение. |
+| `409`                 | Обновить актуальное состояние перед новым действием. Для discovery запросить первую страницу.                             |
+| `413`, `415`, `422`   | Показать ограничение загрузки, неподдерживаемый тип или ошибки формы.                                                     |
+| `502`, `503`, таймаут | Сохранить вход. Дать возможность повторить запрос после восстановления связи.                                             |
 
 Проверяйте HTTP-статус. `detail` обычно строка, при валидации может быть
 массивом ошибок. Прокси иногда возвращает ответ без JSON, например при

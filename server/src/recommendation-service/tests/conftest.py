@@ -1,7 +1,6 @@
 import os
-from dataclasses import dataclass, field
-
 import pytest
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)

@@ -1,14 +1,13 @@
 import asyncio
-import logging
-from contextlib import asynccontextmanager
-from types import SimpleNamespace
-from unittest.mock import Mock
-
 import asyncpg
 import grpc
+import logging
 import pytest
+from contextlib import asynccontextmanager
 from grpc_health.v1 import health_pb2, health_pb2_grpc
 from redis.exceptions import ConnectionError
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 from dvizh_recommendation.config import Settings
 from dvizh_recommendation.database import Databases

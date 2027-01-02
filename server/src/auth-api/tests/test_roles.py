@@ -1,8 +1,5 @@
 import asyncio
 import os
-from types import SimpleNamespace
-from uuid import uuid4
-
 import pytest
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
@@ -10,6 +7,8 @@ from sqlalchemy import select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from starlette.requests import Request
+from types import SimpleNamespace
+from uuid import uuid4
 
 from dvizh_auth.api.dependencies import require_admin
 from dvizh_auth.api.routers.auth import current_account, login, register
@@ -121,16 +120,16 @@ def test_database_requires_one_existing_role_and_defaults_to_user() -> None:
                 )
                 assert role_id == USER_ROLE_ID
                 for statement, params in (
-                    ("INSERT INTO roles (id, name) VALUES (:id, 'owner')", {"id": uuid4()}),
-                    ("DELETE FROM roles WHERE id = :id", {"id": USER_ROLE_ID}),
-                    (
-                        "UPDATE accounts SET role_id = NULL WHERE email = :email",
-                        {"email": email},
-                    ),
-                    (
-                        "UPDATE accounts SET role_id = :id WHERE email = :email",
-                        {"id": uuid4(), "email": email},
-                    ),
+                        ("INSERT INTO roles (id, name) VALUES (:id, 'owner')", {"id": uuid4()}),
+                        ("DELETE FROM roles WHERE id = :id", {"id": USER_ROLE_ID}),
+                        (
+                                "UPDATE accounts SET role_id = NULL WHERE email = :email",
+                                {"email": email},
+                        ),
+                        (
+                                "UPDATE accounts SET role_id = :id WHERE email = :email",
+                                {"id": uuid4(), "email": email},
+                        ),
                 ):
                     with pytest.raises(IntegrityError):
                         async with session.begin_nested():

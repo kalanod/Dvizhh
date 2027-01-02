@@ -9,7 +9,10 @@ import '../../../design_system/async_content.dart';
 import '../../../design_system/page_controls.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../../events/presentation/event_providers.dart';
+import '../../events/presentation/event_editor_providers.dart';
+import '../../events/domain/participation.dart';
 import '../../profile/presentation/friends_providers.dart';
+import '../../profile/presentation/user_list.dart';
 import 'inbox_providers.dart';
 
 class SendInvitesScreen extends ConsumerWidget {
@@ -54,7 +57,6 @@ class _InviteFormState extends ConsumerState<_InviteForm> {
   String _query = '';
   int _offset = 0;
   bool _sent = false;
-  final _justInvited = <String>{};
 
   @override
   void dispose() {
@@ -105,6 +107,17 @@ class _InviteFormState extends ConsumerState<_InviteForm> {
   });
 
   Widget _friendList() {
+    final roster = eventParticipantsProvider(widget.id);
+    return AsyncContent(
+      value: ref.watch(roster),
+      retry: () => ref.invalidate(roster),
+      builder: (people) => _friends({
+        for (final person in people) person.profile.id: person.status,
+      }),
+    );
+  }
+
+  Widget _friends(Map<String, ParticipationStatus> roster) {
     final provider = friendSearchProvider((
       id: widget.actorId,
       query: _query,
@@ -113,37 +126,56 @@ class _InviteFormState extends ConsumerState<_InviteForm> {
     return AsyncContent(
       value: ref.watch(provider),
       retry: () => ref.invalidate(provider),
-      builder: (friends) => ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          if (friends.isEmpty) const Text('Подходящих друзей нет.'),
-          for (final friend in friends)
-            ListTile(
-              title: Text(friend.displayName),
-              subtitle: Text('@${friend.username}'),
-              trailing: ActionButton(
-                label: _justInvited.contains(friend.id)
-                    ? 'Отправлено'
-                    : 'Пригласить',
-                action: _justInvited.contains(friend.id)
-                    ? null
-                    : () async {
-                        await ref
-                            .read(inboxRepositoryProvider)
-                            .invite(widget.id, widget.actorId, friend.id);
-                        if (!mounted) return;
-                        setState(() => _justInvited.add(friend.id));
-                        ref.invalidate(sentInvitesProvider);
-                      },
-              ),
-            ),
-          if (_offset > 0 || friends.length >= listPageSize)
-            PageControls(
-              offset: _offset,
-              count: friends.length,
-              onChanged: _page,
-            ),
+      builder: (friends) => UserList(
+        key: ValueKey((_query, _offset)),
+        emptyText: 'Подходящих друзей нет.',
+        sections: [
+          UserListSection(
+            title: 'Друзья',
+            count: friends.length,
+            showCount: false,
+            entryAt: (index) {
+              final friend = friends[index];
+              final status = switch (roster[friend.id]) {
+                ParticipationStatus.invited => 'Отправлено',
+                ParticipationStatus.requested => 'Есть заявка',
+                ParticipationStatus.going => 'Участвует',
+                ParticipationStatus.rejected => 'Отклонено',
+                ParticipationStatus.attended => 'Посетил',
+                ParticipationStatus.noShow => 'Не пришёл',
+                ParticipationStatus.cancelled || null => null,
+              };
+              return UserListEntry(
+                friend,
+                badges: const {UserBadge.friend},
+                actions: [
+                  UserListAction(
+                    status ?? 'Пригласить',
+                    status != null
+                        ? null
+                        : () async {
+                            await ref
+                                .read(inboxRepositoryProvider)
+                                .invite(widget.id, widget.actorId, friend.id);
+                            if (!mounted) return;
+                            ref.invalidate(sentInvitesProvider);
+                            ref.invalidate(
+                              eventParticipantsProvider(widget.id),
+                            );
+                          },
+                  ),
+                ],
+              );
+            },
+          ),
         ],
+        footer: _offset > 0 || friends.length >= listPageSize
+            ? PageControls(
+                offset: _offset,
+                count: friends.length,
+                onChanged: _page,
+              )
+            : null,
       ),
     );
   }
@@ -179,10 +211,8 @@ class _InviteFormState extends ConsumerState<_InviteForm> {
                             .read(inboxRepositoryProvider)
                             .revoke(invitation.id, widget.actorId);
                         if (!mounted) return;
-                        setState(
-                          () => _justInvited.remove(invitation.inviteeId),
-                        );
                         ref.invalidate(provider);
+                        ref.invalidate(eventParticipantsProvider(widget.id));
                       },
                     )
                   : null,

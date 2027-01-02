@@ -1,11 +1,17 @@
 from datetime import UTC, datetime
-from typing import Any
-from uuid import UUID
-
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
+from uuid import UUID, uuid4
 
+from dvizh_backend.domain.transitions import INVITATION
+from .access import can_manage_event, can_view_event_details, event_audience
+from .exceptions import (
+    EntityNotFoundError,
+    InvalidStateTransitionError,
+    PermissionDeniedError,
+)
 from ..models import (
     Event,
     EventDismissal,
@@ -13,6 +19,7 @@ from ..models import (
     EventInteraction,
     EventInvitation,
     EventOccurrence,
+    EventParticipation,
 )
 from ..models.enums import (
     EventParticipationType,
@@ -20,12 +27,7 @@ from ..models.enums import (
     InteractionType,
     InvitationStatus,
     OccurrenceStatus,
-)
-from .access import can_manage_event, can_view_event_details, event_audience
-from .exceptions import (
-    EntityNotFoundError,
-    InvalidStateTransitionError,
-    PermissionDeniedError,
+    ParticipationStatus,
 )
 
 
@@ -98,18 +100,18 @@ class EngagementService:
         )
 
     async def record_interaction(
-            self,
-            *,
-            user_id: UUID,
-            event_id: UUID,
-            interaction_type: InteractionType,
-            occurrence_id: UUID | None = None,
-            request_id: UUID | None = None,
-            session_id: UUID | None = None,
-            feed_kind: str | None = None,
-            position: int | None = None,
-            dwell_ms: int | None = None,
-            context: dict[str, Any] | None = None,
+        self,
+        *,
+        user_id: UUID,
+        event_id: UUID,
+        interaction_type: InteractionType,
+        occurrence_id: UUID | None = None,
+        request_id: UUID | None = None,
+        session_id: UUID | None = None,
+        feed_kind: str | None = None,
+        position: int | None = None,
+        dwell_ms: int | None = None,
+        context: dict[str, Any] | None = None,
     ) -> EventInteraction:
         interaction = EventInteraction(
             user_id=user_id,
@@ -139,12 +141,12 @@ class InvitationService:
         return invitation
 
     async def invite(
-            self,
-            *,
-            occurrence_id: UUID,
-            inviter_user_id: UUID,
-            invitee_user_id: UUID,
-            message: str | None = None,
+        self,
+        *,
+        occurrence_id: UUID,
+        inviter_user_id: UUID,
+        invitee_user_id: UUID,
+        message: str | None = None,
     ) -> EventInvitation:
         if inviter_user_id == invitee_user_id:
             raise InvalidStateTransitionError("Cannot invite yourself")
@@ -166,8 +168,8 @@ class InvitationService:
         if not await can_manage_event(self.session, event, inviter_user_id):
             raise PermissionDeniedError("User cannot invite participants to this event")
         if (
-                event.participation_type == EventParticipationType.FRIENDS
-                and not await can_view_event_details(self.session, event, invitee_user_id)
+            event.participation_type == EventParticipationType.FRIENDS
+            and not await can_view_event_details(self.session, event, invitee_user_id)
         ):
             raise PermissionDeniedError("Invitee cannot access this friends-only event")
 
@@ -179,6 +181,14 @@ class InvitationService:
             )
             .with_for_update()
         )
+        participation = await self.session.scalar(
+            select(EventParticipation.status).where(
+                EventParticipation.occurrence_id == occurrence_id,
+                EventParticipation.user_id == invitee_user_id,
+            )
+        )
+        if participation not in (None, ParticipationStatus.CANCELLED):
+            raise InvalidStateTransitionError("Cannot invite from current participation")
         if invitation is None:
             invitation = EventInvitation(
                 occurrence_id=occurrence_id,
@@ -189,9 +199,11 @@ class InvitationService:
             self.session.add(invitation)
         else:
             if invitation.status == InvitationStatus.ACCEPTED:
-                raise InvalidStateTransitionError("Invitation has already been accepted")
+                # A stale retry from before a voluntary exit must not re-enrol the user.
+                invitation.id = uuid4()
             if invitation.status == InvitationStatus.PENDING:
                 return invitation
+            invitation.created_at = datetime.now(UTC)
             invitation.inviter_user_id = inviter_user_id
             invitation.status = InvitationStatus.PENDING
             invitation.message = message
@@ -215,17 +227,18 @@ class InvitationService:
             raise PermissionDeniedError("Invitation belongs to another user")
         if invitation.status == InvitationStatus.DECLINED:
             return invitation
-        if invitation.status != InvitationStatus.PENDING:
+        target = INVITATION.target(invitation.status, "decline")
+        if target is None:
             raise InvalidStateTransitionError("Invitation is no longer pending")
 
-        invitation.status = InvitationStatus.DECLINED
+        invitation.status = target
         invitation.responded_at = datetime.now(UTC)
         await self.session.flush()
         await self.session.refresh(invitation)
         return invitation
 
     async def list_incoming(
-            self, user_id: UUID, *, offset: int = 0, limit: int = 20
+        self, user_id: UUID, *, offset: int = 0, limit: int = 20
     ) -> list[EventInvitation]:
         result = await self.session.scalars(
             select(EventInvitation)
@@ -234,6 +247,13 @@ class InvitationService:
             .where(
                 EventInvitation.invitee_user_id == user_id,
                 EventInvitation.status == InvitationStatus.PENDING,
+                ~exists().where(
+                    EventParticipation.occurrence_id == EventOccurrence.id,
+                    EventParticipation.user_id == user_id,
+                    EventParticipation.status.not_in((
+                        ParticipationStatus.CANCELLED, ParticipationStatus.REQUESTED,
+                    )),
+                ),
                 event_audience(user_id),
                 Event.status == EventStatus.PUBLISHED,
                 EventOccurrence.status == OccurrenceStatus.SCHEDULED,
@@ -262,11 +282,14 @@ class InvitationService:
             .with_for_update()
             .execution_options(populate_existing=True)
         )
+        if invitation is None:
+            raise EntityNotFoundError("Invitation not found")
         if invitation.status == InvitationStatus.REVOKED:
             return invitation
-        if invitation.status != InvitationStatus.PENDING:
+        target = INVITATION.target(invitation.status, "revoke")
+        if target is None:
             raise InvalidStateTransitionError("Only pending invitations can be revoked")
-        invitation.status = InvitationStatus.REVOKED
+        invitation.status = target
         invitation.responded_at = datetime.now(UTC)
         await self.session.flush()
         await self.session.refresh(invitation)

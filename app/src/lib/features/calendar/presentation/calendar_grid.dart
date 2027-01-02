@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
 import '../../events/presentation/event_tag_category_label.dart';
@@ -31,22 +32,61 @@ const _weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 DateTime _monday(DateTime date) =>
     date.subtract(Duration(days: date.weekday - 1));
 
-class CalendarGrid extends StatelessWidget {
+class CalendarGrid extends StatefulWidget {
   const CalendarGrid({
     super.key,
     required this.schedule,
     required this.selected,
     required this.today,
-    required this.month,
     required this.onSelected,
   });
   final CalendarSchedule schedule;
   final DateTime selected, today;
-  final bool month;
   final ValueChanged<DateTime> onSelected;
 
   @override
+  State<CalendarGrid> createState() => _CalendarGridState();
+}
+
+class _CalendarGridState extends State<CalendarGrid>
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
+  late final _expansion = AnimationController(vsync: this);
+  bool month = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _expansion.dispose();
+    super.dispose();
+  }
+
+  void _settle(bool expanded) {
+    if (month != expanded) setState(() => month = expanded);
+    final target = expanded ? 1.0 : 0.0;
+    final duration = calendarMotion(context);
+    if (duration == Duration.zero) {
+      _expansion.value = target;
+    } else {
+      _expansion.animateTo(
+        target,
+        duration: duration,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
+    final selected = widget.selected;
+    final today = widget.today;
+    final onSelected = widget.onSelected;
+    final rowHeight =
+        48.0 + (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(0, 30);
+    final first = _monday(DateTime.utc(selected.year, selected.month));
+    final selectedRow = selected.difference(first).inDays ~/ 7;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final label =
@@ -64,83 +104,154 @@ class CalendarGrid extends StatelessWidget {
       );
     }
 
-    return Material(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(26),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 4, 6, 9),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: month ? 'Предыдущий месяц' : 'Предыдущая неделя',
-                  onPressed: () => step(-1),
-                  icon: const Icon(Icons.chevron_left_rounded),
-                ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: () async {
-                      final date = await showModalBottomSheet<DateTime>(
-                        context: context,
-                        showDragHandle: true,
-                        useSafeArea: true,
-                        builder: (_) =>
-                            _MonthSheet(selected: selected, today: today),
-                      );
-                      if (context.mounted && date != null) onSelected(date);
-                    },
-                    child: AnimatedSwitcher(
-                      duration: calendarMotion(context),
-                      child: Row(
-                        key: ValueKey(label),
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              label,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      dragStartBehavior: DragStartBehavior.down,
+      onVerticalDragStart: (_) => _expansion.stop(),
+      onVerticalDragUpdate: (details) {
+        _expansion.value += details.primaryDelta! / (rowHeight * 5);
+      },
+      onVerticalDragCancel: () {
+        if (!_expansion.isAnimating && _expansion.value != (month ? 1 : 0)) {
+          _settle(month);
+        }
+      },
+      onVerticalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        _settle(
+          velocity.abs() > 350
+              ? velocity > 0
+              : _expansion.value > (month ? .7 : .3),
+        );
+      },
+      child: Material(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: month ? 'Предыдущий месяц' : 'Предыдущая неделя',
+                    onPressed: () => step(-1),
+                    icon: const Icon(Icons.chevron_left_rounded),
+                  ),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () async {
+                        final date = await showModalBottomSheet<DateTime>(
+                          context: context,
+                          showDragHandle: true,
+                          useSafeArea: true,
+                          builder: (_) =>
+                              _MonthSheet(selected: selected, today: today),
+                        );
+                        if (context.mounted && date != null) onSelected(date);
+                      },
+                      child: AnimatedSwitcher(
+                        duration: calendarMotion(context),
+                        child: Row(
+                          key: ValueKey(label),
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                          const Icon(Icons.expand_more_rounded, size: 18),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: month ? 'Следующий месяц' : 'Следующая неделя',
-                  onPressed: () => step(1),
-                  icon: const Icon(Icons.chevron_right_rounded),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                for (final name in _weekdays)
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        name,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
+                            const Icon(Icons.expand_more_rounded, size: 18),
+                          ],
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            AnimatedSize(
-              duration: calendarMotion(context),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: _Pager(key: ValueKey(month), grid: this),
-            ),
-          ],
+                  IconButton(
+                    tooltip: month ? 'Следующий месяц' : 'Следующая неделя',
+                    onPressed: () => step(1),
+                    icon: const Icon(Icons.chevron_right_rounded),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  for (final name in _weekdays)
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          name,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              // Keep the selected week in view as the other five rows unfold.
+              AnimatedBuilder(
+                animation: _expansion,
+                child: _Pager(
+                  key: const ValueKey(true),
+                  grid: widget,
+                  month: true,
+                  rowHeight: rowHeight,
+                ),
+                builder: (context, fullMonth) {
+                  final progress = _expansion.value;
+                  if (progress == 0) {
+                    return _Pager(
+                      key: const ValueKey(false),
+                      grid: widget,
+                      month: false,
+                      rowHeight: rowHeight,
+                    );
+                  }
+                  return ClipRect(
+                    child: Align(
+                      alignment: Alignment(0, selectedRow * 2 / 5 - 1),
+                      heightFactor: (1 + progress * 5) / 6,
+                      child: fullMonth,
+                    ),
+                  );
+                },
+              ),
+              Semantics(
+                button: true,
+                label: month ? 'Свернуть до недели' : 'Развернуть месяц',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _settle(!month),
+                  child: SizedBox(
+                    height: 24,
+                    width: double.infinity,
+                    child: Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colors.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -156,7 +267,14 @@ extension on DateTime {
 }
 
 class _Pager extends StatefulWidget {
-  const _Pager({super.key, required this.grid});
+  const _Pager({
+    super.key,
+    required this.grid,
+    required this.month,
+    required this.rowHeight,
+  });
+  final bool month;
+  final double rowHeight;
   final CalendarGrid grid;
   @override
   State<_Pager> createState() => _PagerState();
@@ -168,10 +286,10 @@ class _PagerState extends State<_Pager> {
   late final PageController controller;
   // Retain marks for the current page and its neighbours while selecting dates.
   final _pages = <DateTime, Map<DateTime, List<CalendarEntry>>>{};
-  int _index(DateTime date) => grid.month
+  int _index(DateTime date) => widget.month
       ? (date.year - 1) * 12 + date.month - 1
       : _monday(date).difference(_epoch).inDays ~/ 7;
-  DateTime _start(int page) => grid.month
+  DateTime _start(int page) => widget.month
       ? DateTime.utc(1, page + 1)
       : _epoch.add(Duration(days: 7 * page));
 
@@ -214,9 +332,8 @@ class _PagerState extends State<_Pager> {
 
   @override
   Widget build(BuildContext context) {
-    final rowHeight =
-        48.0 + (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(0, 30);
-    final rows = grid.month ? 6 : 1;
+    final rowHeight = widget.rowHeight;
+    final rows = widget.month ? 6 : 1;
     return SizedBox(
       height: rows * rowHeight,
       child: PageView.builder(
@@ -226,7 +343,7 @@ class _PagerState extends State<_Pager> {
           if (page == _index(grid.selected)) return;
           final start = _start(page);
           grid.onSelected(
-            grid.month
+            widget.month
                 ? start.withClampedDay(grid.selected.day)
                 : start.add(Duration(days: grid.selected.weekday - 1)),
           );
@@ -241,7 +358,7 @@ class _PagerState extends State<_Pager> {
           if (_pages.length > 3) {
             _pages.removeWhere(
               (key, _) =>
-                  key.difference(first).inDays.abs() > (grid.month ? 35 : 7),
+                  key.difference(first).inDays.abs() > (widget.month ? 35 : 7),
             );
           }
           return Column(
@@ -278,7 +395,7 @@ class _PagerState extends State<_Pager> {
     final colors = theme.colorScheme;
     final selected = date == grid.selected;
     final today = date == grid.today;
-    final outside = grid.month && date.month != start.month;
+    final outside = widget.month && date.month != start.month;
     final events = marks[date] ?? const <CalendarEntry>[];
     final textColor = selected
         ? colors.onPrimary

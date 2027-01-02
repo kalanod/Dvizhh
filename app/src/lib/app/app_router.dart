@@ -11,6 +11,7 @@ import '../features/events/presentation/discovery_screen.dart';
 import '../features/events/presentation/event_detail_screen.dart';
 import '../features/events/presentation/event_editor_screen.dart';
 import '../features/events/presentation/event_participants.dart';
+import '../features/gallery/presentation/gallery_screen.dart';
 import '../features/my_events/presentation/my_events_screen.dart';
 import '../features/notifications/presentation/inbox_screen.dart';
 import '../features/notifications/presentation/send_invites_screen.dart';
@@ -152,6 +153,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/events/:id/edit',
         builder: (context, state) =>
             EventEditorScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        name: 'eventGallery',
+        path: '/events/:id/gallery',
+        builder: (context, state) =>
+            GalleryScreen(eventId: state.pathParameters['id']!),
       ),
       GoRoute(
         name: 'eventParticipants',

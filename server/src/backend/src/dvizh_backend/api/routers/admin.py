@@ -1,6 +1,5 @@
-from uuid import UUID
-
 from fastapi import APIRouter, Depends
+from uuid import UUID
 
 from dvizh_backend.api.dependencies import TagServiceDep
 from dvizh_backend.api.schemas.tag import (
@@ -29,9 +28,9 @@ async def create_category(data: CategoryCreateDTO, service: TagServiceDep) -> Ca
 
 @router.patch("/tag-categories/{category_id}", summary="Изменить категорию тематик.")
 async def update_category(
-        category_id: UUID,
-        data: CategoryUpdateDTO,
-        service: TagServiceDep,
+    category_id: UUID,
+    data: CategoryUpdateDTO,
+    service: TagServiceDep,
 ) -> CategoryDTO:
     return await service.update_category(category_id, data)
 

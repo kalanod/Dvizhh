@@ -36,7 +36,7 @@ def source():
 
 def plan(config, tag):
     if not re.fullmatch(
-        r"server-v(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}", tag
+            r"server-v(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}", tag
     ):
         raise ValueError("Expected server-vX.Y.Z")
     builds = {}
@@ -116,7 +116,7 @@ def publish(config, images, directory):
 def bundle(config, tag, directory, output):
     for service in config["services"].values():
         if "build" in service or not re.fullmatch(
-            r".+@sha256:[a-f0-9]{64}", service["image"]
+                r".+@sha256:[a-f0-9]{64}", service["image"]
         ):
             raise ValueError("All production images must be pinned")
     manifest = directory / "compose.yaml"

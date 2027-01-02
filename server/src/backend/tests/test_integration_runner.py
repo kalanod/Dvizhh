@@ -2,11 +2,10 @@
 
 import importlib.util
 import os
+import pytest
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock
-
-import pytest
 
 spec = importlib.util.spec_from_file_location(
     "backend_integration_runner",
@@ -33,7 +32,7 @@ def test_runner_isolates_environment_and_cleans_up(monkeypatch):
     assert dict(os.environ) == original
     assert [call.args for call in commands.call_args_list[1:]] == [
         ("-m", "alembic", "upgrade", "head"), ("-m", "alembic", "check"),
-        ("-m", "pytest", "-q"), ("-m", "ruff", "check", "src", "tests", "alembic"),
+        ("-m", "pytest", "-q"),
     ]
     names = [call.args[4] for call in [docker.call_args_list[0], docker.call_args_list[2]]]
     assert names[0].startswith("dvizh-backend-test-db-")

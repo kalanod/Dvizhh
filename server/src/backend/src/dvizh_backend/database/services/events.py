@@ -1,17 +1,9 @@
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
+from sqlalchemy import Select, func, or_, select, update
 from uuid import UUID
 
-from sqlalchemy import Select, func, or_, select, update
-
-from ..models import Event, EventOccurrence, EventParticipation, EventTag
-from ..models.enums import (
-    PUBLIC_PARTICIPATION_TYPES,
-    EventPriceType,
-    EventStatus,
-    OccurrenceStatus,
-    ParticipationStatus,
-)
+from dvizh_backend.domain.transitions import EVENT, OCCUPIED, OCCURRENCE
 from .access import can_manage_event
 from .base import BaseCRUDService
 from .exceptions import (
@@ -19,17 +11,24 @@ from .exceptions import (
     InvalidStateTransitionError,
     PermissionDeniedError,
 )
+from ..models import Event, EventOccurrence, EventParticipation, EventTag
+from ..models.enums import (
+    PUBLIC_PARTICIPATION_TYPES,
+    EventPriceType,
+    EventStatus,
+    OccurrenceStatus,
+)
 
 
 class EventService(BaseCRUDService[Event]):
     model = Event
 
     async def create_with_occurrence(
-            self,
-            event: Event,
-            occurrence: EventOccurrence,
-            *,
-            tag_ids: Iterable[UUID] = (),
+        self,
+        event: Event,
+        occurrence: EventOccurrence,
+        *,
+        tag_ids: Iterable[UUID] = (),
     ) -> Event:
         self.session.add(event)
         await self.session.flush()
@@ -45,7 +44,8 @@ class EventService(BaseCRUDService[Event]):
         await self._require_manager(event, actor_user_id)
         if event.status == EventStatus.PUBLISHED:
             return event
-        if event.status != EventStatus.DRAFT:
+        target = EVENT.target(event.status, "publish")
+        if target is None:
             raise InvalidStateTransitionError("Only a draft event can be published")
 
         has_occurrence = await self.session.scalar(
@@ -54,7 +54,7 @@ class EventService(BaseCRUDService[Event]):
         if has_occurrence is None:
             raise InvalidStateTransitionError("An event needs at least one occurrence")
 
-        event.status = EventStatus.PUBLISHED
+        event.status = target
         event.published_at = datetime.now(UTC)
         await self.session.flush()
         await self.session.refresh(event)
@@ -65,17 +65,18 @@ class EventService(BaseCRUDService[Event]):
         await self._require_manager(event, actor_user_id)
         if event.status == EventStatus.CANCELLED:
             return event
-        if event.status not in {EventStatus.DRAFT, EventStatus.PUBLISHED}:
+        target = EVENT.target(event.status, "cancel")
+        if target is None:
             raise InvalidStateTransitionError("This event cannot be cancelled")
 
         now = datetime.now(UTC)
-        event.status = EventStatus.CANCELLED
+        event.status = target
         event.cancelled_at = now
         await self.session.execute(
             update(EventOccurrence)
             .where(
                 EventOccurrence.event_id == event.id,
-                EventOccurrence.status == OccurrenceStatus.SCHEDULED,
+                EventOccurrence.status.in_(tuple(OCCURRENCE.edges)),
             )
             .values(status=OccurrenceStatus.CANCELLED, cancelled_at=now)
         )
@@ -84,7 +85,7 @@ class EventService(BaseCRUDService[Event]):
         return event
 
     async def set_tags(
-            self, event_id: UUID, actor_user_id: UUID, tag_ids: Iterable[UUID]
+        self, event_id: UUID, actor_user_id: UUID, tag_ids: Iterable[UUID]
     ) -> None:
         event = await self._get_locked(event_id)
         await self._require_manager(event, actor_user_id)
@@ -97,15 +98,15 @@ class EventService(BaseCRUDService[Event]):
         await self.session.flush()
 
     async def list_upcoming(
-            self,
-            *,
-            starts_from: datetime | None = None,
-            starts_until: datetime | None = None,
-            tag_ids: Sequence[UUID] = (),
-            free_only: bool = False,
-            available_only: bool = False,
-            limit: int = 50,
-            offset: int = 0,
+        self,
+        *,
+        starts_from: datetime | None = None,
+        starts_until: datetime | None = None,
+        tag_ids: Sequence[UUID] = (),
+        free_only: bool = False,
+        available_only: bool = False,
+        limit: int = 50,
+        offset: int = 0,
     ) -> Sequence[tuple[Event, EventOccurrence]]:
         starts_from = starts_from or datetime.now(UTC)
         statement: Select[tuple[Event, EventOccurrence]] = (
@@ -133,7 +134,7 @@ class EventService(BaseCRUDService[Event]):
                 select(func.count(EventParticipation.id))
                 .where(
                     EventParticipation.occurrence_id == EventOccurrence.id,
-                    EventParticipation.status == ParticipationStatus.GOING,
+                    EventParticipation.status.in_(OCCUPIED),
                 )
                 .correlate(EventOccurrence)
                 .scalar_subquery()
@@ -152,12 +153,12 @@ class EventService(BaseCRUDService[Event]):
         return result.tuples().all()
 
     async def search_text(
-            self,
-            query: str,
-            *,
-            starts_from: datetime | None = None,
-            limit: int = 50,
-            offset: int = 0,
+        self,
+        query: str,
+        *,
+        starts_from: datetime | None = None,
+        limit: int = 50,
+        offset: int = 0,
     ) -> Sequence[tuple[Event, EventOccurrence, float]]:
         starts_from = starts_from or datetime.now(UTC)
         tsquery = func.websearch_to_tsquery("russian", query)

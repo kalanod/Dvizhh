@@ -8,6 +8,15 @@ class ApiFriendsRepository implements FriendsRepository {
   final ApiClient _api;
 
   @override
+  Future<FriendPreview> preview(String user) async {
+    final data = await _api.request('/users/$user/friends/preview') as Json;
+    return (
+      people: decodeList(data['items'], decodeProfile),
+      total: data['total'] as int,
+    );
+  }
+
+  @override
   Future<List<Profile>> list(String user) async =>
       decodeList(await _api.request('/users/$user/friends'), decodeProfile);
 

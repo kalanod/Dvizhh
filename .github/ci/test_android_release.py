@@ -24,12 +24,12 @@ class ReleaseTest(unittest.TestCase):
 
     def test_invalid_inputs(self):
         for tag in (
-            "v1.2.3",
-            "app-v0.0.0",
-            "app-v1.00.1",
-            "app-v1.2.1000",
-            "app-v1.2.3-rc",
-            "app-v2101.0.0",
+                "v1.2.3",
+                "app-v0.0.0",
+                "app-v1.00.1",
+                "app-v1.2.1000",
+                "app-v1.2.3-rc",
+                "app-v2101.0.0",
         ):
             with self.assertRaises(ValueError):
                 metadata(tag, "", "1")

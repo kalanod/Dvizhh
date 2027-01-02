@@ -1,21 +1,26 @@
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date
-from typing import Literal
-from uuid import UUID
-
+from datetime import date, datetime
 from sqlalchemy import Date, Select, and_, case, cast, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import ColumnElement
+from typing import Literal
+from uuid import UUID
 
 from dvizh_backend.api.schemas.event import EventPersonalStateDTO, EventSort, PersonalEventSort
 from dvizh_backend.api.schemas.tag import CategoryDTO, EventTagDTO
-
+from dvizh_backend.domain.transitions import OCCUPIED, member_actions, member_state
+from .access import event_audience
+from .event_read_scope import private_events_hidden
+from .event_sorting import SORTINGS, SortContext
+from .exceptions import InvalidTagSelectionError
+from .tags import TagRepository
 from ..models import (
     Event,
     EventDismissal,
     EventFavorite,
+    EventInvitation,
     EventManager,
     EventMedia,
     EventOccurrence,
@@ -35,23 +40,19 @@ from ..models.enums import (
     EventPriceType,
     EventStatus,
     FriendshipStatus,
+    InvitationStatus,
     MediaStatus,
     OccurrenceStatus,
     ParticipationStatus,
     ProfileStatus,
 )
-from .access import event_audience
-from .event_read_scope import private_events_hidden
-from .event_sorting import SORTINGS, SortContext
-from .exceptions import InvalidTagSelectionError
-from .tags import TagRepository
 
 # Количество участников проведения со статусом «иду».
 going_count = (
     select(func.count(EventParticipation.id))
     .where(
         EventParticipation.occurrence_id == EventOccurrence.id,
-        EventParticipation.status == ParticipationStatus.GOING,
+        EventParticipation.status.in_(OCCUPIED),
     )
     .correlate(EventOccurrence)
     .scalar_subquery()
@@ -62,7 +63,7 @@ def going_in_occurrence(user_id: UUID) -> ColumnElement[bool]:
     return exists().where(
         EventParticipation.occurrence_id == EventOccurrence.id,
         EventParticipation.user_id == user_id,
-        EventParticipation.status == ParticipationStatus.GOING,
+        EventParticipation.status.in_(OCCUPIED),
     ).correlate(EventOccurrence)
 
 
@@ -95,11 +96,34 @@ class EventQueryService:
             return []
         return await self._fetch(self._select_rows().where(EventOccurrence.id.in_(occurrence_ids)))
 
+    @staticmethod
+    def active_or_completed() -> ColumnElement[bool]:
+        return and_(
+            Event.status.in_([EventStatus.PUBLISHED, EventStatus.COMPLETED]),
+            EventOccurrence.status.in_([
+                OccurrenceStatus.SCHEDULED, OccurrenceStatus.COMPLETED,
+            ]),
+        )
+
+    @classmethod
+    def current_occurrence(cls, as_of: datetime | ColumnElement[datetime]) -> ColumnElement[bool]:
+        end = func.coalesce(EventOccurrence.ends_at, EventOccurrence.starts_at)
+        local_today = cls._local_date(as_of)
+        local_start = cls._local_date(EventOccurrence.starts_at)
+        return and_(
+            Event.status == EventStatus.PUBLISHED,
+            EventOccurrence.status == OccurrenceStatus.SCHEDULED,
+            or_(
+                end >= as_of,
+                and_(EventOccurrence.is_all_day, local_start == local_today),
+            ),
+        )
+
     def public_statement(
-            self, *, text_query: str | None = None, tag_id: UUID | None = None,
-            date_from: date | None = None, date_to: date | None = None,
-            free_only: bool = False, available_only: bool = False, viewer_id: UUID | None = None,
-            include_completed: bool = False, occurrence_id: UUID | None = None,
+        self, *, text_query: str | None = None, tag_id: UUID | None = None,
+        date_from: date | None = None, date_to: date | None = None,
+        free_only: bool = False, available_only: bool = False, viewer_id: UUID | None = None,
+        include_completed: bool = False, occurrence_id: UUID | None = None,
     ) -> Select:
         """Shared access/eligibility predicate for map and legacy feed; no limits or ranking."""
         audience: ColumnElement[bool] = Event.participation_type.in_(PUBLIC_PARTICIPATION_TYPES)
@@ -114,10 +138,7 @@ class EventQueryService:
         statement = self._select_rows()
         if include_completed:
             statement = statement.where(
-                Event.status.in_([EventStatus.PUBLISHED, EventStatus.COMPLETED]),
-                EventOccurrence.status.in_([
-                    OccurrenceStatus.SCHEDULED, OccurrenceStatus.COMPLETED,
-                ]),
+                self.active_or_completed(),
             )
         else:
             statement = statement.where(
@@ -179,21 +200,21 @@ class EventQueryService:
         return statement
 
     async def list_public(
-            self,
-            *,
-            text_query: str | None = None,
-            tag_id: UUID | None = None,
-            date_from: date | None = None,
-            date_to: date | None = None,
-            free_only: bool = False,
-            available_only: bool = False,
-            friends_of: UUID | None = None,
-            sort: EventSort = "novelty",
-            latitude: float | None = None,
-            longitude: float | None = None,
-            offset: int = 0,
-            limit: int = 20,
-            viewer_id: UUID | None = None,
+        self,
+        *,
+        text_query: str | None = None,
+        tag_id: UUID | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        free_only: bool = False,
+        available_only: bool = False,
+        friends_of: UUID | None = None,
+        sort: EventSort = "novelty",
+        latitude: float | None = None,
+        longitude: float | None = None,
+        offset: int = 0,
+        limit: int = 20,
+        viewer_id: UUID | None = None,
     ) -> list[EventRow]:
         statement = self.public_statement(
             text_query=text_query, tag_id=tag_id, date_from=date_from, date_to=date_to,
@@ -213,7 +234,7 @@ class EventQueryService:
                 select(func.count(EventParticipation.id))
                 .where(
                     EventParticipation.occurrence_id == EventOccurrence.id,
-                    EventParticipation.status == ParticipationStatus.GOING,
+                    EventParticipation.status.in_(OCCUPIED),
                     EventParticipation.user_id.in_(friend_ids),
                 )
                 .correlate(EventOccurrence)
@@ -233,13 +254,13 @@ class EventQueryService:
         return await self._fetch(statement)
 
     async def list_personal(
-            self,
-            user_id: UUID,
-            *,
-            kind: Literal["organized", "participating", "requested", "favorites", "dismissed"],
-            offset: int = 0,
-            limit: int = 20,
-            sort: PersonalEventSort | None = None,
+        self,
+        user_id: UUID,
+        *,
+        kind: Literal["organized", "participating", "requested", "favorites", "dismissed"],
+        offset: int = 0,
+        limit: int = 20,
+        sort: PersonalEventSort | None = None,
     ) -> list[EventRow]:
         statement = self._select_rows().where(
             event_audience(user_id)
@@ -248,15 +269,15 @@ class EventQueryService:
             statement = statement.where(Event.organizer_user_id == user_id)
         elif kind in {"participating", "requested"}:
             target = (
-                ParticipationStatus.GOING
+                OCCUPIED
                 if kind == "participating"
-                else ParticipationStatus.REQUESTED
+                else (ParticipationStatus.REQUESTED,)
             )
             statement = statement.where(
                 exists().where(
                     EventParticipation.occurrence_id == EventOccurrence.id,
                     EventParticipation.user_id == user_id,
-                    EventParticipation.status == target,
+                    EventParticipation.status.in_(target),
                 )
             )
         elif kind in {"favorites", "dismissed"}:
@@ -274,7 +295,7 @@ class EventQueryService:
         )
 
     async def personal_states(
-            self, user_id: UUID, rows: Sequence[EventRow]
+        self, user_id: UUID, rows: Sequence[EventRow]
     ) -> dict[UUID, EventPersonalStateDTO]:
         if not rows:
             return {}
@@ -298,24 +319,37 @@ class EventQueryService:
                 )
             ).all()
         )
-        participations = dict(
-            (
-                await self.session.execute(
-                    select(EventParticipation.occurrence_id, EventParticipation.status).where(
-                        EventParticipation.user_id == user_id,
-                        EventParticipation.occurrence_id.in_(occurrence_ids),
-                    )
-                )
-            ).all()
+        # Read both sources in a single snapshot, even during concurrent acceptance.
+        memberships = await self.session.execute(
+            select(EventOccurrence.id, EventParticipation.status, EventInvitation.id)
+            .select_from(EventOccurrence)
+            .outerjoin(EventParticipation, and_(
+                EventParticipation.occurrence_id == EventOccurrence.id,
+                EventParticipation.user_id == user_id,
+            ))
+            .outerjoin(EventInvitation, and_(
+                EventInvitation.occurrence_id == EventOccurrence.id,
+                EventInvitation.invitee_user_id == user_id,
+                EventInvitation.status == InvitationStatus.PENDING,
+            ))
+            .where(EventOccurrence.id.in_(occurrence_ids))
         )
-        return {
-            row.occurrence.id: EventPersonalStateDTO(
+        states = {key: (status, invitation) for key, status, invitation in memberships}
+        result = {}
+        for row in rows:
+            key = row.occurrence.id
+            status, invitation_id = states.get(key, (None, None))
+            state = member_state(status, invitation_id is not None)
+            result[key] = EventPersonalStateDTO(
                 is_favorite=row.event.id in favorites,
                 is_dismissed=row.event.id in dismissals,
-                participation_status=participations.get(row.occurrence.id),
+                participation_status=state,
+                invitation_id=invitation_id if state == "INVITED" else None,
+                available_actions=member_actions(
+                    state, row.event, row.occurrence, row.participants_count,
+                ),
             )
-            for row in rows
-        }
+        return result
 
     async def list_going(self, user_id: UUID) -> list[EventRow]:
         return await self._fetch(
@@ -330,7 +364,7 @@ class EventQueryService:
         )
 
     async def list_drafts(
-            self, user_id: UUID, *, offset: int, limit: int, sort: PersonalEventSort | None = None,
+        self, user_id: UUID, *, offset: int, limit: int, sort: PersonalEventSort | None = None,
     ) -> list[EventRow]:
         ordering = (
             EventOccurrence.starts_at.desc() if sort == "start_desc" else Event.updated_at.desc()
@@ -372,23 +406,39 @@ class EventQueryService:
         )).all()
 
     async def list_participants(
-            self, occurrence_id: UUID
-    ) -> Sequence[tuple[EventParticipation, Profile]]:
-        result = await self.session.execute(
-            select(EventParticipation, Profile)
-            .join(Profile, Profile.id == EventParticipation.user_id)
-            .where(
-                EventParticipation.occurrence_id == occurrence_id,
-                EventParticipation.status.in_(
-                    [ParticipationStatus.GOING, ParticipationStatus.REQUESTED]
-                ),
-            )
-            .order_by(EventParticipation.created_at)
+        self, occurrence_id: UUID,
+    ) -> list[tuple[Profile, ParticipationStatus | Literal["INVITED"]]]:
+        members = select(EventParticipation.user_id).where(
+            EventParticipation.occurrence_id == occurrence_id,
+            EventParticipation.status != ParticipationStatus.CANCELLED,
         )
-        return result.tuples().all()
+        invited = select(EventInvitation.invitee_user_id).where(
+            EventInvitation.occurrence_id == occurrence_id,
+            EventInvitation.status == InvitationStatus.PENDING,
+        )
+        ids = members.union(invited).subquery()
+        result = await self.session.execute(
+            select(Profile, EventParticipation.status, EventInvitation.id)
+            .join_from(Profile, ids, ids.c.user_id == Profile.id)
+            .outerjoin(EventParticipation, and_(
+                EventParticipation.occurrence_id == occurrence_id,
+                EventParticipation.user_id == Profile.id,
+            ))
+            .outerjoin(EventInvitation, and_(
+                EventInvitation.occurrence_id == occurrence_id,
+                EventInvitation.invitee_user_id == Profile.id,
+                EventInvitation.status == InvitationStatus.PENDING,
+            ))
+            .order_by(func.coalesce(EventParticipation.created_at, EventInvitation.created_at),
+                      Profile.id)
+        )
+        return [
+            (profile, state) for profile, status, invitation in result
+            if (state := member_state(status, invitation is not None)) is not None
+        ]
 
     async def get_participation(
-            self, occurrence_id: UUID, user_id: UUID
+        self, occurrence_id: UUID, user_id: UUID
     ) -> EventParticipation | None:
         return await self.session.scalar(
             select(EventParticipation).where(
@@ -429,10 +479,10 @@ class EventQueryService:
         return {profile.id: profile for profile in result}
 
     async def validate_tags(
-            self,
-            tag_ids: Sequence[UUID],
-            *,
-            event_id: UUID | None = None,
+        self,
+        tag_ids: Sequence[UUID],
+        *,
+        event_id: UUID | None = None,
     ) -> list[UUID]:
         if len(tag_ids) > 5 or len(set(tag_ids)) != len(tag_ids):
             raise InvalidTagSelectionError("Choose at most five unique tags")

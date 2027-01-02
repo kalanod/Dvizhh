@@ -1,5 +1,4 @@
 import uuid
-
 from fastapi import APIRouter, HTTPException, status
 
 from dvizh_backend.api.dependencies import (
@@ -23,7 +22,7 @@ router = APIRouter(prefix="/api/users")
     description="Username должен быть уникальным, иначе вернётся 409.",
 )
 async def create_user(
-        body: UserCreate, users: UserServiceDep, account: RequiredAccountDep,
+    body: UserCreate, users: UserServiceDep, account: RequiredAccountDep,
 ) -> ProfileDTO:
     check_actor(account.id, body.id)
     if account.username is None:
@@ -46,7 +45,7 @@ async def get_user(user_id: uuid.UUID, users: UserServiceDep) -> ProfileDTO:
     description="События, на которые пользователь идёт (статус GOING), по возрастанию начала.",
 )
 async def get_calendar(
-        user_id: uuid.UUID, events: EventServiceDep, actor: RequiredActorDep,
+    user_id: uuid.UUID, events: EventServiceDep, actor: RequiredActorDep,
 ) -> list[EventDTO]:
     check_actor(actor, user_id)
     return await events.list_calendar(actor)

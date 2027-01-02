@@ -1,5 +1,5 @@
-import type { ImageChange } from "../utils/media";
-import { setAvatar, uploadImage } from "./media";
+import type {ImageChange} from "../utils/media";
+import {setAvatar, uploadImage} from "./media";
 
 /** Retains a successful upload when assigning the avatar needs a retry. */
 export function createAvatarSaver(userId: string) {
@@ -8,7 +8,7 @@ export function createAvatarSaver(userId: string) {
         if (change.kind === "remove") return setAvatar(userId, null);
         if (uploaded?.file !== change.file) {
             const media = await uploadImage(userId, change.file);
-            uploaded = { file: change.file, id: media.id };
+            uploaded = {file: change.file, id: media.id};
         }
         return setAvatar(userId, uploaded.id);
     };

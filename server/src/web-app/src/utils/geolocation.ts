@@ -1,4 +1,4 @@
-import type { Coordinates } from "./yandexMaps";
+import type {Coordinates} from "./yandexMaps";
 
 export function currentCoordinates(): Promise<Coordinates> {
     if (window.isSecureContext === false) {
@@ -9,7 +9,7 @@ export function currentCoordinates(): Promise<Coordinates> {
     }
     return new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(
-            ({ coords }) => resolve([coords.longitude, coords.latitude]),
+            ({coords}) => resolve([coords.longitude, coords.latitude]),
             (error) => {
                 const messages: Record<number, string> = {
                     1: "Доступ к местоположению запрещён. Разрешите его в настройках сайта браузера и попробуйте снова.",
@@ -18,7 +18,7 @@ export function currentCoordinates(): Promise<Coordinates> {
                 };
                 reject(new Error(messages[error.code] ?? "Не удалось определить местоположение."));
             },
-            { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+            {enableHighAccuracy: true, timeout: 15000, maximumAge: 30000},
         );
     });
 }

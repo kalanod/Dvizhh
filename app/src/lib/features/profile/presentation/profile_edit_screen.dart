@@ -8,7 +8,7 @@ import '../../../design_system/app_text_field.dart';
 import '../../../design_system/async_content.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../domain/profile.dart';
-import 'profile_screen.dart';
+import 'profile_providers.dart';
 
 class ProfileEditScreen extends ConsumerWidget {
   const ProfileEditScreen({super.key});

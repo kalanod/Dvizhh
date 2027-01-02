@@ -1,6 +1,3 @@
-from typing import Literal, Self
-from uuid import UUID
-
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -9,6 +6,8 @@ from pydantic import (
     JsonValue,
     model_validator,
 )
+from typing import Literal, Self
+from uuid import UUID
 
 type DistanceMetric = Literal["cosine", "inner_product", "l2"]
 

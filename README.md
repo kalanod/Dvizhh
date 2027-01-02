@@ -15,10 +15,11 @@ docker compose --env-file .env_local up --build
 ```
 
 В PowerShell для первого копирования используйте `if (!(Test-Path .env_local)) { Copy-Item .env.example .env_local }`.
-Локально оставьте `COMPOSE_PROFILES=local-db,local-s3`. На сервере с [общими хранилищами](server/deploy/README.md#storage) укажите `COMPOSE_PROFILES=` в `.env`.
+Локально оставьте `COMPOSE_PROFILES=local-db,local-s3`. На сервере
+с [общими хранилищами](server/deploy/README.md#storage) укажите `COMPOSE_PROFILES=` в `.env`.
 Указывайте `--env-file .env_local` и для остальных команд, например `docker compose --env-file .env_local down`.
 
-Сайт: **http://localhost:8080**. 
+Сайт: **http://localhost:8080**.
 
 Для карты места события и подсказок адреса заполните ключи Яндекса в `server/src/.env_local`:
 [подключение Яндекс Карт](server/src/web-app/docs/yandex-maps.md). Дальше используется та же команда запуска.
@@ -33,7 +34,8 @@ API изображений, черновиков и уведомлений: [MED
 
 [Подпись, публикация и обновления Android](server/src/app-updates/README.md).
 
-Контракт динамических настроек администратора: [вкладки, карточки и действия v2](server/src/backend/docs/SETTINGS_CONTRACT.md).
+Контракт динамических настроек
+администратора: [вкладки, карточки и действия v2](server/src/backend/docs/SETTINGS_CONTRACT.md).
 
 Создание событий: [единое место и автоматический часовой пояс](server/src/backend/docs/EVENT_PLACE_CONTRACT.md).
 
@@ -41,7 +43,8 @@ API изображений, черновиков и уведомлений: [MED
 
 ## Сервисы
 
-- `web-app` — единый HTTP-вход, раздаёт React, направляет `/api/auth/*` в `auth-api`, остальные `/api` в `backend` и `/updates/` в сервисы обновлений;
+- `web-app` — единый HTTP-вход, раздаёт React, направляет `/api/auth/*` в `auth-api`, остальные `/api` в `backend` и
+  `/updates/` в сервисы обновлений;
 - `backend` — основной FastAPI API;
 - `auth-api` — внутренний FastAPI-сервис аутентификации;
 - [recommendation-service](server/src/recommendation-service/docs/README.md) — отдельный gRPC-сервис рекомендаций;
@@ -147,7 +150,8 @@ Compose публикует порт 8002 контейнера web-app на `APP_
 
 ## README отдельных компонентов
 
-- [Сервис рекомендаций](server/src/recommendation-service/docs/README.md) — устройство сервиса, gRPC-контракт, запуск и тестирование.
+- [Сервис рекомендаций](server/src/recommendation-service/docs/README.md) — устройство сервиса, gRPC-контракт, запуск и
+  тестирование.
 - [pgvector](server/src/pgvector/docs/README.md) — назначение векторной БД, схема хранения и настройка.
 - [Alembic сервиса аутентификации](server/src/auth-api/alembic/README) — краткая справка об окружении миграций.
 - [Роли аккаунтов](server/src/auth-api/docs/roles.md) — роли `user`/`admin` и начальный аккаунт администратора.

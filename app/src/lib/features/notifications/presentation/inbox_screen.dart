@@ -2,16 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../design_system/action_button.dart';
 import '../../../design_system/app_segmented_control.dart';
 import '../../../design_system/app_date.dart';
 import '../../../design_system/async_content.dart';
 import '../../../design_system/page_controls.dart';
 import '../../auth/presentation/session_provider.dart';
-import '../../calendar/presentation/calendar_providers.dart';
-import '../../events/presentation/event_providers.dart';
-import '../../my_events/domain/my_events_repository.dart';
-import '../../my_events/presentation/my_events_providers.dart';
+import '../../events/presentation/participation_actions.dart';
 import 'inbox_providers.dart';
 
 class InboxScreen extends ConsumerWidget {
@@ -159,45 +155,7 @@ class _InboxState extends ConsumerState<_Inbox> {
                     children: [
                       if (item.invitation.message case final message?)
                         Text(message),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final (label, accept) in [
-                            ('Принять приглашение', true),
-                            ('Отклонить', false),
-                          ])
-                            ActionButton(
-                              label: label,
-                              action: () async {
-                                await ref
-                                    .read(inboxRepositoryProvider)
-                                    .respond(
-                                      item.invitation.id,
-                                      widget.userId,
-                                      accept,
-                                    );
-                                if (!mounted) return;
-                                ref.invalidate(provider);
-                                ref.invalidate(
-                                  eventDetailProvider(item.event.id),
-                                );
-                                ref.invalidate(calendarProvider(widget.userId));
-                                ref.invalidate(
-                                  personalEventsProvider((
-                                    userId: widget.userId,
-                                    list: PersonalEventList.participating,
-                                  )),
-                                );
-                                ref.invalidate(
-                                  personalEventsProvider((
-                                    userId: widget.userId,
-                                    list: PersonalEventList.requested,
-                                  )),
-                                );
-                              },
-                            ),
-                        ],
-                      ),
+                      ParticipationButtons(event: item.event),
                     ],
                   ),
                 ),

@@ -1,6 +1,7 @@
 """Store independently revocable web and mobile sessions."""
 
 import sqlalchemy as sa
+from pathlib import Path
 
 from alembic import op
 
@@ -11,6 +12,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    expiry_check = Path(__file__).with_name("sql") / "20261201_0005_client_expiry.check.sql"
     op.create_table(
         "auth_sessions",
         sa.Column("id", sa.Uuid(), primary_key=True),
@@ -22,8 +24,7 @@ def upgrade() -> None:
         sa.Column("refreshed_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True)),
         sa.CheckConstraint(
-            "(client = 'web' AND expires_at IS NOT NULL) OR "
-            "(client = 'mobile' AND expires_at IS NULL)",
+            expiry_check.read_text(encoding="utf-8").strip(),
             name="ck_auth_sessions_client_expiry",
         ),
     )

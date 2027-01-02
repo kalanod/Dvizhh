@@ -1,12 +1,11 @@
 import asyncio
+import pytest
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from unittest.mock import AsyncMock, MagicMock
-from uuid import UUID
-
-import pytest
 from pydantic import ValidationError
 from sqlalchemy.dialects import postgresql
+from unittest.mock import AsyncMock, MagicMock
+from uuid import UUID
 
 from dvizh_backend.api.errors import STATUS_BY_ERROR
 from dvizh_backend.api.schemas.event import (
@@ -368,11 +367,11 @@ def test_user_create_body_follows_profile_rules() -> None:
     )
 
     for invalid in (
-        {"username": "first", "display_name": "  "},
-        {"username": "first", "display_name": " First"},
-        {"username": "Bad Name", "display_name": "First"},
-        {"username": "first", "display_name": "First", "latitude": 55.75},
-        {"username": "first", "display_name": "First", "unknown_field": True},
+            {"username": "first", "display_name": "  "},
+            {"username": "first", "display_name": " First"},
+            {"username": "Bad Name", "display_name": "First"},
+            {"username": "first", "display_name": "First", "latitude": 55.75},
+            {"username": "first", "display_name": "First", "unknown_field": True},
     ):
         with pytest.raises(ValidationError):
             UserCreate.model_validate(invalid)

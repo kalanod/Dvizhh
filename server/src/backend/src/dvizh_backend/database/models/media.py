@@ -1,6 +1,4 @@
 from datetime import datetime
-from uuid import UUID
-
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -15,10 +13,11 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
+from uuid import UUID
 
-from ..base import Base
 from .common import TimestampMixin
 from .enums import EventMediaRole, MediaStatus, StoryStatus
+from ..base import Base
 
 
 class MediaAsset(Base):
@@ -61,6 +60,7 @@ class MediaAsset(Base):
 class EventMedia(Base):
     __tablename__ = "event_media"
     __table_args__ = (
+        Index("ix_event_media_media_id", "media_id"),
         Index("ix_event_media_event_role_sort", "event_id", "role", "sort_order"),
         Index(
             "uq_event_media_cover",

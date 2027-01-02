@@ -1,11 +1,10 @@
 from datetime import datetime
-from typing import Any
-from uuid import UUID
-
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
+from typing import Any
+from uuid import UUID
 
 from ..base import Base
 

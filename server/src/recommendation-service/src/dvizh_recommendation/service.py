@@ -1,17 +1,16 @@
 import asyncio
-import logging
+import asyncpg
+import grpc
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from time import monotonic
-from uuid import uuid4
-
-import asyncpg
-import grpc
 from google.protobuf.empty_pb2 import Empty
 from google.protobuf.json_format import MessageToDict
 from redis.exceptions import RedisError
+from time import monotonic
+from uuid import uuid4
 
+import logging
 from dvizh_recommendation.logging import error_fields, request_context
 from dvizh_recommendation.logging.tracing import (
     finish_span,
@@ -19,7 +18,6 @@ from dvizh_recommendation.logging.tracing import (
     record_span_error,
     server_span,
 )
-
 from .generated import recommendation_service_pb2 as pb
 from .generated import recommendation_service_pb2_grpc
 from .pagination import (
@@ -65,11 +63,11 @@ def _rpc_error(exc: Exception) -> tuple[grpc.StatusCode, str]:
         case NotImplementedError():
             return grpc.StatusCode.UNIMPLEMENTED, "Filters are not implemented"
         case (
-            RedisError()
-            | asyncpg.PostgresConnectionError()
-            | asyncpg.InterfaceError()
-            | OSError()
-            | IncompleteRecommendations()
+        RedisError()
+        | asyncpg.PostgresConnectionError()
+        | asyncpg.InterfaceError()
+        | OSError()
+        | IncompleteRecommendations()
         ):
             return grpc.StatusCode.UNAVAILABLE, "Recommendations are temporarily unavailable"
         case asyncpg.PostgresError():

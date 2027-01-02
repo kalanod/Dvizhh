@@ -1,10 +1,9 @@
 ﻿"""Service use cases work without FastAPI and keep validation before mutation."""
 
 import asyncio
+import pytest
 from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
-
-import pytest
 
 from dvizh_backend.config import Settings
 from dvizh_backend.database.services.exceptions import PermissionDeniedError
@@ -23,6 +22,7 @@ def test_place_rules_fail_before_provider_calls():
         with pytest.raises(InvalidPlaceQueryError):
             await service.geocode("   ", "", "https://example.test/")
         client.fetch_json.assert_not_called()
+
     asyncio.run(scenario())
 
 
@@ -42,6 +42,7 @@ def test_place_service_preserves_canonical_company_snapshot():
         args = client.fetch_json.call_args.args
         assert args[0] == "https://search-maps.yandex.ru/v1/"
         assert args[1]["uri"] == "ymapsbm1://org?oid=one"
+
     asyncio.run(scenario())
 
 
@@ -61,6 +62,7 @@ def test_avatar_assignment_coordinates_media_and_profile(remove):
             service.require_owned.assert_not_awaited()
         else:
             service.require_owned.assert_awaited_once_with(media_id, user_id)
+
     asyncio.run(scenario())
 
 
@@ -72,4 +74,5 @@ def test_unowned_avatar_never_reaches_profile_mutation():
             with pytest.raises(PermissionDeniedError):
                 await service.set_avatar(uuid4(), uuid4())
             factory.assert_not_called()
+
     asyncio.run(scenario())

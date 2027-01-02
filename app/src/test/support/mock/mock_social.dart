@@ -35,6 +35,7 @@ extension _MockSocial on MockServer {
         ];
         return reply(offsetPage(requests, uri));
       case ('GET', ['users', final uid, 'friends']) ||
+              ('GET', ['users', final uid, 'friends', 'preview']) ||
               ('GET', ['users', final uid, 'friends', 'search'])
           when uid == userId:
         final query = (uri.queryParameters['q'] ?? '').toLowerCase();
@@ -48,6 +49,12 @@ extension _MockSocial on MockServer {
             )
             .map((entry) => entry.value)
             .toList();
+        if (path.last == 'preview') {
+          return reply({
+            'items': people.take(3).toList(),
+            'total': people.length,
+          });
+        }
         return reply(path.last == 'search' ? offsetPage(people, uri) : people);
       case (
             'GET' || 'PUT' || 'PATCH' || 'DELETE',
@@ -138,6 +145,7 @@ extension _MockSocial on MockServer {
   MockResponse _invite(String id, String userId, Json data) {
     final recipient = data['invitee_id'] as String;
     if (recipient == userId ||
+        _participation[id]?[recipient] != null ||
         !_areFriends(recipient, userId) ||
         events[id]!['status'] != 'PUBLISHED') {
       return _conflict();
@@ -195,8 +203,7 @@ extension _MockSocial on MockServer {
         if (people[userId] == 'REJECTED' ||
             (people[userId] != 'GOING' &&
                 capacity != null &&
-                people.values.where((status) => status == 'GOING').length >=
-                    capacity)) {
+                people.values.where(_occupiesPlace).length >= capacity)) {
           return _conflict();
         }
         people[userId] = 'GOING';

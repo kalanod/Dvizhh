@@ -1,7 +1,6 @@
 from datetime import datetime
-from uuid import UUID
-
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from uuid import UUID
 
 from dvizh_backend.api.schemas.event import EventDTO
 from dvizh_backend.database.models.enums import InvitationStatus

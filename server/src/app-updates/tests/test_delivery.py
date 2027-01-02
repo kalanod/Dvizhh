@@ -40,12 +40,13 @@ class DeliveryTest(unittest.TestCase):
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self.token = secrets.token_hex(32)
         self.env = {
-            key: value for key, value in os.environ.items()
-            if not key.startswith(("S3_", "UPDATES_", "SEAWEEDFS_", "MLFLOW_", "PG_ADMIN_"))
-        } | {
-            "APP_PUBLISH_TOKEN": self.token,
-            "COMPOSE_PROFILES": "local-db,local-s3",
-        }
+                       key: value for key, value in os.environ.items()
+                       if
+                       not key.startswith(("S3_", "UPDATES_", "SEAWEEDFS_", "MLFLOW_", "PG_ADMIN_"))
+                   } | {
+                       "APP_PUBLISH_TOKEN": self.token,
+                       "COMPOSE_PROFILES": "local-db,local-s3",
+                   }
         self.addCleanup(self.compose, "down", "--volumes", "--timeout", "3")
         self.compose("build", "seaweed", "s3-init", "web-app", "app-publisher", "app-updates")
         self.compose("up", "-d", "--wait", "app-updates", "app-publisher")

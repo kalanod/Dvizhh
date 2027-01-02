@@ -73,6 +73,8 @@ class ParticipationStatus(StrEnum):
     GOING = "GOING"
     REJECTED = "REJECTED"
     CANCELLED = "CANCELLED"
+    ATTENDED = "ATTENDED"
+    NO_SHOW = "NO_SHOW"
 
 
 class InvitationStatus(StrEnum):

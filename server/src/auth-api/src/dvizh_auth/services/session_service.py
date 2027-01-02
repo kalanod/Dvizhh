@@ -1,5 +1,6 @@
 """Issuance, verification and renewal of web and mobile sessions."""
 
+import jwt
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -7,8 +8,6 @@ from hmac import compare_digest
 from secrets import token_urlsafe
 from typing import Literal
 from uuid import UUID, uuid4
-
-import jwt
 
 from dvizh_auth.config import Settings
 from dvizh_auth.models import Account, AuthSession

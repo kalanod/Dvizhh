@@ -2,12 +2,11 @@
 
 import asyncio
 import os
+import pytest
 from uuid import uuid4
 
-import pytest
-from test_personal_scenarios import client
-
 from dvizh_backend.api import security as admin_auth
+from test_personal_scenarios import client
 
 
 def values(row: dict) -> dict:

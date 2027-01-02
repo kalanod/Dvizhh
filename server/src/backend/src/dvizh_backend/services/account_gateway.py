@@ -2,12 +2,11 @@
 
 import asyncio
 import json
+from pydantic import BaseModel, ValidationError
 from typing import Literal
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 from uuid import UUID
-
-from pydantic import BaseModel, ValidationError
 
 from dvizh_backend.api.schemas.account import ChangePasswordCommand
 from dvizh_backend.services.account_context import AccountRequestContext
@@ -21,7 +20,7 @@ class AccountCommandError(Exception):
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(
-            self, req: Request, fp: object, code: int, msg: str, headers: object, newurl: str
+        self, req: Request, fp: object, code: int, msg: str, headers: object, newurl: str
     ) -> None:
         return None
 
@@ -31,12 +30,12 @@ class AccountGateway:
         self.auth_url = auth_url.rstrip("/")
 
     async def change_password(
-            self, command: ChangePasswordCommand, context: AccountRequestContext
+        self, command: ChangePasswordCommand, context: AccountRequestContext
     ) -> None:
         await asyncio.to_thread(self._change_password, command, context)
 
     def _change_password(
-            self, command: ChangePasswordCommand, context: AccountRequestContext
+        self, command: ChangePasswordCommand, context: AccountRequestContext
     ) -> None:
         headers = {
             "Content-Type": "application/json",

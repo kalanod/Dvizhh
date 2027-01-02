@@ -1,14 +1,13 @@
 import asyncio
 import os
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
-from uuid import uuid4
-
 import pytest
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
 from sqlalchemy.engine import make_url
 from starlette.requests import Request
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import uuid4
 
 from dvizh_auth.api.dependencies import require_account_write
 from dvizh_auth.api.routers.auth import (
@@ -65,11 +64,11 @@ def test_usernames_are_required_and_email_is_optional() -> None:
 
 def test_account_writes_require_non_simple_header_and_matching_origin() -> None:
     for headers in (
-        {"x-dvizh-account": ""},
-        {"origin": "https://evil.example"},
-        {"origin": "https://test.local:9999"},
-        {"origin": "null"},
-        {"origin": "http://[invalid"},
+            {"x-dvizh-account": ""},
+            {"origin": "https://evil.example"},
+            {"origin": "https://test.local:9999"},
+            {"origin": "null"},
+            {"origin": "http://[invalid"},
     ):
         with pytest.raises(HTTPException) as error:
             require_account_write(account_request(**headers))
@@ -130,8 +129,8 @@ def test_registration_login_and_authenticated_account_changes() -> None:
                 )
                 assert second.email is None and third.email is None
                 for fields in (
-                    {"username": first_username.upper()},
-                    {"username": "u_" + uuid4().hex, "email": email.upper()},
+                        {"username": first_username.upper()},
+                        {"username": "u_" + uuid4().hex, "email": email.upper()},
                 ):
                     with pytest.raises(HTTPException) as error:
                         await register(RegisterRequest(password=password, **fields), session)
@@ -156,8 +155,8 @@ def test_registration_login_and_authenticated_account_changes() -> None:
                         )
                     assert error.value.status_code == 403
             for data in (
-                UpdateAccountRequest(username=first_username.upper()),
-                UpdateAccountRequest(email=email.upper()),
+                    UpdateAccountRequest(username=first_username.upper()),
+                    UpdateAccountRequest(email=email.upper()),
             ):
                 async with database.session() as session:
                     response = await login(
@@ -184,8 +183,8 @@ def test_registration_login_and_authenticated_account_changes() -> None:
                 assert changed.role == "user"
             async with database.session() as session:
                 assert (
-                    await current_account(account_request(cookie), session, Response())
-                ).username == new_username
+                           await current_account(account_request(cookie), session, Response())
+                       ).username == new_username
                 for old_login in (first_username, email):
                     with pytest.raises(HTTPException) as error:
                         await login(
@@ -194,14 +193,14 @@ def test_registration_login_and_authenticated_account_changes() -> None:
                         )
                     assert error.value.status_code == 401
                 assert (
-                    await login(
-                        LoginRequest(
-                            login=new_username,
-                            password=password,
-                        ),
-                        account_request(), session,
-                    )
-                ).status_code == 204
+                           await login(
+                               LoginRequest(
+                                   login=new_username,
+                                   password=password,
+                               ),
+                               account_request(), session,
+                           )
+                       ).status_code == 204
             async with database.session() as session:
                 with pytest.raises(HTTPException) as error:
                     await change_password(

@@ -12,20 +12,26 @@ def components(paths):
         if path.startswith("app/src/"):
             relative = path.removeprefix("app/src/")
             if relative.startswith(
-                ("android/", "lib/", "assets/", "config/", "third_party/")
+                    ("android/", "lib/", "assets/", "config/", "third_party/")
             ) or relative in ("pubspec.yaml", "pubspec.lock"):
                 selected.add("app")
-        elif path in {".github/workflows/android-build.yml", ".github/workflows/android.yml"}:
+        elif path in {
+            ".github/workflows/android-build.yml",
+            ".github/workflows/android-deploy.yml",
+            ".github/workflows/android.yml",
+        }:
             selected.add("app")
         elif path in {
             ".github/workflows/server.yml",
+            ".github/workflows/server-build.yml",
+            ".github/workflows/server-deploy.yml",
             ".github/ci/server_release.py",
         }:
             selected.add("server")
         elif path.startswith("server/src/"):
             relative = path.removeprefix("server/src/")
             if relative.endswith((".md", ".rst")) or relative.startswith(
-                (".env", "compose.logs", "observability/")
+                    (".env", "compose.logs", "observability/")
             ):
                 continue
             if set(relative.split("/")[:-1]) & {"docs", "tests", "test", "__pycache__"}:
@@ -96,8 +102,8 @@ def reserve(component, sha):
 
 def main():
     if (
-        os.environ["GITHUB_REF"] != "refs/heads/main"
-        or os.environ["GITHUB_EVENT_NAME"] != "push"
+            os.environ["GITHUB_REF"] != "refs/heads/main"
+            or os.environ["GITHUB_EVENT_NAME"] != "push"
     ):
         raise RuntimeError("Only main pushes can reserve versions")
     sha = os.environ["GITHUB_SHA"]

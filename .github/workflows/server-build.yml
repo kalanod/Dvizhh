@@ -1,0 +1,83 @@
+name: Prepare server
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'kalanod/Dvizhh' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a versioned tag on main
+        run: |
+          set -euo pipefail
+          part='(0|[1-9][0-9]{0,8})'
+          [[ "$GITHUB_REF" == "refs/tags/$RELEASE_TAG" || ("$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push) ]]
+          [[ "$RELEASE_TAG" =~ ^server-v$part\.$part\.$part$ ]]
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          bash -n server/deploy/apply.sh
+      - name: Docker and BuildKit versions
+        run: |
+          docker version
+          docker compose version
+          docker buildx version
+          docker buildx ls
+          docker info --format 'storage={{.Driver}}'
+      - name: Publish images and versioned Compose bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          docker buildx create --driver docker-container --use --bootstrap
+          trap 'docker logout ghcr.io' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          env -u GH_TOKEN python3 .github/ci/server_release.py "$RELEASE_TAG"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: server-bundle
+          path: |
+            server.tar.gz
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: server-bundle
+      - name: Publish versioned Compose bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(tar -xOzf server.tar.gz VERSION)" = "$RELEASE_TAG"
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" server.tar.gz --verify-tag \
+              --title "Server $RELEASE_TAG" --generate-notes --latest=false
+          fi

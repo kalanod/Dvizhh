@@ -11,11 +11,11 @@ class ScopeTests(unittest.TestCase):
 
     def test_contract_and_infrastructure(self):
         for path in (
-            "app/src/lib/features/events/data/dto.dart",
-            "server/src/backend/src/api.py",
-            "app/src/test/core/network/mobile_gateway_test.dart",
-            ".github/workflows/ci.yml",
-            "new-directory/file",
+                "app/src/lib/features/events/data/dto.dart",
+                "server/src/backend/src/api.py",
+                "app/src/test/core/network/mobile_gateway_test.dart",
+                ".github/workflows/ci.yml",
+                "new-directory/file",
         ):
             with self.subTest(path=path):
                 self.assertEqual(suites([path]), (True, True))

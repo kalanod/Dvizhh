@@ -1,5 +1,5 @@
-import { request } from "./client";
-import type { Coordinates } from "../utils/yandexMaps";
+import {request} from "./client";
+import type {Coordinates} from "../utils/yandexMaps";
 
 export interface MapsConfig {
     api_key: string;
@@ -23,15 +23,15 @@ export interface GeocodedPlace {
     longitude: string;
 }
 
-export const getMapsConfig = (signal?: AbortSignal) => request<MapsConfig>("/maps/config", { signal });
+export const getMapsConfig = (signal?: AbortSignal) => request<MapsConfig>("/maps/config", {signal});
 
 export const suggestAddresses = (text: string, city: string, signal?: AbortSignal, center?: Coordinates | null) =>
     request<AddressSuggestion[]>("/maps/suggest", {
-        query: { text, city, longitude: center?.[0], latitude: center?.[1] }, signal,
+        query: {text, city, longitude: center?.[0], latitude: center?.[1]}, signal,
     });
 
 export const geocodeAddress = (query: string, uri = "", signal?: AbortSignal) =>
-    request<GeocodedPlace>("/maps/geocode", { query: { query, uri }, signal });
+    request<GeocodedPlace>("/maps/geocode", {query: {query, uri}, signal});
 
 export interface EventTimezoneRequest {
     place: { latitude: number; longitude: number } | null;
@@ -46,4 +46,4 @@ export interface EventTimezone {
 }
 
 export const resolveEventTimezone = (body: EventTimezoneRequest, signal?: AbortSignal) =>
-    request<EventTimezone>("/maps/timezone", { method: "POST", body, signal });
+    request<EventTimezone>("/maps/timezone", {method: "POST", body, signal});

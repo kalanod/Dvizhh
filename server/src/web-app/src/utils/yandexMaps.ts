@@ -1,4 +1,4 @@
-import { request } from "../api/client";
+import {request} from "../api/client";
 
 export type Coordinates = [longitude: number, latitude: number];
 
@@ -8,9 +8,9 @@ export function reportMapError(stage: MapErrorStage, error: unknown, apiKey = ""
     let message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     if (apiKey) message = message.replaceAll(apiKey, "[REDACTED]");
     message = message.replace(/(apikey|api_key|key)=[^\s&#"']+/gi, "$1=[REDACTED]").slice(0, 2000);
-    const body = { stage, online: typeof navigator === "undefined" ? null : navigator.onLine };
-    console.error("[Yandex Maps]", { ...body, message, origin: window.location.origin });
-    void request<void>("/maps/client-error", { method: "POST", body }).catch(() => {
+    const body = {stage, online: typeof navigator === "undefined" ? null : navigator.onLine};
+    console.error("[Yandex Maps]", {...body, message, origin: window.location.origin});
+    void request<void>("/maps/client-error", {method: "POST", body}).catch(() => {
         console.warn("[Yandex Maps] Не удалось отправить ошибку в логи backend.");
     });
 }
@@ -23,8 +23,11 @@ export interface MapInstance extends MapEntity {
     readonly bounds?: [Coordinates, Coordinates];
     readonly center?: Coordinates;
     readonly zoom?: number;
+
     addChild(entity: MapEntity): MapInstance;
+
     removeChild(entity: MapEntity): MapInstance;
+
     destroy(): void;
 }
 

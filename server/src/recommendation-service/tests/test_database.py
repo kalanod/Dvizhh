@@ -1,9 +1,8 @@
 import asyncio
+import pytest
 import traceback
 from collections.abc import AsyncIterator, Generator
 from contextlib import asynccontextmanager
-
-import pytest
 
 from dvizh_recommendation.config import Settings
 from dvizh_recommendation.database import connect_databases

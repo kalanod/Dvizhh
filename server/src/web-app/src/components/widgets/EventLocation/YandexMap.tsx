@@ -1,6 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { errorText } from "../../../api/client";
-import { loadYandexMaps, locationCoordinates, reportMapError, type Coordinates, type MapInstance, type YandexMaps } from "../../../utils/yandexMaps";
+import {useEffect, useLayoutEffect, useRef, useState} from "react";
+import {errorText} from "../../../api/client";
+import {
+    type Coordinates,
+    loadYandexMaps,
+    locationCoordinates,
+    type MapInstance,
+    reportMapError,
+    type YandexMaps
+} from "../../../utils/yandexMaps";
 
 interface YandexMapProps {
     apiKey: string;
@@ -9,7 +16,7 @@ interface YandexMapProps {
     onPointChange?: (point: Coordinates) => void;
 }
 
-export const YandexMap = ({ apiKey, latitude, longitude, onPointChange }: YandexMapProps) => {
+export const YandexMap = ({apiKey, latitude, longitude, onPointChange}: YandexMapProps) => {
     const container = useRef<HTMLDivElement>(null);
     const callback = useRef(onPointChange);
     const marker = useRef<InstanceType<YandexMaps["YMapMarker"]> | null>(null);
@@ -17,7 +24,9 @@ export const YandexMap = ({ apiKey, latitude, longitude, onPointChange }: Yandex
     const [error, setError] = useState<string | null>(null);
     const editable = Boolean(onPointChange);
 
-    useLayoutEffect(() => { callback.current = onPointChange; });
+    useLayoutEffect(() => {
+        callback.current = onPointChange;
+    });
 
     useEffect(() => {
         let cancelled = false;
@@ -25,7 +34,7 @@ export const YandexMap = ({ apiKey, latitude, longitude, onPointChange }: Yandex
         loadYandexMaps(apiKey).then((api) => {
             if (cancelled || !container.current) return;
             map = new api.YMap(container.current, {
-                location: { center: [30.315868, 59.939095], zoom: 10 },
+                location: {center: [30.315868, 59.939095], zoom: 10},
             });
             map.addChild(new api.YMapDefaultSchemeLayer({}));
             map.addChild(new api.YMapDefaultFeaturesLayer({}));
@@ -35,7 +44,7 @@ export const YandexMap = ({ apiKey, latitude, longitude, onPointChange }: Yandex
                     if (object?.type !== "marker") callback.current?.(event.coordinates);
                 },
             }));
-            setInstance({ map, api });
+            setInstance({map, api});
         }).catch((err: unknown) => {
             if (!cancelled) {
                 reportMapError("map_init", err, apiKey);
@@ -51,7 +60,7 @@ export const YandexMap = ({ apiKey, latitude, longitude, onPointChange }: Yandex
 
     useEffect(() => {
         if (!instance) return;
-        const { map, api } = instance;
+        const {map, api} = instance;
         if (marker.current) {
             map.removeChild(marker.current);
             marker.current = null;
@@ -68,7 +77,7 @@ export const YandexMap = ({ apiKey, latitude, longitude, onPointChange }: Yandex
             onDragEnd: (point: Coordinates) => callback.current?.(point),
         }, pin);
         map.addChild(marker.current);
-        map.update({ location: { center: coordinates, zoom: 16, duration: 250 } });
+        map.update({location: {center: coordinates, zoom: 16, duration: 250}});
     }, [instance, latitude, longitude, editable]);
 
     const point = locationCoordinates(latitude, longitude);
@@ -79,14 +88,18 @@ export const YandexMap = ({ apiKey, latitude, longitude, onPointChange }: Yandex
     return (
         <div className="flex w-full min-w-0 flex-col gap-2">
             <div className="relative overflow-hidden rounded-lg border-2 border-borderlight">
-                <div ref={container} className="h-[320px] w-full sm:h-[380px]" aria-label="Яндекс Карты: место события" />
+                <div ref={container} className="h-[320px] w-full sm:h-[380px]"
+                     aria-label="Яндекс Карты: место события"/>
                 {!instance && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-primary p-4 text-center text-body text-textsecondary" role="status">
+                    <div
+                        className="absolute inset-0 flex items-center justify-center bg-primary p-4 text-center text-body text-textsecondary"
+                        role="status">
                         {error ?? "Загружаем карту…"}
                     </div>
                 )}
             </div>
-            <a href={link} target="_blank" rel="noreferrer" className="self-start text-small text-textghost hover:underline">
+            <a href={link} target="_blank" rel="noreferrer"
+               className="self-start text-small text-textghost hover:underline">
                 Открыть в Картах
             </a>
         </div>

@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../../profile/data/api_profile_repository.dart';
 import '../domain/event.dart';
+import '../domain/participation.dart';
 import '../domain/event_editor.dart';
 import 'event_dto.dart';
 
@@ -80,25 +81,36 @@ class ApiEventEditorRepository implements EventEditorRepository {
       );
 
   @override
-  Future<List<EventParticipant>> participants(String id) async => decodeList(
-    await _api.request('/events/$id/participants'),
-    (data) {
-      final person = data['user'] as Json;
-      return (profile: decodeProfile(person), status: data['status'] as String);
-    },
-  );
+  Future<List<EventParticipant>> participants(String id) async =>
+      decodeList(await _api.request('/events/$id/participants'), (data) {
+        final person = data['user'] as Json;
+        final status = ParticipationStatus.fromId(data['status']);
+        if (status == null) {
+          throw const FormatException('Неизвестный статус участия.');
+        }
+        return (
+          profile: decodeProfile(person),
+          status: status,
+          actions: {
+            for (final action in ParticipantAction.values)
+              if ((data['available_actions'] as List?)?.contains(action.id) ==
+                  true)
+                action,
+          },
+        );
+      });
 
   @override
-  Future<void> review(
+  Future<void> manageParticipant(
     String id,
     String userId,
     String actorId,
-    bool accept,
+    ParticipantAction action,
   ) async {
     await _api.request(
       '/events/$id/participants/$userId',
       method: 'PATCH',
-      body: {'actor_id': actorId, 'accept': accept},
+      body: {'actor_id': actorId, 'action': action.id},
     );
   }
 

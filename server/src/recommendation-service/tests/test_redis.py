@@ -1,10 +1,9 @@
 import asyncio
+import pytest
 import traceback
 from contextlib import asynccontextmanager
-from types import SimpleNamespace
-
-import pytest
 from redis.exceptions import ConnectionError
+from types import SimpleNamespace
 
 from dvizh_recommendation.config import Settings
 from dvizh_recommendation.main import running_server

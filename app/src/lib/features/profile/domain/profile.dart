@@ -5,6 +5,7 @@ typedef Profile = ({
   String? bio,
   String? avatarUrl,
   String? city,
+  DateTime? createdAt,
 });
 
 abstract interface class ProfileRepository {

@@ -1,0 +1,16 @@
+[*.py]
+charset = utf-8
+indent_style = space
+indent_size = 4
+max_line_length = 100
+insert_final_newline = true
+trim_trailing_whitespace = true
+ij_python_method_parameters_wrap = normal
+ij_python_call_parameters_wrap = normal
+ij_python_binary_operation_wrap = normal
+
+[server/src/recommendation-service/src/dvizh_recommendation/generated/*.py]
+ij_formatter_enabled = false
+
+[*.sql]
+ij_formatter_enabled = false

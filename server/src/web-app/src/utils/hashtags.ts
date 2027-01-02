@@ -3,4 +3,4 @@ export const splitHashtags = (title: string) => title.split(/((?<![\p{L}\p{N}_#]
 
 export const isHashtag = (text: string) => /^#[\p{L}\p{N}_]+$/u.test(text);
 
-export const hashtagSearchUrl = (hashtag: string) => `/?${new URLSearchParams({ q: hashtag })}`;
+export const hashtagSearchUrl = (hashtag: string) => `/?${new URLSearchParams({q: hashtag})}`;

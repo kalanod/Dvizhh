@@ -1,13 +1,13 @@
-import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
-import { getAccount } from "../api/auth";
-import { useAsync } from "./useAsync";
-import { useCurrentUser } from "./useCurrentUser";
+import {useEffect} from "react";
+import {useLocation} from "react-router-dom";
+import {getAccount} from "../api/auth";
+import {useAsync} from "./useAsync";
+import {useCurrentUser} from "./useCurrentUser";
 
 /** Recheck the server role on navigation and when returning to the application. */
 export const useAdminAccess = () => {
-    const { userId, loading: sessionLoading } = useCurrentUser();
-    const { pathname } = useLocation();
+    const {userId, loading: sessionLoading} = useCurrentUser();
+    const {pathname} = useLocation();
     const state = useAsync(
         (signal) => userId ? getAccount(signal) : Promise.resolve(null),
         `admin-access:${userId}:${pathname}`,

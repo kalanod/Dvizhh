@@ -1,9 +1,8 @@
 import asyncio
-from unittest.mock import AsyncMock
-
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from unittest.mock import AsyncMock
 
 from dvizh_backend.main import app, update_policy
 from dvizh_backend.services.update_policy import UpdatePolicy

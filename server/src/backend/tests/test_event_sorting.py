@@ -1,16 +1,15 @@
 """Сортировки ленты GET /api/events: SQL без базы и порядок на настоящей схеме."""
 
 import asyncio
+import httpx
 import os
+import pytest
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from unittest.mock import AsyncMock, MagicMock
-from uuid import UUID, uuid4
-
-import httpx
-import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from unittest.mock import AsyncMock, MagicMock
+from uuid import UUID, uuid4
 
 from dvizh_backend.api.dependencies import get_event_service
 from dvizh_backend.database.models import (
@@ -48,7 +47,7 @@ def order_by_sql(sort: str, **context) -> str:
     queries._fetch = fetch
     asyncio.run(queries.list_public(sort=sort, **context))
     sql = str(captured["statement"].compile(dialect=postgresql.dialect()))
-    return sql[sql.index("ORDER BY") :]
+    return sql[sql.index("ORDER BY"):]
 
 
 def test_every_sorting_is_registered_under_its_name():

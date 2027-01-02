@@ -1,7 +1,7 @@
 # Контракт динамических настроек v2
 
-Статус: реализован. Страница `/admin_panel` и оба settings endpoint доступны
-**только администратору**. Источник структуры — backend:
+Статус: реализован. Страница `/admin_panel` и оба settings endpoint доступны **только администратору**. Источник
+структуры — backend:
 `document → tabs → cards → rows → elements`.
 
 Авторитетные модели: `backend/src/dvizh_backend/api/schemas/settings.py` (также OpenAPI)
@@ -46,12 +46,12 @@ Cookie `dvizh_access` проверяется через auth-api, роль пр�
 В примере список существующих категорий пуст; сервер добавляет реальные строки.
 Порядок массивов задаёт порядок отображения.
 
-| Узел | Поля |
-| --- | --- |
-| document | `schema_version: 2`, `tabs[]` |
-| tab | `id`, `label`, `cards[]` |
-| card | `id`, необязательные `title`/`description`, `rows[]`, `actions[]` |
-| row | `id`, `elements[]` |
+| Узел     | Поля                                                              |
+|----------|-------------------------------------------------------------------|
+| document | `schema_version: 2`, `tabs[]`                                     |
+| tab      | `id`, `label`, `cards[]`                                          |
+| card     | `id`, необязательные `title`/`description`, `rows[]`, `actions[]` |
+| row      | `id`, `elements[]`                                                |
 
 Название раздела используется только во вкладке слева. В правой section нет
 отдельного заголовка/описания раздела: весь контент размещается в карточках.
@@ -71,13 +71,13 @@ section: вертикально — карточки со списками, го
 
 Все элементы имеют `id` и дискриминатор `type`:
 
-| type | Обязательные поля ответа | Необязательные поля |
-| --- | --- | --- |
-| `text` | `text: string`, `tone: normal \| muted` | — |
-| `input` | `label`, `value: string`, `input_type: text \| password`, `required: boolean` | `min_length`, `max_length`, `pattern`, `hint`, `matches`, `autocomplete` |
-| `select` | `label`, `value: string`, `required: boolean`, `options: [{value, label}]` | — |
-| `toggle` | `label`, `value: boolean` | `hint` |
-| `button` | `label`, `action_id`, `tone: primary \| secondary \| danger`, `validate_fields: boolean`, `rows: all \| changed` | `confirmation: string` |
+| type     | Обязательные поля ответа                                                                                         | Необязательные поля                                                      |
+|----------|------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| `text`   | `text: string`, `tone: normal \| muted`                                                                          | —                                                                        |
+| `input`  | `label`, `value: string`, `input_type: text \| password`, `required: boolean`                                    | `min_length`, `max_length`, `pattern`, `hint`, `matches`, `autocomplete` |
+| `select` | `label`, `value: string`, `required: boolean`, `options: [{value, label}]`                                       | —                                                                        |
+| `toggle` | `label`, `value: boolean`                                                                                        | `hint`                                                                   |
+| `button` | `label`, `action_id`, `tone: primary \| secondary \| danger`, `validate_fields: boolean`, `rows: all \| changed` | `confirmation: string`                                                   |
 
 `card.actions` содержит только button. `row.elements` может содержать все пять типов.
 Кнопка строки относится только к своей строке и имеет `rows: all`.
@@ -173,15 +173,15 @@ POST заново проверяет роль, whitelist текущего док
 
 Frontend считает action ID непрозрачным; серверный реестр:
 
-| action_id | Область | Поля строки |
-| --- | --- | --- |
-| `security.password` | карточка `security.password`, all | `current_password`, `new_password`, `confirm_password` |
-| `category.create` | карточка `categories.create`, all | `name`, `color`, `sort_order` |
-| `category.save` | карточка `categories.edit`, changed | те же |
-| `category.delete.<uuid>` | строка `category.<uuid>`, all | те же, значения игнорируются |
-| `tag.create` | карточка `tags.create`, all | `name`, `slug`, `category_id`, `is_active`, `sort_order` |
-| `tag.save` | карточка `tags.edit`, changed | `name`, `category_id`, `is_active`, `sort_order` |
-| `tag.delete.<uuid>` | строка `tag.<uuid>`, all | те же, значения игнорируются |
+| action_id                | Область                             | Поля строки                                              |
+|--------------------------|-------------------------------------|----------------------------------------------------------|
+| `security.password`      | карточка `security.password`, all   | `current_password`, `new_password`, `confirm_password`   |
+| `category.create`        | карточка `categories.create`, all   | `name`, `color`, `sort_order`                            |
+| `category.save`          | карточка `categories.edit`, changed | те же                                                    |
+| `category.delete.<uuid>` | строка `category.<uuid>`, all       | те же, значения игнорируются                             |
+| `tag.create`             | карточка `tags.create`, all         | `name`, `slug`, `category_id`, `is_active`, `sort_order` |
+| `tag.save`               | карточка `tags.edit`, changed       | `name`, `category_id`, `is_active`, `sort_order`         |
+| `tag.delete.<uuid>`      | строка `tag.<uuid>`, all            | те же, значения игнорируются                             |
 
 Сущности выбираются по серверным IDs строк/действий. TagService владеет бизнес-
 правилами/хранением каталога; SettingsService строит схему, валидирует команды UI

@@ -1,138 +1,38 @@
-name: Android
-
+name: Android tag release
 on:
-  workflow_call:
-    inputs:
-      tag:
-        type: string
-        required: true
-      prebuilt:
-        type: boolean
-        default: false
-    secrets:
-      MAPKIT_API_KEY:
-        required: true
-      # Main must explicitly forward these names for the android-beta job.
-      ANDROID_KEYSTORE_BASE64:
-        required: false
-      ANDROID_KEYSTORE_PASSWORD:
-        required: false
-      APP_PUBLISH_TOKEN:
-        required: false
   push:
-    tags: ['app-v*']
-
-env:
-  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    tags: [ 'app-v*' ]
 
 permissions:
   contents: read
+concurrency:
+  group: release-main
+  queue: max
 
 jobs:
-  check:
-    if: github.ref_type == 'tag' && !github.event.deleted
+  checks:
+    if: github.event_name == 'push' && !github.event.deleted
     uses: ./.github/workflows/flutter.yml
 
-  build:
-    if: >-
-      !cancelled() && !inputs.prebuilt && github.event_name == 'push' && !github.event.deleted &&
-      (needs.check.result == 'success' ||
-      (github.ref == 'refs/heads/main' && inputs.tag != '' && needs.check.result == 'skipped'))
-    needs: check
-    uses: ./.github/workflows/android-build.yml
-    with:
-      tag: ${{ inputs.tag || github.ref_name }}
-    secrets:
-      MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
-
-  publish:
-    needs: build
-    if: >-
-      !cancelled() && (needs.build.result == 'success' ||
-      (inputs.prebuilt && github.ref == 'refs/heads/main' && needs.build.result == 'skipped'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    environment: android-beta
-    concurrency:
-      group: android-beta-publish
-      cancel-in-progress: false
+  prepare:
+    needs: checks
     permissions:
       contents: write
-    steps:
-      - name: Check android-beta secrets
-        env:
-          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-          HAS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
-          HAS_TOKEN: ${{ secrets.APP_PUBLISH_TOKEN != '' }}
-        run: |
-          set -eu
-          missing=()
-          [[ "$HAS_KEY" == true ]] || missing+=(ANDROID_KEYSTORE_BASE64)
-          [[ "$HAS_PASSWORD" == true ]] || missing+=(ANDROID_KEYSTORE_PASSWORD)
-          [[ "$HAS_TOKEN" == true ]] || missing+=(APP_PUBLISH_TOKEN)
-          if (( ${#missing[@]} )); then
-            echo "::error::Missing android-beta secrets: ${missing[*]}"
-            exit 1
-          fi
-      # No source checkout or Gradle in the job with the signing key.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: android-unsigned
-      - name: Validate release and align the APK
-        run: |
-          set -euo pipefail
-          tools="$ANDROID_HOME/build-tools/36.0.0"
-          if [[ ! -x "$tools/apksigner" ]]; then sdkmanager 'build-tools;36.0.0'; fi
-          echo "$tools" >> "$GITHUB_PATH"
-          version=$(jq -er '.version' release.json)
-          build=$(jq -er '.latest_build' release.json)
-          test "app-v$version" = "$RELEASE_TAG"
-          "$tools/aapt" dump badging unsigned.apk > badging.txt
-          grep -F "package: name='app.dvizzh.dvizzh_app' versionCode='$build' versionName='$version'" badging.txt
-          grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' badging.txt
-          grep -Ex "native-code: 'arm64-v8a'[[:space:]]*" badging.txt
-          "$tools/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
-      - name: Sign and verify pinned release certificate
-        env:
-          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          umask 077
-          key="$RUNNER_TEMP/release.p12"
-          trap 'rm -f "$key"' EXIT
-          printf '%s' "$KEY_B64" | base64 --decode > "$key"
-          apksigner sign --ks "$key" --ks-type PKCS12 --ks-key-alias dvizzh \
-            --ks-pass env:KEY_PASSWORD --key-pass env:KEY_PASSWORD \
-            --out signed.apk aligned.apk
-          apksigner verify --print-certs signed.apk > signer.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: e239c0f6f62f8e5a51dcf5c4f86f60c2ffa3c799baf2ff228d2b962d1f3eb1c7' signer.txt
-      - name: Publish to app-updates and verify public manifest
-        env:
-          TOKEN: ${{ secrets.APP_PUBLISH_TOKEN }}
-        run: |
-          set -euo pipefail
-          test -n "$TOKEN"
-          size=$(stat -c %s signed.apk)
-          digest=$(sha256sum signed.apk | cut -d ' ' -f1)
-          jq -c --arg sha "$digest" --argjson size "$size" \
-            '. + {sha256:$sha, size_bytes:$size}' release.json > request.bin
-          cat signed.apk >> request.bin
-          base=https://dvizzh.space/updates/v1
-          curl --silent --show-error --fail --max-time 900 --upload-file request.bin \
-            --request POST -H "Authorization: Bearer $TOKEN" \
-            -H 'Content-Type: application/octet-stream' "$base/publish" -o published.json
-          curl -fsS --max-time 20 "$base/check" -o live.json
-          jq -e --arg sha "$digest" --slurpfile meta release.json \
-            '.sha256 == $sha and .latest_build == $meta[0].latest_build and .version == $meta[0].version' live.json
-          jq -r '.release_notes[]' live.json > notes.md
-          printf '\n[Скачать APK](https://dvizzh.space%s)\n\nSHA-256 %s\n' \
-            "$(jq -r '.download_url' live.json)" "$digest" >> notes.md
-      - name: Record published release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --verify-tag --repo "$GITHUB_REPOSITORY" \
-              --title "Android $RELEASE_TAG" --notes-file notes.md --prerelease
-          fi
+    uses: ./.github/workflows/android-build.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      MAPKIT_API_KEY: ${{ secrets.MAPKIT_API_KEY }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      APP_PUBLISH_TOKEN: ${{ secrets.APP_PUBLISH_TOKEN }}
+
+  deploy:
+    needs: prepare
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-deploy.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      APP_PUBLISH_TOKEN: ${{ secrets.APP_PUBLISH_TOKEN }}

@@ -1,13 +1,12 @@
 """Cache the published Android beta minimum outside the HTTP request path."""
 
 import asyncio
+import httpx
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Literal
-
-import httpx
 from pydantic import BaseModel, Field
+from typing import Literal
 
 logger = logging.getLogger(__name__)
 

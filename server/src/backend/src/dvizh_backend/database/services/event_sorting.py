@@ -11,16 +11,16 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, ClassVar, Literal
-from uuid import UUID
-
 from sqlalchemy import Float, String, case, cast, false, func, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
+from typing import Any, ClassVar, Literal
+from uuid import UUID
 
 from dvizh_backend.api.schemas.event import EventSort
 from dvizh_backend.database.geo import GeographyPoint
-
+from dvizh_backend.domain.transitions import OCCUPIED
+from .exceptions import EventSortError
 from ..models import (
     Event,
     EventDismissal,
@@ -31,8 +31,7 @@ from ..models import (
     EventTag,
     Location,
 )
-from ..models.enums import InteractionType, ParticipationStatus
-from .exceptions import EventSortError
+from ..models.enums import InteractionType
 
 
 @dataclass(frozen=True)
@@ -235,7 +234,7 @@ class RelevanceSorting(EventSorting):
                 select(func.count(EventParticipation.id))
                 .where(
                     EventParticipation.occurrence_id == EventOccurrence.id,
-                    EventParticipation.status == ParticipationStatus.GOING,
+                    EventParticipation.status.in_(OCCUPIED),
                 )
                 .correlate(EventOccurrence)
                 .scalar_subquery()
@@ -254,9 +253,9 @@ class RelevanceSorting(EventSorting):
         )
         freshness = func.exp(-math.log(2) * age_seconds / (self.FRESHNESS_HALF_LIFE_DAYS * 86400))
         score = (
-                self.W_INTEREST * self._interest_score(interest, context)
-                + self.W_POPULAR * func.ln(1 + cast(going, Float))
-                + self.W_FRESHNESS * freshness
+            self.W_INTEREST * self._interest_score(interest, context)
+            + self.W_POPULAR * func.ln(1 + cast(going, Float))
+            + self.W_FRESHNESS * freshness
         )
         return [
             SortKey(cast(score, Float), descending=True),

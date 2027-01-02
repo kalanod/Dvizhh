@@ -1,11 +1,10 @@
 import asyncio
+import httpx
 import io
 import json
+import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.error import HTTPError, URLError
-
-import httpx
-import pytest
 
 from dvizh_backend.api.dependencies import get_user_service
 from dvizh_backend.api.schemas.account import ChangePasswordCommand
@@ -59,10 +58,10 @@ def test_gateway_sanitizes_errors(status: int) -> None:
         patch("dvizh_backend.services.account_gateway.build_opener", return_value=opener),
         pytest.raises(AccountCommandError) as error,
     ):
-            asyncio.run(AccountGateway("http://auth").change_password(
-                ChangePasswordCommand(current_password="old", new_password="new"),
-                AccountRequestContext("", "test", None, ""),
-            ))
+        asyncio.run(AccountGateway("http://auth").change_password(
+            ChangePasswordCommand(current_password="old", new_password="new"),
+            AccountRequestContext("", "test", None, ""),
+        ))
     assert error.value.status_code == (status if status in (400, 401, 403, 422) else 503)
     assert "secret-password" not in str(error.value)
 
@@ -74,10 +73,10 @@ def test_gateway_unavailable() -> None:
         patch("dvizh_backend.services.account_gateway.build_opener", return_value=opener),
         pytest.raises(AccountCommandError, match="Authentication service unavailable"),
     ):
-            asyncio.run(AccountGateway("http://auth").change_password(
-                ChangePasswordCommand(current_password="old", new_password="new"),
-                AccountRequestContext("", "test", None, ""),
-            ))
+        asyncio.run(AccountGateway("http://auth").change_password(
+            ChangePasswordCommand(current_password="old", new_password="new"),
+            AccountRequestContext("", "test", None, ""),
+        ))
 
 
 def test_password_http_command_and_sanitized_validation() -> None:
@@ -111,4 +110,5 @@ def test_password_http_command_and_sanitized_validation() -> None:
         finally:
             app.dependency_overrides.clear()
             app.dependency_overrides.update(previous)
+
     asyncio.run(scenario())

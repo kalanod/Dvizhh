@@ -6,7 +6,7 @@ import '../../../design_system/app_text_field.dart';
 import '../../../design_system/async_content.dart';
 import '../../auth/presentation/session_provider.dart';
 import '../../profile/presentation/friends_providers.dart';
-import '../../profile/presentation/profile_avatar.dart';
+import '../../profile/presentation/user_preview_tile.dart';
 import '../domain/event.dart';
 import '../domain/event_roster.dart';
 import 'event_editor_providers.dart';
@@ -28,7 +28,7 @@ final _rosterProvider = Provider.autoDispose.family((ref, Event event) {
             if (friends != null)
               for (final friend in friends) friend.id,
           },
-          canReview: event.isOrganizer(viewer) && event.status == 'PUBLISHED',
+          canReview: event.isOrganizer(viewer),
         ),
       );
 });
@@ -38,87 +38,17 @@ class EventParticipantsTile extends ConsumerWidget {
   final Event event;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final state = ref.watch(_rosterProvider(event));
-    final roster = state.value;
-    final avatars = roster?.preview ?? [];
-    final caption =
-        roster?.caption ??
-        EventRoster.participantCount(event.participantsCount);
-    return Material(
-      color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.pushNamed(
-          'eventParticipants',
-          pathParameters: {'id': event.id},
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 12, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Участники',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  if (event.capacity case final capacity?)
-                    Text(
-                      '${roster?.going.length ?? event.participantsCount} / $capacity',
-                      style: theme.textTheme.labelLarge,
-                    ),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.chevron_right_rounded, size: 22),
-                ],
-              ),
-              Wrap(
-                spacing: 14,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (avatars.isNotEmpty)
-                    SizedBox(
-                      height: 40,
-                      width: 40 + 26.0 * (avatars.length - 1),
-                      child: Stack(
-                        children: [
-                          for (int i = avatars.length - 1; i >= 0; i--)
-                            Positioned(
-                              left: i * 26.0,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: theme.colorScheme.surface,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(2),
-                                  child: ProfileAvatar(
-                                    profile: avatars[i],
-                                    size: 36,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  Text(
-                    caption,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+    final roster = ref.watch(_rosterProvider(event)).value;
+    final total = roster?.confirmed.length ?? event.participantsCount;
+    return UserPreviewTile(
+      title: 'Участники',
+      people: roster?.confirmed ?? const [],
+      total: total,
+      caption: roster?.caption ?? EventRoster.participantCount(total),
+      trailing: event.capacity == null ? null : '$total / ${event.capacity}',
+      onTap: () => context.pushNamed(
+        'eventParticipants',
+        pathParameters: {'id': event.id},
       ),
     );
   }
@@ -210,12 +140,17 @@ class _EventParticipantsScreenState
                       builder: (roster) => EventParticipantList(
                         roster: roster,
                         query: query,
-                        onReview: !manage
+                        onReview: account == null
                             ? null
-                            : (userId, accept) async {
+                            : (userId, action) async {
                                 await ref
                                     .read(eventEditorProvider)
-                                    .review(id, userId, account.id, accept);
+                                    .manageParticipant(
+                                      id,
+                                      userId,
+                                      account.id,
+                                      action,
+                                    );
                                 if (!mounted) return;
                                 refreshEventEditorData(ref, id, account.id);
                                 ref.invalidate(eventParticipantsProvider(id));

@@ -23,7 +23,7 @@ export class ApiError extends Error {
 let refreshInFlight: Promise<boolean> | undefined;
 
 async function renewSession(): Promise<boolean> {
-    const options = { credentials: "same-origin" as const };
+    const options = {credentials: "same-origin" as const};
     // Another tab may already have renewed the shared cookies while we waited.
     const account = await fetch(new URL("/api/auth/me", window.location.origin), options);
     if (account.ok) return true;
@@ -32,7 +32,7 @@ async function renewSession(): Promise<boolean> {
     const response = await fetch(new URL("/api/auth/refresh", window.location.origin), {
         ...options,
         method: "POST",
-        headers: { "X-Dvizh-Account": "1" },
+        headers: {"X-Dvizh-Account": "1"},
     });
     if (response.status === 401) return false;
     if (!response.ok) throw new ApiError("Не удалось обновить сессию.", response.status);
@@ -45,14 +45,23 @@ async function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
 }
 
 function refreshSession(): Promise<boolean> {
-    refreshInFlight ??= withSessionLock(renewSession).finally(() => { refreshInFlight = undefined; });
+    refreshInFlight ??= withSessionLock(renewSession).finally(() => {
+        refreshInFlight = undefined;
+    });
     return refreshInFlight;
 }
 
 const sessionEndpoints = new Set(["/auth/login", "/auth/logout", "/auth/register", "/auth/refresh"]);
 
 /** Запрос к backend через прокси web-app: все пути начинаются с /api. */
-export async function request<T>(path: string, { method = "GET", body, rawBody, query, signal, headers }: RequestOptions = {}): Promise<T> {
+export async function request<T>(path: string, {
+    method = "GET",
+    body,
+    rawBody,
+    query,
+    signal,
+    headers
+}: RequestOptions = {}): Promise<T> {
     const url = new URL(`/api${path}`, window.location.origin);
     for (const [key, value] of Object.entries(query ?? {})) {
         if (value !== undefined && value !== null && value !== "" && value !== false) {
@@ -67,10 +76,10 @@ export async function request<T>(path: string, { method = "GET", body, rawBody, 
             credentials: "same-origin",
             signal,
             headers: {
-                ...(method === "GET" ? {} : { "X-Dvizh-Account": "1" }),
+                ...(method === "GET" ? {} : {"X-Dvizh-Account": "1"}),
                 ...(rawBody !== undefined
-                    ? { "Content-Type": "application/octet-stream" }
-                    : body === undefined ? {} : { "Content-Type": "application/json" }),
+                    ? {"Content-Type": "application/octet-stream"}
+                    : body === undefined ? {} : {"Content-Type": "application/json"}),
                 ...headers,
             },
             body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),

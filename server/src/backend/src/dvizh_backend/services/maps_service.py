@@ -5,7 +5,6 @@ import logging
 from urllib.parse import urlsplit
 
 from dvizh_backend.config import Settings
-
 from .maps_errors import InvalidPlaceQueryError, MapsUnavailableError, PlaceNotFoundError
 from .yandex_maps_client import YandexMapsClient
 
@@ -31,8 +30,8 @@ class MapsService:
         logger.error("Yandex Maps browser error", extra={"stage": stage, "online": online})
 
     async def suggest(
-            self, text: str, city: str, latitude: float | None, longitude: float | None,
-            referer: str,
+        self, text: str, city: str, latitude: float | None, longitude: float | None,
+        referer: str,
     ) -> list[dict[str, str | None]]:
         settings = self.settings
         if not settings.yandex_suggest_api_key:
@@ -138,13 +137,11 @@ class MapsService:
         longitude, latitude = place["Point"]["pos"].split()
         metadata = place["metaDataProperty"]["GeocoderMetaData"]
         address = metadata.get("Address", {})
-        city = next(
-            (part["name"] for part in address.get("Components", []) if part["kind"] == "locality"),
-            None,
-        )
+        components = {part["kind"]: part["name"] for part in address.get("Components", [])}
         return {
             "address_line": metadata["text"],
-            "city": city,
+            "city": components.get("locality"),
+            "country": components.get("country"),
             "latitude": latitude,
             "longitude": longitude,
         }

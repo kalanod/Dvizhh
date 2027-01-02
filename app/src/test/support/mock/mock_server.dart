@@ -106,12 +106,14 @@ class MockServer {
         final capacity = events[id]!['capacity'] as int?;
         if (events[id]!['status'] != 'PUBLISHED' ||
             _isOrganizer(id, userId) ||
-            previous == 'REJECTED' ||
+            (previous != null &&
+                previous != 'REQUESTED' &&
+                previous != 'GOING') ||
+            _pendingInvitation(id, userId) != null ||
             (!requiresApproval &&
                 previous != 'GOING' &&
                 capacity != null &&
-                people.values.where((status) => status == 'GOING').length >=
-                    capacity)) {
+                people.values.where(_occupiesPlace).length >= capacity)) {
           return _conflict();
         }
         if (previous != 'REQUESTED' && previous != 'GOING') {
@@ -120,6 +122,8 @@ class MockServer {
         return reply(participant(userId, people[userId]!));
       case ('DELETE', ['events', final id, 'participants', final uid])
           when uid == userId:
+        final current = _participation[id]?[uid];
+        if (current != 'GOING' && current != 'REQUESTED') return _conflict();
         _participation[id]?.remove(uid);
         return reply(null, 204);
       case ('GET', ['users', final uid, 'events' || 'calendar' || 'drafts'])
@@ -137,9 +141,9 @@ class MockServer {
           final organizer = (event['organizer'] as Json?)?['id'];
           return switch ((resource, kind)) {
             ('drafts', _) => event['status'] == 'DRAFT' && organizer == uid,
-            ('calendar', _) => status == 'GOING',
+            ('calendar', _) => _occupiesPlace(status),
             (_, 'organized') => organizer == uid && event['status'] != 'DRAFT',
-            (_, 'participating') => status == 'GOING',
+            (_, 'participating') => _occupiesPlace(status),
             (_, 'requested') => status == 'REQUESTED',
             _ => false,
           };
@@ -200,7 +204,7 @@ class MockServer {
               return switch (event['participation_type']) {
                 'OPEN' || 'REQUEST' => true,
                 'PRIVATE' =>
-                  !isFlutter && _participation[id]?[userId] == 'GOING',
+                  !isFlutter && _occupiesPlace(_participation[id]?[userId]),
                 _ => false,
               };
             })
@@ -242,19 +246,49 @@ class MockServer {
     return missing();
   }
 
+  Json? _pendingInvitation(String id, String userId) => _invitations.values
+      .where(
+        (item) =>
+            item['event_id'] == id &&
+            item['invitee_user_id'] == userId &&
+            item['status'] == 'PENDING',
+      )
+      .firstOrNull;
+
+  Json _personalParticipation(String id, String userId) {
+    final invitation = _pendingInvitation(id, userId);
+    final status =
+        _participation[id]?[userId] ?? (invitation == null ? null : 'INVITED');
+    return {
+      'participation_status': status,
+      'invitation_id': invitation?['id'],
+      'available_actions':
+          _isOrganizer(id, userId) || events[id]!['status'] != 'PUBLISHED'
+          ? <String>[]
+          : switch (status) {
+              'INVITED' => ['ACCEPT_INVITATION', 'DECLINE_INVITATION'],
+              'REQUESTED' => ['WITHDRAW'],
+              'GOING' => ['LEAVE'],
+              null => [
+                events[id]!['participation_type'] == 'REQUEST'
+                    ? 'REQUEST'
+                    : 'JOIN',
+              ],
+              _ => <String>[],
+            },
+    };
+  }
+
   Json eventFor(String id, String? userId) => {
     ...events[id]!,
     'participants_count':
-        _participation[id]?.values
-            .where((status) => status == 'GOING')
-            .length ??
-        0,
+        _participation[id]?.values.where(_occupiesPlace).length ?? 0,
     'personal_state': userId == null
         ? null
         : {
             'is_favorite': _favorites[userId]?.contains(id) ?? false,
             'is_dismissed': _dismissed[userId]?.contains(id) ?? false,
-            'participation_status': _participation[id]?[userId],
+            ..._personalParticipation(id, userId),
           },
   };
 
@@ -345,3 +379,6 @@ Json _event(int index, String title) {
 
 const _demoImage =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPwCFgDAAIoAUXRYJs5AAAAAElFTkSuQmCC';
+
+bool _occupiesPlace(String? status) =>
+    status == 'GOING' || status == 'ATTENDED';

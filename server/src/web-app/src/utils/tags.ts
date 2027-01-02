@@ -1,4 +1,4 @@
-import type { EventTag } from "../models/tag";
+import type {EventTag} from "../models/tag";
 
 export const MAX_EVENT_TAGS = 5;
 
@@ -10,5 +10,5 @@ export const toggleEventTag = (selected: EventTag[], tag: EventTag): EventTag[] 
 
 export const tagColorStyle = (color: string) => {
     const safeColor = /^#[0-9a-f]{6}$/i.test(color) ? color : "#64748b";
-    return { backgroundColor: `${safeColor}20`, borderColor: safeColor };
+    return {backgroundColor: `${safeColor}20`, borderColor: safeColor};
 };

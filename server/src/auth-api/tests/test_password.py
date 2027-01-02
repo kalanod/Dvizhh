@@ -1,12 +1,10 @@
 import asyncio
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
-from uuid import uuid4
-
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
-from test_credentials import account_request
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+from uuid import uuid4
 
 from dvizh_auth.api.errors import validation_error
 from dvizh_auth.api.routers.auth import change_password
@@ -16,15 +14,16 @@ from dvizh_auth.services.account_service import (
     InvalidCurrentPasswordError,
     hash_password,
 )
+from test_credentials import account_request
 
 
 def test_password_policy_and_secrets() -> None:
     for fields in (
-        {},
-        {"current_password": "", "new_password": "new-password"},
-        {"current_password": "old", "new_password": "short"},
-        {"current_password": "old", "new_password": "x" * 129},
-        {"current_password": "old", "new_password": "new-password", "id": str(uuid4())},
+            {},
+            {"current_password": "", "new_password": "new-password"},
+            {"current_password": "old", "new_password": "short"},
+            {"current_password": "old", "new_password": "x" * 129},
+            {"current_password": "old", "new_password": "new-password", "id": str(uuid4())},
     ):
         with pytest.raises(ValidationError):
             ChangePasswordRequest(**fields)

@@ -2,9 +2,8 @@
 
 import os
 import unittest
-from io import BytesIO
-
 from botocore.exceptions import ClientError
+from io import BytesIO
 
 from bootstrap import (
     CREDENTIALS,

@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { cancelEvent, deleteEvent, errorText, publishEvent, setEventCover } from "../../../api";
-import type { DvizhEvent } from "../../../models";
-import { Button, Notice } from "../../ui";
+import {useState} from "react";
+import {useNavigate} from "react-router-dom";
+import {cancelEvent, deleteEvent, errorText, publishEvent, setEventCover} from "../../../api";
+import type {DvizhEvent} from "../../../models";
+import {Button, Notice} from "../../ui";
 
 interface OrganizerPanelProps {
     event: DvizhEvent;
@@ -11,7 +11,7 @@ interface OrganizerPanelProps {
 }
 
 /** Управление событием: публикация черновика, обложка, отмена и удаление. */
-export const OrganizerPanel = ({ event, userId, onChanged }: OrganizerPanelProps) => {
+export const OrganizerPanel = ({event, userId, onChanged}: OrganizerPanelProps) => {
     const navigate = useNavigate();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -52,7 +52,7 @@ export const OrganizerPanel = ({ event, userId, onChanged }: OrganizerPanelProps
         setError(null);
         try {
             await deleteEvent(event.id, userId);
-            navigate("/my", { replace: true });
+            navigate("/my", {replace: true});
         } catch (err) {
             setError(errorText(err));
             setBusy(false);
@@ -77,7 +77,8 @@ export const OrganizerPanel = ({ event, userId, onChanged }: OrganizerPanelProps
                 )}
                 {editable && (
                     <>
-                        <Button state="fixed2" className="!h-[30px] !px-4" disabled={busy} onClick={() => navigate(`/events/${event.id}/edit`)}>
+                        <Button state="fixed2" className="!h-[30px] !px-4" disabled={busy}
+                                onClick={() => navigate(`/events/${event.id}/edit`)}>
                             Редактировать
                         </Button>
                         {event.cover_media_id && (

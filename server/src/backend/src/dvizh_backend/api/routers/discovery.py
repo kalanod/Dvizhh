@@ -1,9 +1,8 @@
 """Read-only discovery endpoint; actors come from the verified account cookie."""
 
+from fastapi import APIRouter, Depends, Response
 from typing import Annotated
 from uuid import UUID
-
-from fastapi import APIRouter, Depends, Response
 
 from dvizh_backend.api.dependencies import get_discovery_service, get_discovery_viewer
 from dvizh_backend.api.schemas.discovery import (
@@ -27,10 +26,10 @@ router = APIRouter(prefix="/api/events", tags=["discovery"])
     openapi_extra={"security": [{}]},
 )
 async def bootstrap(
-        body: DiscoveryBootstrapRequest,
-        response: Response,
-        service: Annotated[EventDiscoveryService, Depends(get_discovery_service)],
-        viewer_id: Annotated[UUID | None, Depends(get_discovery_viewer)],
+    body: DiscoveryBootstrapRequest,
+    response: Response,
+    service: Annotated[EventDiscoveryService, Depends(get_discovery_service)],
+    viewer_id: Annotated[UUID | None, Depends(get_discovery_viewer)],
 ) -> DiscoveryBootstrapResponse:
     check_viewer_filters(viewer_id, body.filters.viewer_id, body.filters.friends_of)
     response.headers["Cache-Control"] = "private, no-store"
@@ -43,10 +42,10 @@ async def bootstrap(
     openapi_extra={"security": [{}]},
 )
 async def points(
-        body: DiscoveryPointsRequest,
-        response: Response,
-        service: Annotated[EventDiscoveryService, Depends(get_discovery_service)],
-        viewer_id: Annotated[UUID | None, Depends(get_discovery_viewer)],
+    body: DiscoveryPointsRequest,
+    response: Response,
+    service: Annotated[EventDiscoveryService, Depends(get_discovery_service)],
+    viewer_id: Annotated[UUID | None, Depends(get_discovery_viewer)],
 ) -> DiscoveryPointsResponse:
     check_viewer_filters(viewer_id, body.filters.viewer_id, body.filters.friends_of)
     response.headers["Cache-Control"] = "private, no-store"
@@ -59,10 +58,10 @@ async def points(
     openapi_extra={"security": [{}]},
 )
 async def cell(
-        body: DiscoveryCellRequest,
-        response: Response,
-        service: Annotated[EventDiscoveryService, Depends(get_discovery_service)],
-        viewer_id: Annotated[UUID | None, Depends(get_discovery_viewer)],
+    body: DiscoveryCellRequest,
+    response: Response,
+    service: Annotated[EventDiscoveryService, Depends(get_discovery_service)],
+    viewer_id: Annotated[UUID | None, Depends(get_discovery_viewer)],
 ) -> DiscoveryCellResponse:
     check_viewer_filters(viewer_id, body.filters.viewer_id, body.filters.friends_of)
     response.headers["Cache-Control"] = "private, no-store"
@@ -74,10 +73,10 @@ async def cell(
     openapi_extra={"security": [{}]},
 )
 async def discovery(
-        body: DiscoveryRequest,
-        response: Response,
-        service: Annotated[EventDiscoveryService, Depends(get_discovery_service)],
-        viewer_id: Annotated[UUID | None, Depends(get_discovery_viewer)],
+    body: DiscoveryRequest,
+    response: Response,
+    service: Annotated[EventDiscoveryService, Depends(get_discovery_service)],
+    viewer_id: Annotated[UUID | None, Depends(get_discovery_viewer)],
 ) -> DiscoveryResponse:
     check_viewer_filters(viewer_id, body.filters.viewer_id, body.filters.friends_of)
     response.headers["Cache-Control"] = "private, no-store"

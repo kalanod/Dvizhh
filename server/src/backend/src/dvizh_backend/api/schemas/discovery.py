@@ -1,10 +1,9 @@
 """One read contract for the geographical map and feed."""
 
 from datetime import date, datetime
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Literal
 from uuid import UUID
-
-from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .event import EventDTO, EventSort
 from .tag import Color
@@ -41,9 +40,9 @@ class MapViewport(MapBounds):
     @model_validator(mode="after")
     def positive_viewport(self):
         if (
-                self.south == self.north
-                or self.west == self.east
-                or (self.west == 180 and self.east == -180)
+            self.south == self.north
+            or self.west == self.east
+            or (self.west == 180 and self.east == -180)
         ):
             raise ValueError("Map viewport must have a positive area")
         return self

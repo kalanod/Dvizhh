@@ -40,4 +40,5 @@ Profile decodeProfile(Json data) => (
   bio: data['bio'] as String?,
   avatarUrl: data['avatar_url'] as String?,
   city: data['city'] as String?,
+  createdAt: DateTime.tryParse(data['created_at'] as String? ?? ''),
 );

@@ -1,8 +1,7 @@
 from datetime import UTC, datetime
-from uuid import UUID
-
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
+from uuid import UUID
 
 from dvizh_auth.api.dependencies import (
     SessionDep,

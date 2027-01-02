@@ -1,10 +1,9 @@
-from secrets import token_urlsafe
-from uuid import UUID
-
 from pwdlib import PasswordHash
+from secrets import token_urlsafe
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
+from uuid import UUID
 
 from dvizh_auth.api.schemas.account import (
     ChangePasswordRequest,

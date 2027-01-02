@@ -1,10 +1,9 @@
 import argparse
+import grpc_tools
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-
-import grpc_tools
 
 ROOT = Path(__file__).resolve().parent
 PACKAGE = Path("dvizh_recommendation/generated")

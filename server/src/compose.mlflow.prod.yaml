@@ -1,6 +1,6 @@
 services:
   mlflow:
-    ports: !reset []
+    ports: !reset [ ]
     environment:
       MLFLOW_DATABASE_PASSWORD: ${MLFLOW_DATABASE_PASSWORD:?Set MLFLOW_DATABASE_PASSWORD}
       MLFLOW_AUTH_ADMIN_PASSWORD: ${MLFLOW_AUTH_ADMIN_PASSWORD:?Set MLFLOW_AUTH_ADMIN_PASSWORD}
@@ -16,7 +16,7 @@ services:
       RECSYS_READER_PASSWORD: ${RECSYS_READER_PASSWORD:?Set RECSYS_READER_PASSWORD}
 
   mlflow-gateway:
-    profiles: [ml]
+    profiles: [ ml ]
     image: caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
     environment:
       MLFLOW_DOMAIN: ${MLFLOW_DOMAIN:?Set MLFLOW_DOMAIN}
@@ -31,7 +31,7 @@ services:
       mlflow:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/" ]
       interval: 10s
       timeout: 3s
       retries: 5

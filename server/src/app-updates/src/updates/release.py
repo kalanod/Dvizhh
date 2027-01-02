@@ -1,10 +1,9 @@
 import os
-from pathlib import Path
-from typing import Annotated, Literal
-
 from minio import Minio
 from minio.helpers import check_bucket_name
+from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated, Literal
 from urllib3 import PoolManager, Timeout
 
 MANIFEST = "android/beta.json"

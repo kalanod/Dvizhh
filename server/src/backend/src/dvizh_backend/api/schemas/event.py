@@ -1,9 +1,5 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal, Self
-from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -13,6 +9,9 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from typing import Any, Literal, Self
+from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dvizh_backend.api.schemas.tag import EventTagDTO
 from dvizh_backend.database.models.enums import (
@@ -22,6 +21,7 @@ from dvizh_backend.database.models.enums import (
     EventStatus,
     ParticipationStatus,
 )
+from dvizh_backend.domain.transitions import ManagerAction, MemberAction, MemberState
 
 
 class UserSummaryDTO(BaseModel):
@@ -178,7 +178,9 @@ class ParticipationTypeDTO(BaseModel):
 class EventPersonalStateDTO(BaseModel):
     is_favorite: bool = False
     is_dismissed: bool = False
-    participation_status: ParticipationStatus | None = None
+    participation_status: MemberState = None
+    available_actions: list[MemberAction] = Field(default_factory=list)
+    invitation_id: UUID | None = None
 
 
 class EventDTO(BaseModel):
@@ -221,19 +223,25 @@ class JoinEventDTO(BaseModel):
 
 
 class ReviewParticipationDTO(BaseModel):
-    actor_id: UUID = Field(
-        description=(
-            "Кто рассматривает заявку: организатор или менеджер события "
-            "(пока нет авторизации, передаётся явно)."
-        )
-    )
-    accept: bool = Field(description="true — принять заявку, false — отклонить.")
+    model_config = ConfigDict(extra="forbid")
+    actor_id: UUID
+    action: ManagerAction
     reason: str | None = Field(None, max_length=500, description="Причина отказа.")
+
+    # Previous mobile releases send a boolean for pending requests only.
+    @model_validator(mode="before")
+    @classmethod
+    def legacy_review(cls, data: Any) -> Any:
+        if isinstance(data, dict) and isinstance(data.get("accept"), bool) and "action" not in data:
+            data = dict(data)
+            data["action"] = ManagerAction.APPROVE if data.pop("accept") else ManagerAction.REJECT
+        return data
 
 
 class ParticipantDTO(BaseModel):
     user: UserSummaryDTO
-    status: ParticipationStatus
+    status: ParticipationStatus | Literal["INVITED"]
+    available_actions: list[ManagerAction] = Field(default_factory=list)
 
 
 # Способ сортировки ленты GET /api/events.

@@ -1,4 +1,4 @@
-import type { MediaConfig } from "../api/media";
+import type {MediaConfig} from "../api/media";
 
 export type ImageChange =
     | { kind: "keep" }

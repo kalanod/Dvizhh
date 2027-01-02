@@ -1,6 +1,5 @@
-from uuid import UUID
-
 from fastapi import Request
+from uuid import UUID
 
 from dvizh_backend.services.account_gateway import AdminAccount
 

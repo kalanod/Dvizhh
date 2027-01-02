@@ -1,5 +1,4 @@
 import asyncio
-
 import pytest
 
 from dvizh_recommendation.candidates import LatestRecommendations, get_candidates

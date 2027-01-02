@@ -54,9 +54,9 @@ class Compose:
             env["POSTGRES_HOST"] != "postgres" or str(env["POSTGRES_PORT"]) != "5432"
             or services["mlflow"]["environment"]["MLFLOW_S3_ENDPOINT_URL"] != "http://seaweed:8333"
             or not all(
-                self.run("--profile", "*", "ps", "--status", "running", "--quiet", service)
-                for service in ("postgres", "seaweed")
-            )
+            self.run("--profile", "*", "ps", "--status", "running", "--quiet", service)
+            for service in ("postgres", "seaweed")
+        )
         ):
             raise ValueError("Restore requires project-local PostgreSQL and SeaweedFS.")
 

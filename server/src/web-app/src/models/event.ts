@@ -1,5 +1,5 @@
-import type { UserSummary } from "./user";
-import type { EventTag } from "./tag";
+import type {UserSummary} from "./user";
+import type {EventTag} from "./tag";
 
 export type EventFormat = "OFFLINE" | "ONLINE" | "HYBRID";
 export type EventPriceType = "FREE" | "PAID";
@@ -11,12 +11,17 @@ export interface ParticipationType {
     name: string;
     description: string;
 }
-export type ParticipationStatus = "REQUESTED" | "GOING" | "REJECTED" | "CANCELLED";
+
+export type ParticipationStatus = "REQUESTED" | "GOING" | "REJECTED" | "CANCELLED" | "INVITED" | "ATTENDED" | "NO_SHOW";
+export type ManagerAction = "APPROVE" | "REJECT" | "EXCLUDE" | "RESTORE" | "REOPEN" | "MARK_ATTENDED" | "MARK_NO_SHOW";
+export type MemberAction = "JOIN" | "REQUEST" | "LEAVE" | "WITHDRAW" | "ACCEPT_INVITATION" | "DECLINE_INVITATION";
 
 export interface EventPersonalState {
     is_favorite: boolean;
     is_dismissed: boolean;
     participation_status: ParticipationStatus | null;
+    available_actions: MemberAction[];
+    invitation_id: string | null;
 }
 
 // Decimal-поля backend сериализует строками.
@@ -91,6 +96,7 @@ export interface CreateEventInput extends EventInput {
 export interface Participant {
     user: UserSummary;
     status: ParticipationStatus;
+    available_actions: ManagerAction[];
 }
 
 /** Общие сортировки публичной ленты и географической выдачи. */

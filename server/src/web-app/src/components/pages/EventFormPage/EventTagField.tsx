@@ -1,8 +1,8 @@
-import { listTags, errorText } from "../../../api";
-import { useAsync } from "../../../hooks";
-import type { EventTag } from "../../../models";
-import { MAX_EVENT_TAGS, tagColorStyle, toggleEventTag } from "../../../utils/tags";
-import { Button, Notice } from "../../ui";
+import {errorText, listTags} from "../../../api";
+import {useAsync} from "../../../hooks";
+import type {EventTag} from "../../../models";
+import {MAX_EVENT_TAGS, tagColorStyle, toggleEventTag} from "../../../utils/tags";
+import {Button, Notice} from "../../ui";
 
 interface Props {
     selected: EventTag[];
@@ -11,7 +11,7 @@ interface Props {
     onChange: (tags: EventTag[]) => void;
 }
 
-export const EventTagField = ({ selected, initialTags = [], disabled, onChange }: Props) => {
+export const EventTagField = ({selected, initialTags = [], disabled, onChange}: Props) => {
     const catalog = useAsync(listTags, "tag-catalog");
     const availableIds = new Set(catalog.data?.flatMap((category) => category.tags.map((tag) => tag.id)));
     const unavailable = initialTags.filter((tag) => !tag.is_active || (catalog.data && !availableIds.has(tag.id)));
@@ -21,7 +21,8 @@ export const EventTagField = ({ selected, initialTags = [], disabled, onChange }
         const checked = selected.some((item) => item.id === tag.id);
         const locked = disabled || (!checked && (atLimit || unavailable));
         return (
-            <label key={tag.id} className={`relative max-w-full ${locked ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
+            <label key={tag.id}
+                   className={`relative max-w-full ${locked ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
                 <input
                     type="checkbox"
                     className="peer sr-only"
@@ -62,7 +63,7 @@ export const EventTagField = ({ selected, initialTags = [], disabled, onChange }
                 <fieldset key={category.id} className="flex min-w-0 flex-col gap-2">
                     <legend className="mb-2 text-small font-medium text-textsecondary">{category.name}</legend>
                     <div className="flex flex-wrap gap-2">
-                        {category.tags.map((tag) => tile({ ...tag, category }))}
+                        {category.tags.map((tag) => tile({...tag, category}))}
                     </div>
                 </fieldset>
             ))}
@@ -71,7 +72,8 @@ export const EventTagField = ({ selected, initialTags = [], disabled, onChange }
             )}
             {unavailable.length > 0 && (
                 <div className="flex flex-col gap-2">
-                    <p className="text-small text-textsecondary">Ранее выбранные отключённые тематики можно сохранить или снять.</p>
+                    <p className="text-small text-textsecondary">Ранее выбранные отключённые тематики можно сохранить
+                        или снять.</p>
                     <div className="flex flex-wrap gap-2">{unavailable.map((tag) => tile(tag, true))}</div>
                 </div>
             )}

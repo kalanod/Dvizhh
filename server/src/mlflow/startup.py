@@ -2,10 +2,10 @@ import io
 import os
 import sys
 from contextlib import redirect_stderr, redirect_stdout
+from sqlalchemy import URL
 from tempfile import NamedTemporaryFile
 
 from artifacts import load_credentials
-from sqlalchemy import URL
 
 
 def main() -> None:

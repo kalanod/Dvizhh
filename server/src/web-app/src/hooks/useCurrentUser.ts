@@ -1,5 +1,5 @@
-import { createContext, useContext } from "react";
-import type { Profile } from "../models";
+import {createContext, useContext} from "react";
+import type {Profile} from "../models";
 
 export interface CurrentUserValue {
     /** ID профиля текущего аккаунта, полученного через cookie-сессию. */

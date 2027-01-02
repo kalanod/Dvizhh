@@ -9,6 +9,13 @@ final friendsRepositoryProvider = Provider<FriendsRepository>((ref) {
   return ApiFriendsRepository(ref.watch(apiClientProvider));
 });
 
+final friendPreviewProvider = FutureProvider.autoDispose.family((
+  ref,
+  String id,
+) {
+  return ref.watch(friendsRepositoryProvider).preview(id);
+});
+
 final friendsProvider = FutureProvider.autoDispose.family((ref, String id) {
   return ref.watch(friendsRepositoryProvider).list(id);
 });
@@ -52,6 +59,7 @@ final friendRequestsProvider = FutureProvider.autoDispose.family((
 void refreshFriends(WidgetRef ref, String viewer, String other) {
   ref.invalidate(friendshipProvider((id: viewer, other: other)));
   ref.invalidate(friendsProvider(viewer));
+  ref.invalidate(friendPreviewProvider(viewer));
   ref.invalidate(friendSearchProvider);
   ref.invalidate(friendRequestsProvider);
 }

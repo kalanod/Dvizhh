@@ -7,7 +7,7 @@ interface ToggleProps {
 }
 
 /** Булев фильтр в стиле Radiobutton шаблона: «○» — выключен, «+» — включён. */
-export const Toggle = ({ label, checked, onChange, disabled = false, hint }: ToggleProps) => (
+export const Toggle = ({label, checked, onChange, disabled = false, hint}: ToggleProps) => (
     <button
         type="button"
         role="switch"
@@ -22,6 +22,7 @@ export const Toggle = ({ label, checked, onChange, disabled = false, hint }: Tog
         } ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
     >
         <span className="flex h-6 w-6 items-center justify-center text-base font-medium">{checked ? "+" : "○"}</span>
-        <span className={`flex-1 text-body ${checked ? "font-medium text-textthird" : "text-textsecondary"}`}>{label}</span>
+        <span
+            className={`flex-1 text-body ${checked ? "font-medium text-textthird" : "text-textsecondary"}`}>{label}</span>
     </button>
 );

@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { useState } from "react";
+import type {ReactNode} from "react";
+import {useState} from "react";
 
 export type ButtonState = "hover1" | "fixed1" | "disabled" | "hover2" | "fixed2";
 
@@ -27,19 +27,19 @@ const stateClassMap: Record<ButtonState, string> = {
 };
 
 export const Button = ({
-    action,
-    state = "hover1",
-    children,
-    className = "",
-    onClick,
-    type = "button",
-    ariaPressed,
-    ariaLabel,
-    ariaExpanded,
-    ariaControls,
-    title,
-    disabled = false,
-}: ButtonProps) => {
+                           action,
+                           state = "hover1",
+                           children,
+                           className = "",
+                           onClick,
+                           type = "button",
+                           ariaPressed,
+                           ariaLabel,
+                           ariaExpanded,
+                           ariaControls,
+                           title,
+                           disabled = false,
+                       }: ButtonProps) => {
     const [isHovered, setIsHovered] = useState(false);
 
     const isDisabled = state === "disabled" || disabled;

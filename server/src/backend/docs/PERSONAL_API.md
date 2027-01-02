@@ -43,31 +43,32 @@ Backend передаёт учётные данные и контекст зап�
 `POST /api/settings/actions/{action_id}`. Формат, права доступа и действия описаны
 в [едином контракте v2](SETTINGS_CONTRACT.md).
 
-| Метод | Путь | Назначение |
-| --- | --- | --- |
-| POST | `/api/users` | Создать профиль текущего аккаунта |
-| GET | `/api/users/{user_id}` | Прочитать публичный профиль |
-| PATCH | `/api/users/{user_id}` | Частично изменить профиль |
-| GET | `/api/users/{user_id}/calendar` | Календарь текущего аккаунта |
-| GET | `/api/users/{user_id}/events?kind=organized` | События, созданные пользователем |
-| GET | `/api/users/{user_id}/events?kind=participating` | Участия GOING |
-| GET | `/api/users/{user_id}/events?kind=requested` | Заявки REQUESTED |
-| GET | `/api/users/{user_id}/favorites` | Избранное |
-| PUT / DELETE | `/api/users/{user_id}/favorites/{event_id}` | Сохранить / удалить из избранного |
-| GET | `/api/users/{user_id}/dismissed` | Список «Не интересно» |
-| PUT / DELETE | `/api/users/{user_id}/dismissed/{event_id}` | Скрыть из персональной ленты / восстановить |
-| GET | `/api/users/{user_id}/friends` | Список принятых друзей (публичный) |
-| GET | `/api/users/{user_id}/friends/search` | Поиск по своим принятым друзьям |
-| GET | `/api/users/{user_id}/friends/requests?direction=incoming` | Входящие заявки и профили отправителей |
-| GET | `/api/users/{user_id}/friends/requests?direction=outgoing` | Исходящие заявки и профили получателей |
-| GET | `/api/users/{user_id}/friends/{friend_id}` | Состояние дружбы пары (`FriendshipDTO` или `null`) |
-| PUT / PATCH | `/api/users/{user_id}/friends/{friend_id}` | Отправить заявку / ответить на заявку |
-| DELETE | `/api/users/{user_id}/friends/{friend_id}` | Удалить друга или отменить собственную исходящую заявку |
-| POST | `/api/events/{event_id}/invitations` | Создать приглашение |
-| GET | `/api/events/{event_id}/invitations?actor_id=UUID` | Отправленные приглашения события |
-| GET | `/api/users/{user_id}/invitations` | Действующие входящие приглашения с карточкой события |
-| PATCH | `/api/invitations/{invitation_id}` | Принять / отклонить |
-| DELETE | `/api/invitations/{invitation_id}?actor_id=UUID` | Отозвать приглашение |
+| Метод        | Путь                                                       | Назначение                                                                                                                                   |
+|--------------|------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| POST         | `/api/users`                                               | Создать профиль текущего аккаунта                                                                                                            |
+| GET          | `/api/users/{user_id}`                                     | Прочитать публичный профиль                                                                                                                  |
+| PATCH        | `/api/users/{user_id}`                                     | Частично изменить профиль                                                                                                                    |
+| GET          | `/api/users/{user_id}/calendar`                            | Календарь текущего аккаунта                                                                                                                  |
+| GET          | `/api/users/{user_id}/events?kind=organized`               | События, созданные пользователем                                                                                                             |
+| GET          | `/api/users/{user_id}/events?kind=participating`           | Участия GOING                                                                                                                                |
+| GET          | `/api/users/{user_id}/events?kind=requested`               | Заявки REQUESTED                                                                                                                             |
+| GET          | `/api/users/{user_id}/favorites`                           | Избранное                                                                                                                                    |
+| PUT / DELETE | `/api/users/{user_id}/favorites/{event_id}`                | Сохранить / удалить из избранного                                                                                                            |
+| GET          | `/api/users/{user_id}/dismissed`                           | Список «Не интересно»                                                                                                                        |
+| PUT / DELETE | `/api/users/{user_id}/dismissed/{event_id}`                | Скрыть из персональной ленты / восстановить                                                                                                  |
+| GET          | `/api/users/{user_id}/friends`                             | Список принятых друзей (публичный)                                                                                                           |
+| GET          | `/api/users/{user_id}/friends/preview`                     | Только свой профиль. `total` — число друзей, `items` — до трёх по числу общих прошедших встреч (оба GOING или ATTENDED), затем по имени и ID |
+| GET          | `/api/users/{user_id}/friends/search`                      | Поиск по своим принятым друзьям                                                                                                              |
+| GET          | `/api/users/{user_id}/friends/requests?direction=incoming` | Входящие заявки и профили отправителей                                                                                                       |
+| GET          | `/api/users/{user_id}/friends/requests?direction=outgoing` | Исходящие заявки и профили получателей                                                                                                       |
+| GET          | `/api/users/{user_id}/friends/{friend_id}`                 | Состояние дружбы пары (`FriendshipDTO` или `null`)                                                                                           |
+| PUT / PATCH  | `/api/users/{user_id}/friends/{friend_id}`                 | Отправить заявку / ответить на заявку                                                                                                        |
+| DELETE       | `/api/users/{user_id}/friends/{friend_id}`                 | Удалить друга или отменить собственную исходящую заявку                                                                                      |
+| POST         | `/api/events/{event_id}/invitations`                       | Создать приглашение                                                                                                                          |
+| GET          | `/api/events/{event_id}/invitations?actor_id=UUID`         | Отправленные приглашения события                                                                                                             |
+| GET          | `/api/users/{user_id}/invitations`                         | Действующие входящие приглашения с карточкой события                                                                                         |
+| PATCH        | `/api/invitations/{invitation_id}`                         | Принять / отклонить                                                                                                                          |
+| DELETE       | `/api/invitations/{invitation_id}?actor_id=UUID`           | Отозвать приглашение                                                                                                                         |
 
 Для одного пользователя и события отметки «В избранное» и «Не интересно»
 взаимоисключающие. Добавление одной снимает другую в той же транзакции.
@@ -120,7 +121,9 @@ Username и display_name не могут быть
   "personal_state": {
     "is_favorite": true,
     "is_dismissed": false,
-    "participation_status": "REQUESTED"
+    "participation_status": "REQUESTED",
+    "available_actions": ["WITHDRAW"],
+    "invitation_id": null
   }
 }
 ```
@@ -131,13 +134,16 @@ Username и display_name не могут быть
 Флаги независимы: можно
 сохранить событие и одновременно иметь заявку или участие.
 
-| participation_status | Состояние интерфейса |
-| --- | --- |
-| null | Не записан |
-| REQUESTED | Заявка отправлена |
-| GOING | Иду |
-| REJECTED | Отклонено |
-| CANCELLED | Отменил участие |
+| participation_status | Состояние интерфейса                       |
+|----------------------|--------------------------------------------|
+| null                 | Не записан                                 |
+| REQUESTED            | Заявка отправлена                          |
+| GOING                | Иду                                        |
+| INVITED              | Приглашение ожидает ответа, место свободно |
+| REJECTED             | Заявку отклонили или участника исключили   |
+| ATTENDED             | Посетил                                    |
+| NO_SHOW              | Не пришёл                                  |
+| CANCELLED            | Отменил участие                            |
 
 «Не интересно» исключает Event из ленты только при указанном viewer_id,
 но не отменяет участие и не удаляет избранное. Событие остаётся доступным
@@ -150,6 +156,45 @@ Username и display_name не могут быть
 при реальном изменении в той же транзакции. DELETE favorites/dismissed возвращает
 обновлённую карточку (200), повтор тоже успешен. Для удалённого Event — 404.
 Пакетный контракт `/api/interactions` остаётся отдельной задачей.
+
+## Действия с участием
+
+Клиенты берут кнопки из `available_actions` и обновляют данные после ответа.
+В `personal_state` это действия самого пользователя. `JOIN` и `REQUEST` используют
+`POST /api/events/{event_id}/participants`, `LEAVE` и `WITHDRAW` используют
+`DELETE /api/events/{event_id}/participants/{user_id}`. При `INVITED` используйте
+`invitation_id` и ответ на приглашение (`ACCEPT_INVITATION` или `DECLINE_INVITATION`).
+Без свободных мест принять приглашение нельзя. Отказ от него не запрещает запись.
+Приглашение хранится в `event_invitations`. До принятия оно не добавляет участника
+в календарь, счётчик или раздел «Участвую».
+
+В `GET /api/events/{event_id}/participants` у каждого профиля есть свои
+`available_actions` для управления. Обычный пользователь получает пустой массив.
+Посторонним видны только `GOING` и `ATTENDED`. Управляющий не модерирует сам себя.
+
+```http
+PATCH /api/events/EVENT_UUID/participants/USER_UUID
+Content-Type: application/json
+
+{"actor_id":"MANAGER_UUID","action":"EXCLUDE","reason":"Причина"}
+```
+
+| Статус    | Допустимые действия организатора и результат                         |
+|-----------|----------------------------------------------------------------------|
+| REQUESTED | APPROVE → GOING, REJECT → REJECTED                                   |
+| GOING     | EXCLUDE → REJECTED, MARK_ATTENDED → ATTENDED, MARK_NO_SHOW → NO_SHOW |
+| REJECTED  | RESTORE → GOING, REOPEN → REQUESTED                                  |
+| ATTENDED  | MARK_NO_SHOW → NO_SHOW                                               |
+| NO_SHOW   | MARK_ATTENDED → ATTENDED                                             |
+
+У отсутствующего участия, добровольного выхода и ожидающего приглашения
+нет действий модерации. Отозвать приглашение можно через его собственный маршрут.
+Старый `accept` поддерживается только как эквивалент `APPROVE` или `REJECT`.
+При записи сервер повторно проверяет права, состояние и вместимость под блокировкой.
+Недостаточные права дают 403, недопустимый переход или нехватка мест дают 409.
+Для опубликованного события с проведением `SCHEDULED` отметки посещения ручные.
+Автоматического перехода по дате нет. `REJECTED` исключает повторную запись
+и приглашение, сохраняя обычные правила видимости события и отметку избранного.
 
 ## Приглашения
 
@@ -189,7 +234,7 @@ Authorization: Bearer <access_token>
 
 `accept:false` отклоняет приглашение. Ответить может только получатель (иначе 403).
 Принятие создаёт GOING или переводит REQUESTED/CANCELLED в GOING, проверяя
-вместимость под блокировкой проведения. REJECTED не восстанавливается.
+вместимость под блокировкой проведения. Восстановить REJECTED может только управляющий.
 Уже идущий пользователь не занимает второе место. Переход участия записывается
 в `participation_status_history`; повтор не создаёт лишних переходов.
 
@@ -202,8 +247,8 @@ Authorization: Bearer <access_token>
 
 Повтор отправки действующего PENDING возвращает то же приглашение, не меняя
 его сообщение. После DECLINED/REVOKED или исторического EXPIRED организатор может
-отправить его заново. ACCEPTED нельзя переиспользовать для новой записи после
-отмены участия; такой сценарий потребует отдельного решения о повторных приглашениях.
+отправить его заново. После добровольного выхода новое приглашение взамен ACCEPTED получает новый UUID.
+Старый ответ не активирует новое приглашение.
 Повтор принятия успешен, пока участие GOING; повтор отклонения/отзыва также успешен.
 Просроченные, отозванные и закрытые приглашения принять нельзя (409).
 Входящий список содержит только действующие PENDING; принятие сразу убирает
@@ -237,7 +282,6 @@ PostgreSQL и SeaweedFS с автоматически удаляемыми те�
 docker compose --env-file .env_local up -d --build --no-deps backend
 ```
 
-
 ### Отправленные приглашения
 
 `GET /api/events/{event_id}/invitations?actor_id={user_id}&offset=0&limit=20`
@@ -249,8 +293,11 @@ docker compose --env-file .env_local up -d --build --no-deps backend
 
 ## Организаторы в карточке события
 
-`GET /api/events/{event_id}` возвращает основного организатора в `organizer` и активных назначенных менеджеров без него в `co_organizers`. Оба используют формат профиля участника. В `participants_count` учитываются только записи `GOING`.
+`GET /api/events/{event_id}` возвращает основного организатора в `organizer` и активных назначенных менеджеров без него
+в `co_organizers`. Оба используют формат профиля участника. В `participants_count` учитываются `GOING` и `ATTENDED`.
 
 ## Время и точка на карте
 
-В `filters` запросов discovery поле `period` принимает `current` (по умолчанию), `past` или `all`. Для перехода из карточки передавайте `occurrence_id` и `period=all`. Проверки доступа к карточке и границ карты сохраняются. В `/api/events/discovery/cell` поле `items[].is_past` вычисляется на момент снимка и входит в ревизию.
+В `filters` запросов discovery поле `period` принимает `current` (по умолчанию), `past` или `all`. Для перехода из
+карточки передавайте `occurrence_id` и `period=all`. Проверки доступа к карточке и границ карты сохраняются. В
+`/api/events/discovery/cell` поле `items[].is_past` вычисляется на момент снимка и входит в ревизию.

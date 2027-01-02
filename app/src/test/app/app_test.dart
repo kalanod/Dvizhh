@@ -572,6 +572,7 @@ void main() {
                 'display_name': 'Длинное отображаемое имя пользователя',
                 'city': 'Санкт-Петербург',
                 'bio': 'Люблю походы и настольные игры.',
+                'created_at': DateTime.now().toUtc().toIso8601String(),
               };
             }
             handler.next(response);
@@ -599,6 +600,8 @@ void main() {
       expect(find.text('@demo'), findsOneWidget);
       expect(find.text('Санкт-Петербург'), findsOneWidget);
       expect(find.text('Люблю походы и настольные игры.'), findsOneWidget);
+      expect(find.text('На движ уже 1 день'), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
       expect(find.byTooltip('Уведомления'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -614,11 +617,12 @@ void main() {
       final friends = find.text('Друзья');
       await tester.ensureVisible(friends);
       await tester.pumpAndSettle();
+      expect(find.text('1 друг'), findsOneWidget);
       await tester.tap(friends);
       await tester.pumpAndSettle();
       expect(find.widgetWithText(AppBar, 'Друзья'), findsOneWidget);
 
-      container.read(appRouterProvider).go('/users/friend');
+      await tester.tap(find.text('@maria'));
       await tester.pumpAndSettle();
       expect(find.text('@maria'), findsOneWidget);
       expect(find.byTooltip('Редактировать профиль'), findsNothing);
@@ -819,10 +823,10 @@ void main() {
     expect(num.parse(draft.price), 0);
     expect(draft.priceType, 'FREE');
     expect(draft.participationType, ParticipationType.friends);
-    expect(
-      find.text('Друзья организатора могут присоединиться сразу.'),
-      findsOneWidget,
-    );
+    const participationHint = 'Друзья организатора могут присоединиться сразу.';
+    expect(find.text('Для друзей'), findsOneWidget);
+    expect(find.text(participationHint), findsNothing);
+    expect(find.byTooltip(participationHint), findsOneWidget);
     expect(find.text('Бесплатно'), findsNothing);
     expect(find.text(draft.price), findsNothing);
     expect(find.text('Открыть черновик'), findsNothing);
@@ -890,10 +894,62 @@ void main() {
   });
 
   testWidgets(
+    'Addresses prefer a shared recent map fix over the profile city',
+    (tester) async {
+      final location = _TestLocation();
+      final queries = <String>[];
+      final server = MockServer();
+      (server.events['event-1']!['location'] as Map)['address_line'] =
+          'Россия, Санкт-Петербург, Дворцовая площадь';
+      final container = await _signedIn(
+        tester,
+        createApiTestContainer(
+          adapter: MockApiAdapter(server: server),
+          location: location,
+          interceptor: InterceptorsWrapper(
+            onResponse: (response, handler) {
+              if (response.realUri.path == '/api/maps/geocode') {
+                queries.add(
+                  response.requestOptions.queryParameters['query'] as String,
+                );
+                response.data = {
+                  ...response.data as Map<String, dynamic>,
+                  'city': 'Москва',
+                };
+              }
+              handler.next(response);
+            },
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const DvizzhApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 2; i++) {
+        location.emit((latitude: 55.751, longitude: 37.621));
+        await tester.pumpAndSettle();
+        container.read(appRouterProvider).push('/events/event-1');
+        await tester.pumpAndSettle();
+        expect(find.text('Санкт-Петербург, Дворцовая площадь'), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+      expect(queries, ['37.62,55.75']);
+      expect(location.accessCalls, 0);
+    },
+  );
+
+  testWidgets(
     'A past place opens just its occurrence and restores map filters',
     (tester) async {
       final server = MockServer();
       final event = server.events['event-1']!;
+      const fullAddress = 'Россия, Санкт-Петербург, Дворцовая площадь';
+      (event['location'] as Map)['address_line'] = fullAddress;
       event['starts_at'] = '2020-04-04T10:00:00Z';
       event['ends_at'] = '2020-04-04T11:00:00Z';
       final container = await _signedIn(
@@ -917,7 +973,13 @@ void main() {
       final address = find.byKey(const ValueKey('event-place'));
       await tester.ensureVisible(address);
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Открыть в картах'), findsOneWidget);
+      final route = find.byTooltip('Открыть в картах');
+      expect(route, findsOneWidget);
+      expect(tester.getSize(address).height, tester.getSize(route).height);
+      expect(
+        find.descendant(of: address, matching: find.text('Дворцовая площадь')),
+        findsOneWidget,
+      );
       String? copied;
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -931,7 +993,7 @@ void main() {
       );
       await tester.longPress(address);
       await tester.pumpAndSettle();
-      expect(copied, contains('Дворцовая площадь'));
+      expect(copied, fullAddress);
       expect(find.byType(EventDetailScreen), findsOneWidget);
       await tester.tap(address);
       await tester.pumpAndSettle();
@@ -1039,7 +1101,7 @@ void main() {
     expect(find.byType(EventDetailScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Месяц'));
+    await tester.drag(find.byType(CalendarGrid), const Offset(0, 160));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Следующий месяц'));
     await tester.pumpAndSettle();
@@ -1047,7 +1109,7 @@ void main() {
     await tester.pumpAndSettle();
     final calendar = tester.widget<CalendarGrid>(find.byType(CalendarGrid));
     expect(calendar.selected, calendar.today);
-    expect(calendar.month, isTrue);
+    expect(find.byTooltip('Следующий месяц'), findsOneWidget);
   });
 
   testWidgets(

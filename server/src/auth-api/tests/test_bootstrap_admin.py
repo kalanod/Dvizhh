@@ -1,15 +1,14 @@
 import asyncio
 import os
-from pathlib import Path
-from uuid import UUID
-
 import pytest
 from alembic.config import Config
 from fastapi import HTTPException, Response
+from pathlib import Path
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.engine import make_url
 from starlette.requests import Request
+from uuid import UUID
 
 from alembic import command
 from dvizh_auth.api.routers.auth import current_account, login
@@ -30,8 +29,8 @@ def test_usernames_and_valid_emails_are_accepted_for_login() -> None:
         with pytest.raises(ValidationError):
             LoginRequest(login=invalid, password="admin")
     for fields in (
-        {"username": "test_user", "email": "admin", "password": "long-enough-password"},
-        {"username": "test_user", "email": "user@example.org", "password": "admin"},
+            {"username": "test_user", "email": "admin", "password": "long-enough-password"},
+            {"username": "test_user", "email": "user@example.org", "password": "admin"},
     ):
         with pytest.raises(ValidationError):
             RegisterRequest(**fields)

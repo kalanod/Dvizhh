@@ -9,5 +9,7 @@ async def validation_error(request: Request, error: RequestValidationError) -> J
         {"type": item["type"], "loc": item["loc"], "msg": item["msg"]}
         for item in error.errors()
     ]})
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, validation_error)

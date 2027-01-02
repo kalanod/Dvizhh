@@ -1,9 +1,8 @@
 from datetime import UTC, datetime
-from uuid import UUID
-
 from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
+from uuid import UUID
 
 from dvizh_backend.database.models import (
     Event,
@@ -17,14 +16,13 @@ from dvizh_backend.database.models import (
 from dvizh_backend.database.models.enums import InvitationStatus, ParticipationStatus, ProfileStatus
 from dvizh_backend.database.services.access import event_audience
 from dvizh_backend.database.services.exceptions import EntityNotFoundError, PermissionDeniedError
-
 from .user_service import UserService
 
 
 def visible_notification(user_id: UUID) -> ColumnElement[bool]:
     return (
-            event_audience(user_id, include_deleted=True)
-            & or_(Event.deleted_at.is_(None), EventNotification.kind == "EVENT_CANCELLED")
+        event_audience(user_id, include_deleted=True)
+        & or_(Event.deleted_at.is_(None), EventNotification.kind == "EVENT_CANCELLED")
     )
 
 
@@ -33,7 +31,7 @@ class NotificationService:
         self.session = session
 
     async def event_changed(
-            self, event: Event, actor_id: UUID, *, kind: str, changed_fields: list[str]
+        self, event: Event, actor_id: UUID, *, kind: str, changed_fields: list[str]
     ) -> None:
         follows = exists().where(
             EventFavorite.user_id == Profile.id, EventFavorite.event_id == event.id
@@ -75,7 +73,7 @@ class NotificationService:
         await self.session.flush()
 
     async def list_for_user(
-            self, user_id: UUID, *, unread_only: bool = False, offset: int = 0, limit: int = 20
+        self, user_id: UUID, *, unread_only: bool = False, offset: int = 0, limit: int = 20
     ) -> list[EventNotification]:
         await UserService(self.session).get_profile(user_id)
         statement = (

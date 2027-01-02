@@ -36,10 +36,11 @@ class ApiClient {
     return uri;
   }
 
-  Future<Uint8List> media(String url) async {
+  Future<Uint8List> media(String url, {CancelToken? cancelToken}) async {
     return _withAccess((headers) async {
       final result = await _dio.get<List<int>>(
         resolveMedia(url).toString(),
+        cancelToken: cancelToken,
         options: Options(
           responseType: ResponseType.bytes,
           headers: {..._clientHeaders, ...headers},
@@ -118,7 +119,7 @@ class ApiClient {
     } on DioException catch (error) {
       final status = error.response?.statusCode;
       final cause = error.error;
-      if (kDebugMode && status == null) {
+      if (kDebugMode && status == null && !CancelToken.isCancel(error)) {
         final osError = switch (cause) {
           final SocketException exception => exception.osError,
           final TlsException exception => exception.osError,

@@ -7,8 +7,9 @@ import '../../auth/presentation/session_provider.dart';
 import '../../calendar/presentation/calendar_providers.dart';
 import '../../my_events/domain/my_events_repository.dart';
 import '../../my_events/presentation/my_events_providers.dart';
+import '../../notifications/presentation/inbox_providers.dart';
 import '../domain/event.dart';
-import '../domain/participation_type.dart';
+import '../domain/participation.dart';
 import 'event_editor_providers.dart';
 import 'event_providers.dart';
 
@@ -18,48 +19,22 @@ class ParticipationActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final account = ref.watch(sessionProvider).value;
+    final viewer = ref.watch(
+      sessionProvider.select((session) => session.value?.id),
+    );
     final status = event.participationStatus;
     final type = event.participationType;
     final option = ref.watch(participationTypesProvider).asData?.value[type];
-    final canLeave = status == 'GOING' || status == 'REQUESTED';
     final label = switch (status) {
-      'GOING' => 'Участие подтверждено',
-      'REQUESTED' => 'Заявка на рассмотрении',
-      'REJECTED' => 'Заявка отклонена',
+      ParticipationStatus.going => 'Участие подтверждено',
+      ParticipationStatus.requested => 'Заявка на рассмотрении',
+      ParticipationStatus.invited => 'Вас пригласили',
+      ParticipationStatus.rejected => 'Заявка отклонена',
+      ParticipationStatus.attended => 'Вы посетили событие',
+      ParticipationStatus.noShow => 'Вы не пришли',
       _ => null,
     };
-    final canJoin = status != 'REJECTED';
     final onlineUrl = Uri.tryParse(event.onlineUrl ?? '');
-    final displayJoin =
-        event.status == 'PUBLISHED' && account?.id != event.organizerId;
-
-    Future<void> changeParticipation({required bool leave}) async {
-      final viewer = ref.read(sessionProvider).value;
-      if (viewer == null || viewer.id == event.organizerId) return;
-      final repository = ref.read(eventRepositoryProvider);
-      if (leave) {
-        await repository.leave(event.id, viewer.id);
-      } else {
-        await repository.join(event.id, viewer.id);
-      }
-      if (!context.mounted) return;
-      ref.invalidate(eventDetailProvider(event.id));
-      ref.invalidate(eventParticipantsProvider(event.id));
-      ref.invalidate(calendarProvider(viewer.id));
-      ref.invalidate(
-        personalEventsProvider((
-          userId: viewer.id,
-          list: PersonalEventList.participating,
-        )),
-      );
-      ref.invalidate(
-        personalEventsProvider((
-          userId: viewer.id,
-          list: PersonalEventList.requested,
-        )),
-      );
-    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,17 +56,20 @@ class ParticipationActions extends ConsumerWidget {
               ),
             ),
           ),
-        if (label != null) Text(label),
-        if (displayJoin && (canLeave || canJoin))
-          ActionButton(
-            key: const ValueKey('participation'),
-            label: canLeave
-                ? (status == 'GOING' ? 'Отменить участие' : 'Отозвать заявку')
-                : (type == ParticipationType.request
-                      ? 'Подать заявку'
-                      : 'Участвовать'),
-            action: () => changeParticipation(leave: canLeave),
+        if (label != null)
+          Text(
+            label,
+            style: status == ParticipationStatus.rejected
+                ? TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  )
+                : null,
           ),
+        if (viewer != null &&
+            viewer != event.organizerId &&
+            event.availableActions.isNotEmpty)
+          ParticipationButtons(event: event),
         if (event.status == 'PUBLISHED' && _canOpen(onlineUrl))
           ActionButton(
             label: 'Открыть ссылку события',
@@ -111,4 +89,85 @@ Future<void> _open(Uri uri) async {
   if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
     throw const FormatException('Не удалось открыть ссылку.');
   }
+}
+
+/// Both the invitation inbox and event page use the actions authorized by the API.
+class ParticipationButtons extends ConsumerStatefulWidget {
+  const ParticipationButtons({super.key, required this.event});
+  final Event event;
+
+  @override
+  ConsumerState<ParticipationButtons> createState() =>
+      _ParticipationButtonsState();
+}
+
+class _ParticipationButtonsState extends ConsumerState<ParticipationButtons> {
+  bool _busy = false;
+
+  Future<void> _run(ParticipationAction action) async {
+    final viewer = ref.read(sessionProvider).value;
+    if (_busy || viewer == null) return;
+    final event = widget.event;
+    setState(() => _busy = true);
+    try {
+      switch (action) {
+        case ParticipationAction.leave || ParticipationAction.withdraw:
+          await ref.read(eventRepositoryProvider).leave(event.id, viewer.id);
+        case ParticipationAction.join || ParticipationAction.request:
+          await ref.read(eventRepositoryProvider).join(event.id, viewer.id);
+        case ParticipationAction.acceptInvitation ||
+            ParticipationAction.declineInvitation:
+          final invitation = event.invitationId;
+          if (invitation == null) {
+            throw const FormatException('Приглашение недоступно.');
+          }
+          await ref
+              .read(inboxRepositoryProvider)
+              .respond(
+                invitation,
+                viewer.id,
+                action == ParticipationAction.acceptInvitation,
+              );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        // Reconcile stale actions when an organizer changed the roster meanwhile.
+        ref.invalidate(eventDetailProvider(event.id));
+        ref.invalidate(eventParticipantsProvider(event.id));
+        ref.invalidate(calendarProvider(viewer.id));
+        if (event.invitationId != null) ref.invalidate(incomingInvitesProvider);
+        for (final list in [
+          PersonalEventList.participating,
+          PersonalEventList.requested,
+        ]) {
+          ref.invalidate(
+            personalEventsProvider((userId: viewer.id, list: list)),
+          );
+        }
+        ref.read(eventFeedProvider.notifier).reload();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      for (final action in widget.event.availableActions)
+        ActionButton(
+          key: ValueKey(action),
+          label: switch (action) {
+            ParticipationAction.join => 'Участвовать',
+            ParticipationAction.request => 'Подать заявку',
+            ParticipationAction.leave => 'Отменить участие',
+            ParticipationAction.withdraw => 'Отозвать заявку',
+            ParticipationAction.acceptInvitation => 'Принять приглашение',
+            ParticipationAction.declineInvitation => 'Отклонить приглашение',
+          },
+          action: _busy ? null : () => _run(action),
+        ),
+    ],
+  );
 }

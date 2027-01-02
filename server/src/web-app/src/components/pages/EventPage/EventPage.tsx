@@ -1,25 +1,20 @@
-import type { ReactNode } from "react";
-import { useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { errorText, getEvent, listParticipants } from "../../../api";
-import { useAsync, useCurrentUser, useParticipationTypes } from "../../../hooks";
-import { MainLayout } from "../../layouts";
-import { Button, EventTitle, Loader, Notice, Tag } from "../../ui";
-import { EventCoverMain, PersonalToggles } from "../../widgets";
-import { discoveryCache } from "../../../utils/discovery";
-import {
-    EVENT_STATUS_LABELS,
-    formatEventDate,
-    formatPlace,
-    formatPrice,
-    FORMAT_LABELS,
-} from "../../../utils/format";
-import { InvitePanel } from "./InvitePanel";
-import { OrganizerPanel } from "./OrganizerPanel";
-import { ParticipationPanel } from "./ParticipationPanel";
-import { EventLocationMap } from "../../widgets/EventLocation/EventLocationMap";
+import type {ReactNode} from "react";
+import {useState} from "react";
+import {useLocation, useNavigate, useParams} from "react-router-dom";
+import {errorText, getEvent, listParticipants} from "../../../api";
+import {useAsync, useCurrentUser, useParticipationTypes} from "../../../hooks";
+import {MainLayout} from "../../layouts";
+import {Button, EventTitle, Loader, Notice, Tag} from "../../ui";
+import {EventCoverMain, PersonalToggles} from "../../widgets";
+import {discoveryCache} from "../../../utils/discovery";
+import {EVENT_STATUS_LABELS, FORMAT_LABELS, formatEventDate, formatPlace, formatPrice,} from "../../../utils/format";
+import {InvitePanel} from "./InvitePanel";
+import {EventGallery} from "./EventGallery";
+import {OrganizerPanel} from "./OrganizerPanel";
+import {ParticipationPanel} from "./ParticipationPanel";
+import {EventLocationMap} from "../../widgets/EventLocation/EventLocationMap";
 
-const Row = ({ label, children }: { label: string; children: ReactNode }) => (
+const Row = ({label, children}: { label: string; children: ReactNode }) => (
     <div className="flex flex-wrap items-center gap-2">
         <span className="text-h3 text-textsecondary">{label}:</span>
         {children}
@@ -27,9 +22,9 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 export const EventPage = () => {
-    const { id = "" } = useParams();
+    const {id = ""} = useParams();
     const navigate = useNavigate();
-    const { userId } = useCurrentUser();
+    const {userId} = useCurrentUser();
     const [linkCopy, setLinkCopy] = useState<{ eventId: string; success: boolean }>();
     // Предупреждение от формы: событие сохранено, а обложка — нет.
     const formNotice = (useLocation().state as { notice?: string } | null)?.notice;
@@ -37,8 +32,8 @@ export const EventPage = () => {
     const eventState = useAsync((signal) => getEvent(id, userId, signal), `${id}:${userId}`);
     const participantsState = useAsync((signal) => listParticipants(id, signal, userId), `${id}:${userId}`);
     const event = eventState.data;
-    const { types } = useParticipationTypes();
-    const participationType = types?.find(({ id: typeId }) => typeId === event?.participation_type);
+    const {types} = useParticipationTypes();
+    const participationType = types?.find(({id: typeId}) => typeId === event?.participation_type);
 
     const reloadAll = () => {
         if (event?.participation_type === "PRIVATE") discoveryCache.clear();
@@ -51,7 +46,8 @@ export const EventPage = () => {
             <MainLayout>
                 <section className="flex w-full flex-col gap-5 rounded-lg bg-background p-[10px]">
                     <div className="flex w-full items-center justify-center p-8">
-                        {eventState.loading ? <Loader /> : <p className="text-h2 text-textprimary">{errorText(eventState.error)}</p>}
+                        {eventState.loading ? <Loader/> :
+                            <p className="text-h2 text-textprimary">{errorText(eventState.error)}</p>}
                     </div>
                 </section>
             </MainLayout>
@@ -61,13 +57,18 @@ export const EventPage = () => {
     const isOrganizer = Boolean(userId && event.organizer?.id === userId);
     const price = formatPrice(event);
     const canInvite = isOrganizer && event.status === "PUBLISHED";
+    const membership = event.personal_state?.participation_status;
+    const showGallery = userId && (isOrganizer || membership === "GOING" || membership === "ATTENDED");
 
     return (
         <MainLayout>
             <section className="flex w-full flex-col gap-5 rounded-lg bg-background p-[10px]">
-                <div className="flex w-full flex-col items-start gap-[10px] rounded-lg bg-cards-surface p-4 sm:flex-row sm:p-8">
-                    <EventCoverMain startsAt={event.starts_at} timeZone={event.timezone} coverUrl={event.cover_url} viewerId={userId} />
-                    <div className="flex min-w-0 flex-1 flex-col items-start gap-6 self-stretch p-0 sm:gap-8 sm:p-[10px]">
+                <div
+                    className="flex w-full flex-col items-start gap-[10px] rounded-lg bg-cards-surface p-4 sm:flex-row sm:p-8">
+                    <EventCoverMain startsAt={event.starts_at} timeZone={event.timezone} coverUrl={event.cover_url}
+                                    viewerId={userId}/>
+                    <div
+                        className="flex min-w-0 flex-1 flex-col items-start gap-6 self-stretch p-0 sm:gap-8 sm:p-[10px]">
                         <div className="flex w-full flex-col items-start gap-[10px]">
                             {event.status !== "PUBLISHED" && (
                                 <Tag
@@ -76,9 +77,9 @@ export const EventPage = () => {
                                 />
                             )}
                             <h1 className={`text-h1 break-words text-textprimary ${event.status === "CANCELLED" ? "line-through opacity-70" : ""}`}>
-                                <EventTitle title={event.title} />
+                                <EventTitle title={event.title}/>
                             </h1>
-                            <PersonalToggles event={event} onChange={eventState.reload} />
+                            <PersonalToggles event={event} onChange={eventState.reload}/>
                             {event.organizer && (
                                 <Row label="Организатор">
                                     <button
@@ -101,15 +102,15 @@ export const EventPage = () => {
                             </Row>
                             {price !== null && (
                                 <Row label="Стоимость">
-                                    <Tag label={price} variant="price" />
+                                    <Tag label={price} variant="price"/>
                                 </Row>
                             )}
                             <Row label="Формат">
-                                <Tag label={FORMAT_LABELS[event.format]} variant="format" />
+                                <Tag label={FORMAT_LABELS[event.format]} variant="format"/>
                             </Row>
                             {participationType && (
                                 <Row label="Тип участия">
-                                    <Tag label={participationType.name} variant="policy" />
+                                    <Tag label={participationType.name} variant="policy"/>
                                 </Row>
                             )}
                             {event.participation_type === "PRIVATE" && event.status === "PUBLISHED" && (
@@ -118,9 +119,9 @@ export const EventPage = () => {
                                         try {
                                             const url = new URL(`/events/${event.id}`, window.location.origin);
                                             await navigator.clipboard.writeText(url.href);
-                                            setLinkCopy({ eventId: event.id, success: true });
+                                            setLinkCopy({eventId: event.id, success: true});
                                         } catch {
-                                            setLinkCopy({ eventId: event.id, success: false });
+                                            setLinkCopy({eventId: event.id, success: false});
                                         }
                                     }}>
                                         Скопировать ссылку-приглашение
@@ -134,14 +135,16 @@ export const EventPage = () => {
                                 <Row label="Тематики">
                                     <div className="flex flex-wrap gap-2">
                                         {event.tags.map((tag) => (
-                                            <Tag key={tag.id} label={tag.name} color={tag.category.color} onClick={() => navigate(`/?tag_id=${encodeURIComponent(tag.id)}`)} />
+                                            <Tag key={tag.id} label={tag.name} color={tag.category.color}
+                                                 onClick={() => navigate(`/?tag_id=${encodeURIComponent(tag.id)}`)}/>
                                         ))}
                                     </div>
                                 </Row>
                             )}
                             {event.online_url && (
                                 <Row label="Трансляция">
-                                    <a href={event.online_url} target="_blank" rel="noreferrer" className="text-body break-all text-textghost hover:opacity-80">
+                                    <a href={event.online_url} target="_blank" rel="noreferrer"
+                                       className="text-body break-all text-textghost hover:opacity-80">
                                         {event.online_url}
                                     </a>
                                 </Row>
@@ -158,7 +161,7 @@ export const EventPage = () => {
                         {event.status === "CANCELLED" && <Notice tone="error">Событие отменено организатором.</Notice>}
                         {formNotice && <Notice tone="error">{formNotice}</Notice>}
 
-                        {isOrganizer && userId && <OrganizerPanel event={event} userId={userId} onChanged={reloadAll} />}
+                        {isOrganizer && userId && <OrganizerPanel event={event} userId={userId} onChanged={reloadAll}/>}
                     </div>
                 </div>
 
@@ -166,7 +169,7 @@ export const EventPage = () => {
                     <div className="flex w-full flex-col gap-3 rounded-lg bg-cards-surface p-4 sm:p-8">
                         <h2 className="text-h2 text-textprimary">Место проведения</h2>
                         <p className="text-body text-textprimary">{formatPlace(event)}</p>
-                        <EventLocationMap location={event.location} />
+                        <EventLocationMap location={event.location}/>
                     </div>
                 )}
 
@@ -178,7 +181,10 @@ export const EventPage = () => {
                     onChanged={reloadAll}
                 />
 
-                {canInvite && userId && <InvitePanel event={event} userId={userId} participants={participantsState.data} />}
+                {showGallery && <EventGallery key={`${event.id}:${userId}:${membership}`} eventId={event.id}/>}
+
+                {canInvite && userId && <InvitePanel event={event} userId={userId} participants={participantsState.data}
+                                                     onChanged={participantsState.reload}/>}
             </section>
         </MainLayout>
     );

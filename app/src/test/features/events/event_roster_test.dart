@@ -1,3 +1,4 @@
+import 'package:dvizzh_app/features/events/domain/participation.dart';
 import 'package:dvizzh_app/features/events/domain/event_roster.dart';
 import 'package:dvizzh_app/features/profile/domain/profile.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ Profile person(String id) => (
   city: null,
   bio: null,
   avatarUrl: null,
+  createdAt: null,
 );
 
 void main() {
@@ -28,24 +30,40 @@ void main() {
             'Кирилл',
             'Е',
           ])
-            (profile: person(name), status: 'GOING'),
-          (profile: person('А'), status: 'REQUESTED'),
-          (profile: person('Я'), status: 'REJECTED'),
+            (
+              profile: person(name),
+              status: ParticipationStatus.going,
+              actions: <ParticipantAction>{},
+            ),
+          (
+            profile: person('А'),
+            status: ParticipationStatus.requested,
+            actions: <ParticipantAction>{},
+          ),
+          (
+            profile: person('Я'),
+            status: ParticipationStatus.rejected,
+            actions: <ParticipantAction>{},
+          ),
         ],
         friendIds: {'Кирилл', 'Андрей', 'Е'},
         canReview: true,
       );
-      expect(roster.preview.map((p) => p.id), [
+      expect(roster.confirmed.map((p) => p.id), [
         'Андрей',
         'Кирилл',
         'Е',
         'Анна',
         'Б',
+        'В',
+        'Г',
+        'Д',
       ]);
       expect(roster.caption, 'Андрей, Кирилл и ещё 6 участников');
+      expect(roster.group(ParticipationStatus.going).first.id, 'Андрей');
       expect(roster.staff.single.id, 'Алла');
       expect(roster.organizerIds, {'Анна', 'Алла'});
-      expect(roster.requests.single.id, 'А');
+      expect(roster.group(ParticipationStatus.requested).single.id, 'А');
     },
   );
   test('Count uses Russian plurals', () {

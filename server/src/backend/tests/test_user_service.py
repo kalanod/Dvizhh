@@ -1,11 +1,10 @@
 import asyncio
+import pytest
 from datetime import UTC, datetime
 from decimal import Decimal
+from pydantic import ValidationError
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID
-
-import pytest
-from pydantic import ValidationError
 
 from dvizh_backend.api.schemas.user import CreateProfileDTO, UpdateProfileDTO
 from dvizh_backend.database.models import Friendship, Profile

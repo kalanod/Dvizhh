@@ -1,9 +1,8 @@
 """Bridge legacy administrator flags and existing role-based deployments."""
 
-from uuid import UUID
-
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
+from uuid import UUID
 
 from alembic import op
 

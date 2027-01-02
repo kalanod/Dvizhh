@@ -1,7 +1,5 @@
 from datetime import datetime
 from decimal import Decimal
-from uuid import UUID
-
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -21,9 +19,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
+from uuid import UUID
 
-from ..base import Base
-from ..geo import GeoPoint
 from .common import SoftDeleteMixin, TimestampMixin
 from .enums import (
     EventFormat,
@@ -34,6 +31,8 @@ from .enums import (
     EventStatus,
     OccurrenceStatus,
 )
+from ..base import Base
+from ..geo import GeoPoint
 
 
 class TagCategory(Base):

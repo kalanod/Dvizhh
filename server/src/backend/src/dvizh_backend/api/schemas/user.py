@@ -1,7 +1,6 @@
 from datetime import datetime
-from uuid import UUID
-
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
+from uuid import UUID
 
 from dvizh_backend.database.models.enums import FriendshipStatus, ProfileStatus
 
@@ -74,6 +73,11 @@ class ProfileDTO(UserDTO):
             if self.avatar_media_id is not None
             else None
         )
+
+
+class FriendPreviewDTO(BaseModel):
+    total: int
+    items: list[ProfileDTO]
 
 
 class FriendshipDTO(UserDTO):

@@ -1,19 +1,18 @@
 from __future__ import annotations
 
 import asyncio
+import asyncpg
+import grpc
 import os
+import pytest
 import socket
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from redis import Redis
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
-
-import asyncpg
-import grpc
-import pytest
-from redis import Redis
 
 from dvizh_recommendation.generated import recommendation_service_pb2 as pb
 from dvizh_recommendation.generated import recommendation_service_pb2_grpc
@@ -21,7 +20,6 @@ from dvizh_recommendation.pagination import SessionStore
 
 if TYPE_CHECKING:
     from conftest import IntegrationDatabases
-
 
 pytestmark = pytest.mark.integration
 
@@ -48,13 +46,11 @@ def test_server_process_serves_paginated_recommendations_and_stops_cleanly(
                 now = datetime.now(UTC)
                 await connection.executemany(
                     """
-                    INSERT INTO events (
-                        id, slug, title, description, origin, status, participation_type,
-                        format, online_url, organizer_user_id, published_at
-                    ) VALUES (
-                        $1, $2, 'Process test', 'Process test', 'USER', 'PUBLISHED',
-                        'OPEN', 'ONLINE', 'https://example.invalid/process-test', $3, $4
-                    )
+                    INSERT INTO events (id, slug, title, description, origin, status,
+                                        participation_type,
+                                        format, online_url, organizer_user_id, published_at)
+                    VALUES ($1, $2, 'Process test', 'Process test', 'USER', 'PUBLISHED',
+                            'OPEN', 'ONLINE', 'https://example.invalid/process-test', $3, $4)
                     """,
                     [
                         (
@@ -68,9 +64,8 @@ def test_server_process_serves_paginated_recommendations_and_stops_cleanly(
                 )
                 await connection.executemany(
                     """
-                    INSERT INTO event_occurrences (
-                        id, event_id, starts_at, ends_at, timezone, status
-                    ) VALUES ($1, $2, $3, $4, 'UTC', 'SCHEDULED')
+                    INSERT INTO event_occurrences (id, event_id, starts_at, ends_at, timezone, status)
+                    VALUES ($1, $2, $3, $4, 'UTC', 'SCHEDULED')
                     """,
                     [
                         (

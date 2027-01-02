@@ -1,9 +1,11 @@
 import 'profile.dart';
 
+typedef FriendPreview = ({List<Profile> people, int total});
 typedef Friendship = ({String status, String senderId});
 typedef FriendRequest = ({Profile profile, Friendship friendship});
 
 abstract interface class FriendsRepository {
+  Future<FriendPreview> preview(String user);
   Future<List<Profile>> list(String user);
   Future<List<Profile>> search(
     String user,

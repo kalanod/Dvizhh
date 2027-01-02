@@ -3,14 +3,13 @@
 import asyncio
 import importlib.util
 import os
-from pathlib import Path
-from uuid import uuid4
-
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from pathlib import Path
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import make_url
+from uuid import uuid4
 
 from dvizh_auth.database import Database
 from dvizh_auth.models import ADMIN_ROLE_ID, USER_ROLE_ID

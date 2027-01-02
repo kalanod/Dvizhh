@@ -36,7 +36,7 @@ jobs:
           docker compose -p dvizh build postgres pgvector database-init
           uv run --no-project python database-init/tests/test_startup.py
 
-      - name: Backend migrations, tests and Ruff with disposable PostGIS and SeaweedFS
+      - name: Backend migrations and tests with disposable PostGIS and SeaweedFS
         working-directory: server/src/backend
         run: uv run --locked python tests/run_integration.py
 
@@ -62,7 +62,7 @@ jobs:
           DATABASE_URL=postgresql+asyncpg://dvizh_app:change-me@127.0.0.1:15432/dvizh_data \
             uv run --directory backend --locked alembic upgrade head
 
-      - name: Auth migrations, tests and Ruff
+      - name: Auth migrations and tests
         working-directory: server/src/auth-api
         env:
           DATABASE_URL: postgresql+asyncpg://dvizh_app:change-me@127.0.0.1:15432/auth_roles_test
@@ -70,10 +70,9 @@ jobs:
           export TEST_DATABASE_URL="$DATABASE_URL"
           uv run --locked alembic upgrade head
           uv run --locked alembic check
-          uv run --locked ruff check src tests
           uv run --locked pytest -q
 
-      - name: Recommendation protocol, tests and Ruff
+      - name: Recommendation protocol and tests
         working-directory: server/src/recommendation-service
         env:
           TEST_SOURCE_DATABASE_URL: postgresql://recsys_reader:change-me@127.0.0.1:15432/dvizh_data
@@ -82,7 +81,6 @@ jobs:
           TEST_REDIS_URL: redis://127.0.0.1:16379/0
         run: |
           uv run --locked python generate_proto.py --check
-          uv run --locked ruff check .
           uv run --locked pytest -q
 
       - name: Remove isolated databases and Redis

@@ -1,18 +1,16 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
-from uuid import uuid4
-
 import asyncpg
 import pytest
+from typing import TYPE_CHECKING
+from uuid import uuid4
 
 from dvizh_recommendation.config import Settings
 from dvizh_recommendation.database import connect_databases
 
 if TYPE_CHECKING:
     from conftest import IntegrationDatabases
-
 
 pytestmark = pytest.mark.integration
 
@@ -44,10 +42,9 @@ def test_source_reader_and_vector_writer_work_with_real_schemas(
                 )
                 await source_admin.execute(
                     """
-                    INSERT INTO events (
-                        id, slug, title, description, origin, status,
-                        format, online_url, organizer_user_id
-                    ) VALUES ($1, $2, $3, $4, 'USER', 'PUBLISHED', 'ONLINE', $5, $6)
+                    INSERT INTO events (id, slug, title, description, origin, status,
+                                        format, online_url, organizer_user_id)
+                    VALUES ($1, $2, $3, $4, 'USER', 'PUBLISHED', 'ONLINE', $5, $6)
                     """,
                     event_id,
                     f"recsys-test-{event_id.hex}",
@@ -66,12 +63,18 @@ def test_source_reader_and_vector_writer_work_with_real_schemas(
                 with pytest.raises(asyncpg.InsufficientPrivilegeError):
                     await databases.source.execute(
                         """
-                        INSERT INTO events (
-                            id, slug, title, description, origin, format,
-                            online_url, organizer_user_id
-                        ) SELECT $1, $2, title, description, origin, format,
-                                 online_url, organizer_user_id
-                          FROM events WHERE id = $3
+                        INSERT INTO events (id, slug, title, description, origin, format,
+                                            online_url, organizer_user_id)
+                        SELECT $1,
+                               $2,
+                               title,
+                               description,
+                               origin,
+                               format,
+                               online_url,
+                               organizer_user_id
+                        FROM events
+                        WHERE id = $3
                         """,
                         denied_event_id,
                         f"recsys-denied-{denied_event_id.hex}",
@@ -88,10 +91,10 @@ def test_source_reader_and_vector_writer_work_with_real_schemas(
                     try:
                         await connection.execute(
                             """
-                            INSERT INTO event_embeddings (
-                                event_id, embedding, model_name, content_hash,
-                                is_candidate, source_updated_at
-                            ) VALUES ($1, $2::vector, $3, $4, true, now())
+                            INSERT INTO event_embeddings (event_id, embedding, model_name,
+                                                          content_hash,
+                                                          is_candidate, source_updated_at)
+                            VALUES ($1, $2::vector, $3, $4, true, now())
                             """,
                             event_id,
                             vector,
@@ -101,9 +104,9 @@ def test_source_reader_and_vector_writer_work_with_real_schemas(
                         row = await connection.fetchrow(
                             """
                             SELECT vector_dims(embedding) AS dimensions,
-                                   embedding <=> $2::vector AS distance,
-                                   model_name
-                            FROM event_embeddings WHERE event_id = $1
+                                   embedding <=> $2::vector AS distance, model_name
+                            FROM event_embeddings
+                            WHERE event_id = $1
                             """,
                             event_id,
                             vector,

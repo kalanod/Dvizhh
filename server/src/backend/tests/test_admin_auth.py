@@ -1,8 +1,7 @@
-from uuid import uuid4
-
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from uuid import uuid4
 
 from dvizh_backend.api import security as admin_auth
 

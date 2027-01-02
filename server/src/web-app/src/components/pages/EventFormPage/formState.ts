@@ -1,7 +1,7 @@
-import type { DvizhEvent, EventFormat, EventInput, EventTag, ParticipationTypeId } from "../../../models";
-import { MAX_EVENT_TAGS } from "../../../utils/tags";
-import { browserTimeZone, fromDateTimeLocal, toDateTimeLocal } from "../../../utils/format";
-import { placeCoordinates, placeFromLocation, placeToLocation, textPlace, type EventPlaceValue } from "./eventPlace";
+import type {DvizhEvent, EventFormat, EventInput, EventTag, ParticipationTypeId} from "../../../models";
+import {MAX_EVENT_TAGS} from "../../../utils/tags";
+import {browserTimeZone, fromDateTimeLocal, toDateTimeLocal} from "../../../utils/format";
+import {type EventPlaceValue, placeCoordinates, placeFromLocation, placeToLocation, textPlace} from "./eventPlace";
 
 /** Состояние формы: все поля строками, как их отдают input-ы. */
 export interface EventFormState {
@@ -42,21 +42,21 @@ const isEndOfDay = (value: string) => value.slice(10) === "T23:59";
 /** Keep local wall-clock values together; UTC conversion still happens on submit. */
 export const updateEventSchedule = (form: EventFormState, change: ScheduleChange): EventFormState => {
     if (change.field === "endsAt") {
-        return { ...form, endsAt: change.value, isAllDay: isEndOfDay(change.value) };
+        return {...form, endsAt: change.value, isAllDay: isEndOfDay(change.value)};
     }
     if (change.field === "isAllDay" && !change.value) {
-        return { ...form, isAllDay: false, endsAt: isEndOfDay(form.endsAt) ? "" : form.endsAt };
+        return {...form, isAllDay: false, endsAt: isEndOfDay(form.endsAt) ? "" : form.endsAt};
     }
     const startsAt = change.field === "startsAt" ? change.value : form.startsAt;
     const isAllDay = change.field === "isAllDay" ? change.value : form.isAllDay;
-    if (!isAllDay) return { ...form, startsAt };
+    if (!isAllDay) return {...form, startsAt};
     const startDate = startsAt.slice(0, 10);
     let endDate = form.endsAt.slice(0, 10);
     // A one-day event follows its start date. An explicitly longer range is retained.
     if (!endDate || endDate < startDate || (
         change.field === "startsAt" && endDate === form.startsAt.slice(0, 10)
     )) endDate = startDate;
-    return { ...form, startsAt, isAllDay, endsAt: endDate ? `${endDate}T23:59` : "" };
+    return {...form, startsAt, isAllDay, endsAt: endDate ? `${endDate}T23:59` : ""};
 };
 
 export const formFromEvent = (event: DvizhEvent): EventFormState => ({
@@ -80,10 +80,12 @@ const orNull = (value: string) => value.trim() || null;
 export const validateForm = (form: EventFormState, timezone = form.timezone): string | null => {
     if (new Set(form.tags.map((tag) => tag.id)).size > MAX_EVENT_TAGS) return "Можно выбрать не больше пяти тематик.";
     try {
-        new Intl.DateTimeFormat("en", { timeZone: timezone }).format();
+        new Intl.DateTimeFormat("en", {timeZone: timezone}).format();
         fromDateTimeLocal(form.startsAt, timezone);
         fromDateTimeLocal(form.endsAt, timezone);
-    } catch { return "Проверьте часовой пояс и время: выбранное время может не существовать при переходе на летнее время."; }
+    } catch {
+        return "Проверьте часовой пояс и время: выбранное время может не существовать при переходе на летнее время.";
+    }
     if (!form.title.trim()) return "Укажите название.";
     if (!form.startsAt) return "Укажите, когда начинается событие.";
     if (form.endsAt && form.endsAt <= form.startsAt) return "Окончание должно быть позже начала.";

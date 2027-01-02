@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/app_segmented_control.dart';
@@ -8,6 +7,7 @@ import '../../../design_system/page_controls.dart';
 import '../../auth/presentation/session_provider.dart';
 import 'friends_providers.dart';
 import 'friendship_actions.dart';
+import 'user_list.dart';
 
 enum _FriendsSection { friends, incoming, outgoing }
 
@@ -39,8 +39,13 @@ class _FriendsState extends ConsumerState<_Friends> {
   _FriendsSection _section = _FriendsSection.friends;
   int _offset = 0;
 
-  void _open(String id) =>
-      context.pushNamed('userProfile', pathParameters: {'id': id});
+  UserListAction _action(FriendshipAction action, String other) =>
+      UserListAction(
+        action.label,
+        () => action.run(ref, widget.id, other),
+        icon: action.icon,
+        primary: action == FriendshipAction.accept,
+      );
 
   @override
   Widget build(BuildContext context) => Column(
@@ -71,19 +76,22 @@ class _FriendsState extends ConsumerState<_Friends> {
     return AsyncContent(
       value: ref.watch(provider),
       retry: () => ref.invalidate(provider),
-      builder: (friends) => ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          if (friends.isEmpty)
-            const Text(
-              'Список друзей пуст. Можно добавить человека из его профиля.',
-            ),
-          for (final friend in friends)
-            ListTile(
-              title: Text(friend.displayName),
-              subtitle: Text('@${friend.username}'),
-              onTap: () => _open(friend.id),
-            ),
+      builder: (friends) => UserList(
+        emptyText:
+            'Список друзей пуст. Можно добавить человека из его профиля.',
+        sections: [
+          UserListSection(
+            title: 'Мои друзья',
+            count: friends.length,
+            entryAt: (index) {
+              final friend = friends[index];
+              return UserListEntry(
+                friend,
+                badges: const {UserBadge.friend},
+                actions: [_action(FriendshipAction.remove, friend.id)],
+              );
+            },
+          ),
         ],
       ),
     );
@@ -98,28 +106,38 @@ class _FriendsState extends ConsumerState<_Friends> {
     return AsyncContent(
       value: ref.watch(provider),
       retry: () => ref.invalidate(provider),
-      builder: (requests) => ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          if (requests.isEmpty) const Text('Заявок пока нет.'),
-          for (final request in requests)
-            Card(
-              child: ListTile(
-                title: Text(request.profile.displayName),
-                onTap: () => _open(request.profile.id),
-                subtitle: FriendshipActions(
-                  viewer: widget.id,
-                  other: request.profile.id,
-                ),
-              ),
-            ),
-          if (_offset > 0 || requests.length >= listPageSize)
-            PageControls(
-              offset: _offset,
-              count: requests.length,
-              onChanged: (value) => setState(() => _offset = value),
-            ),
+      builder: (requests) => UserList(
+        key: ValueKey((_section, _offset)),
+        emptyText: 'Заявок пока нет.',
+        sections: [
+          UserListSection(
+            title: _section == _FriendsSection.incoming
+                ? 'Входящие заявки'
+                : 'Исходящие заявки',
+            count: requests.length,
+            showCount: false,
+            entryAt: (index) {
+              final request = requests[index];
+              return UserListEntry(
+                request.profile,
+                actions: [
+                  for (final action in FriendshipAction.available(
+                    request.friendship,
+                    widget.id,
+                  ))
+                    _action(action, request.profile.id),
+                ],
+              );
+            },
+          ),
         ],
+        footer: _offset > 0 || requests.length >= listPageSize
+            ? PageControls(
+                offset: _offset,
+                count: requests.length,
+                onChanged: (value) => setState(() => _offset = value),
+              )
+            : null,
       ),
     );
   }

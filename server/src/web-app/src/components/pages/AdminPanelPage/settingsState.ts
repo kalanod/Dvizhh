@@ -1,4 +1,13 @@
-import type { SettingsButton, SettingsCard, SettingsDocument, SettingsElement, SettingsField, SettingsRow, SettingsRowsValues, SettingsValues } from "../../../models/settings";
+import type {
+    SettingsButton,
+    SettingsCard,
+    SettingsDocument,
+    SettingsElement,
+    SettingsField,
+    SettingsRow,
+    SettingsRowsValues,
+    SettingsValues
+} from "../../../models/settings";
 
 export const isSettingsField = (element: SettingsElement): element is SettingsField =>
     element.type === "input" || element.type === "select" || element.type === "toggle";
@@ -34,7 +43,7 @@ export function cardActionRows(card: SettingsCard, action: SettingsButton, draft
     for (const row of card.rows) {
         const base = rowValues(row);
         if (!Object.keys(base).length) continue;
-        const current = { ...base, ...drafts[row.id], ...secrets[row.id] };
+        const current = {...base, ...drafts[row.id], ...secrets[row.id]};
         const changed = Object.keys(base).some((key) => current[key] !== base[key]);
         if (action.rows === "all" || changed) result[row.id] = current;
     }

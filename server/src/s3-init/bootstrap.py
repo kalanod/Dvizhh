@@ -1,5 +1,6 @@
 """Prepare the project's private SeaweedFS buckets and per-service credentials."""
 
+import boto3
 import fcntl
 import json
 import os
@@ -7,13 +8,11 @@ import re
 import secrets
 import sys
 import time
+from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
-
-import boto3
-from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
 
 CREDENTIALS = Path("/credentials")
 PUBLISHER = Path("/publisher")

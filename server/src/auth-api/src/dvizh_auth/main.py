@@ -1,7 +1,6 @@
+import uvicorn
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-
-import uvicorn
 from fastapi import FastAPI
 
 from dvizh_auth.api.errors import register_error_handlers
@@ -42,7 +41,6 @@ app = Application(
 app.include_router(system.router)
 app.include_router(auth.router)
 register_error_handlers(app)
-
 
 if __name__ == "__main__":
     configure_http_logging("auth-api")
