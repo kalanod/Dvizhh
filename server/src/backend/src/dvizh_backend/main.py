@@ -1,9 +1,10 @@
-import uvicorn
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+
+import uvicorn
 from fastapi import FastAPI
 
-import logging
 from dvizh_backend.api.errors import register_error_handlers
 from dvizh_backend.api.routers import (
     admin,
