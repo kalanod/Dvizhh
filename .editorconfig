@@ -9,5 +9,8 @@ ij_python_method_parameters_wrap = normal
 ij_python_call_parameters_wrap = normal
 ij_python_binary_operation_wrap = normal
 
+[server/src/recommendation-service/src/dvizh_recommendation/generated/*.py]
+ij_formatter_enabled = false
+
 [*.sql]
 ij_formatter_enabled = false
