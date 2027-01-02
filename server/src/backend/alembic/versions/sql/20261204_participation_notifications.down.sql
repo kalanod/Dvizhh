@@ -5,7 +5,7 @@ SET payload = jsonb_set(payload, '{changed_fields}', (SELECT jsonb_agg(
                                                                              THEN 'join_policy'
                                                                          ELSE field END ORDER BY ordinal
                                                              )
-                                                      FROM jsonb_array_elements_text(payload - > 'changed_fields')
+                                                      FROM jsonb_array_elements_text(payload -> 'changed_fields')
                                                                WITH ORDINALITY AS changed(field, ordinal)))
-WHERE jsonb_typeof(payload - > 'changed_fields') = 'array'
-  AND (payload - > 'changed_fields') ? 'participation_type';
+WHERE jsonb_typeof(payload -> 'changed_fields') = 'array'
+  AND (payload -> 'changed_fields') ? 'participation_type';

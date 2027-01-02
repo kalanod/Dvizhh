@@ -2,7 +2,7 @@ UPDATE event_notifications
 SET payload = jsonb_set(payload, '{changed_fields}', (SELECT jsonb_agg(CASE
                                                                            WHEN field = 'price' THEN 'price_min'
                                                                            ELSE field END ORDER BY ordinal)
-                                                      FROM jsonb_array_elements_text(payload - > 'changed_fields')
+                                                      FROM jsonb_array_elements_text(payload -> 'changed_fields')
                                                                WITH ORDINALITY AS changed(field, ordinal)))
-WHERE jsonb_typeof(payload - > 'changed_fields') = 'array'
-  AND (payload - > 'changed_fields') ? 'price';
+WHERE jsonb_typeof(payload -> 'changed_fields') = 'array'
+  AND (payload -> 'changed_fields') ? 'price';

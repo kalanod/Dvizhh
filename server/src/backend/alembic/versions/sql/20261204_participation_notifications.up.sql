@@ -5,9 +5,9 @@ SET payload = jsonb_set(payload, '{changed_fields}',
                                           WHEN field IN ('visibility', 'join_policy') THEN 'participation_type'
                                           ELSE field END AS field,
                                       min(ordinal)       AS first_position
-                               FROM jsonb_array_elements_text(payload - > 'changed_fields')
+                               FROM jsonb_array_elements_text(payload -> 'changed_fields')
                                         WITH ORDINALITY AS changed(field, ordinal)
                                WHERE field <> 'registration_url'
                                GROUP BY 1) AS fields))
-WHERE jsonb_typeof(payload - > 'changed_fields') = 'array'
-  AND (payload - > 'changed_fields') ?| ARRAY['visibility', 'join_policy', 'registration_url'];
+WHERE jsonb_typeof(payload -> 'changed_fields') = 'array'
+  AND (payload -> 'changed_fields') ?| ARRAY['visibility', 'join_policy', 'registration_url'];
