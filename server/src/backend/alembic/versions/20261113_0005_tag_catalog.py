@@ -1,8 +1,10 @@
 """Administered categorized tag catalog."""
 
+from pathlib import Path
+from uuid import NAMESPACE_URL, uuid5
+
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
-from uuid import NAMESPACE_URL, uuid5
 
 from alembic import op
 
@@ -10,6 +12,8 @@ revision = "20261113_0005"
 down_revision = "20261111_0004"
 branch_labels = None
 depends_on = None
+
+SQL = Path(__file__).with_name("sql")
 
 CATEGORIES = [
     (
@@ -90,10 +94,7 @@ def upgrade() -> None:
     )
     connection = op.get_bind()
     connection.execute(
-        sa.text(
-            "INSERT INTO tag_categories (id, name, color, sort_order) "
-            "VALUES (:id, :name, :color, 100)"
-        ),
+        sa.text((SQL / "20261113_other_category.up.sql").read_text(encoding="utf-8")),
         {"id": identifier("category/other"), "name": "Прочее", "color": "#667085"},
     )
     connection.execute(
@@ -101,22 +102,17 @@ def upgrade() -> None:
     )
     op.alter_column("tags", "category_id", nullable=False)
     op.create_index("ix_tags_category_sort_order", "tags", ["category_id", "sort_order"])
+    insert_category = sa.text((SQL / "20261113_category.up.sql").read_text(encoding="utf-8"))
+    insert_tag = sa.text((SQL / "20261113_tag.up.sql").read_text(encoding="utf-8"))
     for order, (slug, name, color, tags) in enumerate(CATEGORIES):
         category_id = identifier(f"category/{slug}")
         connection.execute(
-            sa.text(
-                "INSERT INTO tag_categories (id, name, color, sort_order) "
-                "VALUES (:id, :name, :color, :order)"
-            ),
+            insert_category,
             {"id": category_id, "name": name, "color": color, "order": order},
         )
         for tag_order, (tag_slug, tag_name) in enumerate(tags):
             connection.execute(
-                sa.text(
-                    "INSERT INTO tags (id, category_id, slug, name, sort_order) "
-                    "VALUES (:id, :category_id, :slug, :name, :order) "
-                    "ON CONFLICT (slug) DO UPDATE SET category_id = EXCLUDED.category_id"
-                ),
+                insert_tag,
                 {
                     "id": identifier(f"tag/{tag_slug}"),
                     "category_id": category_id,

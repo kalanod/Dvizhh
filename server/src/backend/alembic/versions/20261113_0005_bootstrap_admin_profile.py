@@ -1,5 +1,7 @@
 """Create the profile for the auth service's initial administrator."""
 
+from pathlib import Path
+
 from alembic import op
 
 revision = "20261113_admin_profile"
@@ -7,12 +9,12 @@ down_revision = "20261111_0004"
 branch_labels = None
 depends_on = None
 
+SQL = Path(__file__).with_name("sql")
+
 
 def upgrade() -> None:
     op.execute(
-        "INSERT INTO profiles (id, username, display_name) "
-        "VALUES ('d035b112-2cdf-5d23-9361-5db5dc3f162c', 'admin', 'Администратор') "
-        "ON CONFLICT (id) DO NOTHING"
+        (SQL / "20261113_admin_profile.up.sql").read_text(encoding="utf-8")
     )
 
 

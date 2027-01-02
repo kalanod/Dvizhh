@@ -1,5 +1,7 @@
 """Indexed generated geographic position for event discovery."""
 
+from pathlib import Path
+
 import sqlalchemy as sa
 
 from alembic import op
@@ -10,6 +12,8 @@ down_revision = "20261114_admin_tags"
 branch_labels = None
 depends_on = None
 
+SQL = Path(__file__).with_name("sql")
+
 
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS postgis")
@@ -19,9 +23,7 @@ def upgrade() -> None:
             "position",
             GeoPoint(),
             sa.Computed(
-                "CASE WHEN latitude IS NOT NULL AND longitude IS NOT NULL "
-                "THEN ST_SetSRID(ST_MakePoint(longitude::double precision, "
-                "latitude::double precision), 4326) ELSE NULL END",
+                (SQL / "20261117_location_position.sql").read_text(encoding="utf-8").strip(),
                 persisted=True,
             ),
             nullable=True,
