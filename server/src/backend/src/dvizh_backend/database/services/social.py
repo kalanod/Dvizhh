@@ -15,7 +15,7 @@ class FriendshipService:
         self.session = session
 
     async def get_pair(
-            self, user_low_id: UUID, user_high_id: UUID, *, for_update: bool = False
+        self, user_low_id: UUID, user_high_id: UUID, *, for_update: bool = False
     ) -> Friendship | None:
         statement = select(Friendship).where(
             Friendship.user_low_id == user_low_id,
@@ -93,7 +93,7 @@ class FriendshipService:
         return [row[0] for row in rows], rows[0][1] if rows else 0
 
     async def search_friends(
-            self, user_id: UUID, query: str, *, offset: int, limit: int,
+        self, user_id: UUID, query: str, *, offset: int, limit: int,
     ) -> list[Profile]:
         statement = self._active_friends(user_id)
         if query:
@@ -107,7 +107,7 @@ class FriendshipService:
         return list(result.all())
 
     async def list_pending(
-            self, user_id: UUID, *, incoming: bool, offset: int = 0, limit: int = 20
+        self, user_id: UUID, *, incoming: bool, offset: int = 0, limit: int = 20
     ) -> list[Friendship]:
         direction = (
             Friendship.requested_by_user_id != user_id

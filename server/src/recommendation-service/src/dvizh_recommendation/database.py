@@ -16,7 +16,7 @@ class Databases:
 
 @asynccontextmanager
 async def _connected_pool(
-        name: str, url: SecretStr, settings: Settings
+    name: str, url: SecretStr, settings: Settings
 ) -> AsyncIterator[asyncpg.Pool]:
     pool = None
     try:

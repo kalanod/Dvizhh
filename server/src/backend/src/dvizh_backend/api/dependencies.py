@@ -47,8 +47,8 @@ FlutterClientDep = Annotated[bool, Depends(is_flutter_client)]
 
 
 async def get_db_session(
-        database_service: Annotated[DatabaseService, Depends(get_database_service)],
-        flutter_client: FlutterClientDep,
+    database_service: Annotated[DatabaseService, Depends(get_database_service)],
+    flutter_client: FlutterClientDep,
 ) -> AsyncIterator[AsyncSession]:
     async with database_service.session() as session:
         if flutter_client:
@@ -60,7 +60,7 @@ DatabaseSession = Annotated[AsyncSession, Depends(get_db_session, scope="functio
 
 
 def get_user_service(
-        session: DatabaseSession, settings: Annotated[Settings, Depends(get_settings)]
+    session: DatabaseSession, settings: Annotated[Settings, Depends(get_settings)]
 ) -> UserService:
     return UserService(session, AccountGateway(settings.auth_url))
 
@@ -102,7 +102,7 @@ def get_timezone_service():
 
 
 def get_account_context(
-        request: Request, _bearer: BearerCredentials, _cookie: CookieCredentials,
+    request: Request, _bearer: BearerCredentials, _cookie: CookieCredentials,
 ) -> AccountRequestContext:
     return AccountRequestContext(
         token=request_access_token(request),
@@ -117,10 +117,10 @@ AccountContextDep = Annotated[AccountRequestContext, Depends(get_account_context
 
 
 async def get_optional_account(
-        request: Request,
-        settings: SettingsDep,
-        _bearer: BearerCredentials,
-        _cookie: CookieCredentials,
+    request: Request,
+    settings: SettingsDep,
+    _bearer: BearerCredentials,
+    _cookie: CookieCredentials,
 ) -> AdminAccount | None:
     """Resolve the request's verified account, if credentials were supplied."""
     token = request_access_token(request)
@@ -138,7 +138,7 @@ OptionalAccountDep = Annotated[AdminAccount | None, Depends(get_optional_account
 
 
 def require_verified_account(
-        request: Request, response: Response, account: OptionalAccountDep,
+    request: Request, response: Response, account: OptionalAccountDep,
 ) -> AdminAccount:
     if account is None:
         raise authentication_required()
@@ -178,9 +178,9 @@ EventServiceDep = Annotated[EventService, Depends(get_event_service)]
 
 
 def get_media_service(
-        session: EventDatabaseSession,
-        storage: Annotated[MediaStorage, Depends(get_media_storage)],
-        settings: SettingsDep,
+    session: EventDatabaseSession,
+    storage: Annotated[MediaStorage, Depends(get_media_storage)],
+    settings: SettingsDep,
 ) -> MediaService:
     return MediaService(session, storage, settings)
 
@@ -210,7 +210,7 @@ def check_actor(actor: UUID, claimed: UUID | None) -> None:
 
 
 async def get_discovery_service(
-        session: EventDatabaseSession, settings: SettingsDep, request: Request,
+    session: EventDatabaseSession, settings: SettingsDep, request: Request,
 ):
     from dvizh_backend.database.services.discovery import DiscoveryRepository
     from dvizh_backend.services.discovery_service import EventDiscoveryService

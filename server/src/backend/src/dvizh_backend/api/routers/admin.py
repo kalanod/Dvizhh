@@ -28,9 +28,9 @@ async def create_category(data: CategoryCreateDTO, service: TagServiceDep) -> Ca
 
 @router.patch("/tag-categories/{category_id}", summary="Изменить категорию тематик.")
 async def update_category(
-        category_id: UUID,
-        data: CategoryUpdateDTO,
-        service: TagServiceDep,
+    category_id: UUID,
+    data: CategoryUpdateDTO,
+    service: TagServiceDep,
 ) -> CategoryDTO:
     return await service.update_category(category_id, data)
 

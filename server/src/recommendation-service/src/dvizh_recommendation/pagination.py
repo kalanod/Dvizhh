@@ -147,12 +147,12 @@ class SessionStore:
         return "recsys:session:" + hashlib.sha256(session_id.encode()).hexdigest()
 
     async def read_page(
-            self,
-            query: RecommendationQuery,
-            session_id: str,
-            page_token: str | None,
-            page_size: int,
-            generation: str | None = None,
+        self,
+        query: RecommendationQuery,
+        session_id: str,
+        page_token: str | None,
+        page_size: int,
+        generation: str | None = None,
     ) -> RecommendationPage | _Refill:
         try:
             parameters = json.dumps(
@@ -218,12 +218,12 @@ class SessionStore:
 
 class Pagination:
     def __init__(
-            self,
-            store: SessionStore,
-            provider: RecommendationProvider,
-            filter_available_items: Callable[[Sequence[str]], Awaitable[tuple[str, ...]]],
-            *,
-            timeout_seconds: float = 5,
+        self,
+        store: SessionStore,
+        provider: RecommendationProvider,
+        filter_available_items: Callable[[Sequence[str]], Awaitable[tuple[str, ...]]],
+        *,
+        timeout_seconds: float = 5,
     ) -> None:
         self.store = store
         self.provider = provider
@@ -231,12 +231,12 @@ class Pagination:
         self.timeout_seconds = timeout_seconds
 
     async def get_page(
-            self,
-            query: RecommendationQuery,
-            session_id: str,
-            *,
-            page_size: int,
-            page_token: str | None = None,
+        self,
+        query: RecommendationQuery,
+        session_id: str,
+        *,
+        page_size: int,
+        page_token: str | None = None,
     ) -> RecommendationPage:
         if not 1 <= page_size <= BATCH_SIZE:
             raise InvalidRequest("page_size must be between 1 and 100")
@@ -258,11 +258,11 @@ class Pagination:
                 )
                 ids = set(batch.item_ids)
                 if (
-                        len(batch.item_ids) > BATCH_SIZE
-                        or len(ids) != len(batch.item_ids)
-                        or ids.intersection(result.item_ids)
-                        or any(not item_id for item_id in batch.item_ids)
-                        or (not batch.item_ids and not batch.exhausted)
+                    len(batch.item_ids) > BATCH_SIZE
+                    or len(ids) != len(batch.item_ids)
+                    or ids.intersection(result.item_ids)
+                    or any(not item_id for item_id in batch.item_ids)
+                    or (not batch.item_ids and not batch.exhausted)
                 ):
                     raise IncompleteRecommendations
                 await self.store.append(session_id, result, batch)

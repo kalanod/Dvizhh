@@ -53,10 +53,12 @@ def test_deleted_events_disappear_from_personal_lists_and_invitations() -> None:
             event_id = card["id"]
             recipient_path = f"/api/users/{recipient}"
             assert (
-                       await http.put(f"{recipient_path}/favorites/{event_id}", headers=recipient_auth)
+                       await http.put(f"{recipient_path}/favorites/{event_id}",
+                                      headers=recipient_auth)
                    ).status_code == 200
             assert (
-                       await http.put(f"{recipient_path}/dismissed/{event_id}", headers=recipient_auth)
+                       await http.put(f"{recipient_path}/dismissed/{event_id}",
+                                      headers=recipient_auth)
                    ).status_code == 200
             invitation_id = await invite(http, event_id, owner, recipient)
             missing_actor = await http.delete(f"/api/events/{event_id}", headers=owner_auth)
@@ -67,7 +69,8 @@ def test_deleted_events_disappear_from_personal_lists_and_invitations() -> None:
                        )
                    ).status_code == 403
             assert (
-                       await http.delete(f"/api/events/{event_id}?actor_id={owner}", headers=owner_auth)
+                       await http.delete(f"/api/events/{event_id}?actor_id={owner}",
+                                         headers=owner_auth)
                    ).status_code == 204
             for user_id, collection in (
                     (owner, "events"),

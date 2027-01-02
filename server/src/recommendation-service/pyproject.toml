@@ -35,3 +35,6 @@ extend-exclude = ["src/dvizh_recommendation/generated"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 120

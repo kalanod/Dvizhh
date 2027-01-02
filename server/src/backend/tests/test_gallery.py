@@ -79,7 +79,7 @@ def test_gallery_access_ownership_and_storage() -> None:
 
 
 def test_leaving_during_upload_rolls_back_the_private_object(
-        monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def scenario() -> None:
         async with client() as (http, _, storage):

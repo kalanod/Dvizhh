@@ -105,7 +105,7 @@ class RequestLoggingMiddleware:
                         )
                         failure._dvizh_request_logged = True
                     elif status >= 400 or (
-                            not is_health and keep_request_log(span, duration_ms, failed=False)
+                        not is_health and keep_request_log(span, duration_ms, failed=False)
                     ):
                         level = logging.ERROR if response_status >= 500 else logging.INFO
                         _logger.log(level, "HTTP request completed", extra=fields)

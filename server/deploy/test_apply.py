@@ -119,7 +119,8 @@ class DeploymentTest(unittest.TestCase):
         path.write_text(json.dumps(config))
         self.deploy("server-v1.2.3", reject=True)
         services["database-init"]["environment"].update(POSTGRES_HOST="db", VECTOR_HOST="db",
-                                                        PG_ADMIN_PASSWORD="fixture", POSTGRES_PASSWORD="fixture",
+                                                        PG_ADMIN_PASSWORD="fixture",
+                                                        POSTGRES_PASSWORD="fixture",
                                                         VECTOR_PASSWORD="fixture",
                                                         RECSYS_READER_PASSWORD="fixture",
                                                         MLFLOW_DATABASE_PASSWORD="fixture",

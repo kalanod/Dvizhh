@@ -120,10 +120,10 @@ class EventQueryService:
         )
 
     def public_statement(
-            self, *, text_query: str | None = None, tag_id: UUID | None = None,
-            date_from: date | None = None, date_to: date | None = None,
-            free_only: bool = False, available_only: bool = False, viewer_id: UUID | None = None,
-            include_completed: bool = False, occurrence_id: UUID | None = None,
+        self, *, text_query: str | None = None, tag_id: UUID | None = None,
+        date_from: date | None = None, date_to: date | None = None,
+        free_only: bool = False, available_only: bool = False, viewer_id: UUID | None = None,
+        include_completed: bool = False, occurrence_id: UUID | None = None,
     ) -> Select:
         """Shared access/eligibility predicate for map and legacy feed; no limits or ranking."""
         audience: ColumnElement[bool] = Event.participation_type.in_(PUBLIC_PARTICIPATION_TYPES)
@@ -200,21 +200,21 @@ class EventQueryService:
         return statement
 
     async def list_public(
-            self,
-            *,
-            text_query: str | None = None,
-            tag_id: UUID | None = None,
-            date_from: date | None = None,
-            date_to: date | None = None,
-            free_only: bool = False,
-            available_only: bool = False,
-            friends_of: UUID | None = None,
-            sort: EventSort = "novelty",
-            latitude: float | None = None,
-            longitude: float | None = None,
-            offset: int = 0,
-            limit: int = 20,
-            viewer_id: UUID | None = None,
+        self,
+        *,
+        text_query: str | None = None,
+        tag_id: UUID | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        free_only: bool = False,
+        available_only: bool = False,
+        friends_of: UUID | None = None,
+        sort: EventSort = "novelty",
+        latitude: float | None = None,
+        longitude: float | None = None,
+        offset: int = 0,
+        limit: int = 20,
+        viewer_id: UUID | None = None,
     ) -> list[EventRow]:
         statement = self.public_statement(
             text_query=text_query, tag_id=tag_id, date_from=date_from, date_to=date_to,
@@ -254,13 +254,13 @@ class EventQueryService:
         return await self._fetch(statement)
 
     async def list_personal(
-            self,
-            user_id: UUID,
-            *,
-            kind: Literal["organized", "participating", "requested", "favorites", "dismissed"],
-            offset: int = 0,
-            limit: int = 20,
-            sort: PersonalEventSort | None = None,
+        self,
+        user_id: UUID,
+        *,
+        kind: Literal["organized", "participating", "requested", "favorites", "dismissed"],
+        offset: int = 0,
+        limit: int = 20,
+        sort: PersonalEventSort | None = None,
     ) -> list[EventRow]:
         statement = self._select_rows().where(
             event_audience(user_id)
@@ -295,7 +295,7 @@ class EventQueryService:
         )
 
     async def personal_states(
-            self, user_id: UUID, rows: Sequence[EventRow]
+        self, user_id: UUID, rows: Sequence[EventRow]
     ) -> dict[UUID, EventPersonalStateDTO]:
         if not rows:
             return {}
@@ -364,7 +364,7 @@ class EventQueryService:
         )
 
     async def list_drafts(
-            self, user_id: UUID, *, offset: int, limit: int, sort: PersonalEventSort | None = None,
+        self, user_id: UUID, *, offset: int, limit: int, sort: PersonalEventSort | None = None,
     ) -> list[EventRow]:
         ordering = (
             EventOccurrence.starts_at.desc() if sort == "start_desc" else Event.updated_at.desc()
@@ -406,7 +406,7 @@ class EventQueryService:
         )).all()
 
     async def list_participants(
-            self, occurrence_id: UUID,
+        self, occurrence_id: UUID,
     ) -> list[tuple[Profile, ParticipationStatus | Literal["INVITED"]]]:
         members = select(EventParticipation.user_id).where(
             EventParticipation.occurrence_id == occurrence_id,
@@ -438,7 +438,7 @@ class EventQueryService:
         ]
 
     async def get_participation(
-            self, occurrence_id: UUID, user_id: UUID
+        self, occurrence_id: UUID, user_id: UUID
     ) -> EventParticipation | None:
         return await self.session.scalar(
             select(EventParticipation).where(
@@ -479,10 +479,10 @@ class EventQueryService:
         return {profile.id: profile for profile in result}
 
     async def validate_tags(
-            self,
-            tag_ids: Sequence[UUID],
-            *,
-            event_id: UUID | None = None,
+        self,
+        tag_ids: Sequence[UUID],
+        *,
+        event_id: UUID | None = None,
     ) -> list[UUID]:
         if len(tag_ids) > 5 or len(set(tag_ids)) != len(tag_ids):
             raise InvalidTagSelectionError("Choose at most five unique tags")

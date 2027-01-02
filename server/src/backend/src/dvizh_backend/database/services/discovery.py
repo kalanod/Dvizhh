@@ -56,11 +56,11 @@ def viewport_predicate(position, viewport: MapViewport):
 
 class DiscoveryRepository:
     def __init__(
-            self,
-            session: AsyncSession,
-            filters: DiscoveryFilters,
-            as_of: datetime,
-            viewport: MapViewport | None,
+        self,
+        session: AsyncSession,
+        filters: DiscoveryFilters,
+        as_of: datetime,
+        viewport: MapViewport | None,
     ):
         self.session = session
         self.viewport = viewport
@@ -215,8 +215,8 @@ class DiscoveryRepository:
         return (await self.session.execute(statement)).mappings().first()
 
     async def feed(
-            self, sort: str, center, limit: int, after=None, cell=None, *, ranking=None,
-            include_total: bool = True, include_map_rank: bool = False,
+        self, sort: str, center, limit: int, after=None, cell=None, *, ranking=None,
+        include_total: bool = True, include_map_rank: bool = False,
     ):
         c = self.candidates.c
         context = SortContext(

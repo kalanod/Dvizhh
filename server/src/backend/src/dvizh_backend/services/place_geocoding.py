@@ -14,7 +14,7 @@ class ProfileCityGeocoder:
         return cls(settings.yandex_geocoder_api_key or settings.yandex_maps_api_key, referer)
 
     def __init__(
-            self, api_key: str, referer: str = "", client: YandexMapsClient | None = None,
+        self, api_key: str, referer: str = "", client: YandexMapsClient | None = None,
     ) -> None:
         self.api_key = api_key
         self.referer = referer

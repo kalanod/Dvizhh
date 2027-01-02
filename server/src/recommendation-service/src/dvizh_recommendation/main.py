@@ -23,10 +23,10 @@ logger = logging.getLogger(__name__)
 
 
 async def _monitor_dependencies(
-        settings: Settings,
-        databases: Databases,
-        redis: Redis,
-        health_service: health.aio.HealthServicer,
+    settings: Settings,
+    databases: Databases,
+    redis: Redis,
+    health_service: health.aio.HealthServicer,
 ) -> None:
     unavailable: set[str] = set()
     while True:
@@ -63,7 +63,7 @@ async def _monitor_dependencies(
 
 @asynccontextmanager
 async def running_server(
-        settings: Settings,
+    settings: Settings,
 ) -> AsyncIterator[tuple[grpc.aio.Server, int]]:
     async with (
         connect_databases(settings) as databases,
@@ -88,10 +88,10 @@ async def running_server(
 
 @asynccontextmanager
 async def _grpc_server(
-        settings: Settings,
-        pagination: Pagination,
-        redis: Redis,
-        databases: Databases,
+    settings: Settings,
+    pagination: Pagination,
+    redis: Redis,
+    databases: Databases,
 ) -> AsyncIterator[tuple[grpc.aio.Server, int]]:
     server = grpc.aio.server()
     recommendation_service_pb2_grpc.add_RecommendationServiceServicer_to_server(

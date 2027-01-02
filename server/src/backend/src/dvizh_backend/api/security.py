@@ -49,12 +49,12 @@ def check_cookie_write(request: Request, header: str = "x-dvizh-account") -> Non
     try:
         parsed = urlsplit(origin)
         if (
-                parsed.netloc.lower() == request.headers.get("host", "").lower()
-                and parsed.scheme in ("http", "https")
-                and parsed.username is None
-                and parsed.path in ("", "/")
-                and not parsed.query
-                and not parsed.fragment
+            parsed.netloc.lower() == request.headers.get("host", "").lower()
+            and parsed.scheme in ("http", "https")
+            and parsed.username is None
+            and parsed.path in ("", "/")
+            and not parsed.query
+            and not parsed.fragment
         ):
             return
     except ValueError:
@@ -63,7 +63,7 @@ def check_cookie_write(request: Request, header: str = "x-dvizh-account") -> Non
 
 
 def check_viewer_filters(
-        viewer: UUID | None, viewer_id: UUID | None, friends_of: UUID | None,
+    viewer: UUID | None, viewer_id: UUID | None, friends_of: UUID | None,
 ) -> None:
     if viewer is None and (viewer_id is not None or friends_of is not None):
         raise authentication_required()
@@ -74,10 +74,10 @@ def check_viewer_filters(
 
 
 async def require_admin(
-        request: Request,
-        settings: Annotated[Settings, Depends(get_settings)],
-        _bearer: BearerCredentials,
-        _cookie: CookieCredentials,
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+    _bearer: BearerCredentials,
+    _cookie: CookieCredentials,
 ) -> AdminAccount:
     token = request_access_token(request)
     if not token:

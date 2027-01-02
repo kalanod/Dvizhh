@@ -67,7 +67,7 @@ def test_cache_retains_valid_policy_until_withdrawn() -> None:
 
     async def check() -> None:
         async with httpx.AsyncClient(
-                base_url="http://updates", transport=httpx.MockTransport(respond)
+            base_url="http://updates", transport=httpx.MockTransport(respond)
         ) as client:
             for expected in [42, 42, 42, 42, 42, 42, 42, 0]:
                 await policy.refresh(client)

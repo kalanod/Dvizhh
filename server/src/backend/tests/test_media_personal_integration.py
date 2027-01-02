@@ -32,7 +32,8 @@ def test_cover_personal_lists_invitations_and_notifications_work_together() -> N
                    ).status_code == 200
             assert (
                        await http.put(
-                           f"/api/users/{participant}/favorites/{event_id}", headers=acting_as(participant)
+                           f"/api/users/{participant}/favorites/{event_id}",
+                           headers=acting_as(participant)
                        )
                    ).json()["cover_media_id"] == asset["id"]
             assert (
@@ -98,10 +99,12 @@ def test_cover_personal_lists_invitations_and_notifications_work_together() -> N
                        )
                    ).status_code == 200
             assert (
-                       await http.get(f"/api/users/{participant}/calendar", headers=acting_as(participant))
+                       await http.get(f"/api/users/{participant}/calendar",
+                                      headers=acting_as(participant))
                    ).json() == []
             assert (
-                       await http.get(f"/api/users/{invitee}/invitations", headers=acting_as(invitee))
+                       await http.get(f"/api/users/{invitee}/invitations",
+                                      headers=acting_as(invitee))
                    ).json() == []
             for recipient in (participant, invitee):
                 notices = (

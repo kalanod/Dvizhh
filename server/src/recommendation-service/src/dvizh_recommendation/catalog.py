@@ -25,10 +25,10 @@ AVAILABLE_ITEMS_QUERY = """
 
 
 async def filter_available_items(
-        pool: asyncpg.Pool,
-        item_ids: Sequence[str],
-        *,
-        timeout_seconds: float = 5,
+    pool: asyncpg.Pool,
+    item_ids: Sequence[str],
+    *,
+    timeout_seconds: float = 5,
 ) -> tuple[str, ...]:
     if not item_ids:
         return ()

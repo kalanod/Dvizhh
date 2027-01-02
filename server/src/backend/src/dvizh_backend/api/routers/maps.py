@@ -18,10 +18,10 @@ router = APIRouter(prefix="/api/maps", tags=["maps"])
 @router.post("/timezone", summary="Определить часовой пояс мероприятия.",
              openapi_extra={"security": [{}]})
 async def event_timezone(
-        body: EventTimezoneRequest,
-        response: Response,
-        viewer_id: Annotated[UUID | None, Depends(get_discovery_viewer)],
-        service: Annotated[EventTimezoneService, Depends(get_timezone_service)],
+    body: EventTimezoneRequest,
+    response: Response,
+    viewer_id: Annotated[UUID | None, Depends(get_discovery_viewer)],
+    service: Annotated[EventTimezoneService, Depends(get_timezone_service)],
 ) -> EventTimezoneResponse:
     check_viewer_filters(viewer_id, body.user_id, None)
     response.headers["Cache-Control"] = "no-store"
@@ -43,13 +43,13 @@ async def maps_config(service: MapsServiceDep, response: Response) -> dict[str, 
 @router.get("/suggest", summary="Подсказки адресов и заведений Яндекса.",
             response_model=list[PlaceSuggestion])
 async def suggest(
-        request: Request,
-        response: Response,
-        service: MapsServiceDep,
-        text: Annotated[str, Query(min_length=3, max_length=500)],
-        city: Annotated[str, Query(max_length=120)] = "",
-        latitude: Annotated[float | None, Query(ge=-90, le=90)] = None,
-        longitude: Annotated[float | None, Query(ge=-180, le=180)] = None,
+    request: Request,
+    response: Response,
+    service: MapsServiceDep,
+    text: Annotated[str, Query(min_length=3, max_length=500)],
+    city: Annotated[str, Query(max_length=120)] = "",
+    latitude: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    longitude: Annotated[float | None, Query(ge=-180, le=180)] = None,
 ) -> list[dict[str, str | None]]:
     response.headers["Cache-Control"] = "no-store"
     return await service.suggest(
@@ -61,11 +61,11 @@ async def suggest(
 @router.get("/geocode", summary="Определить место по адресу, подсказке или координатам.",
             response_model=GeocodedPlace, response_model_exclude_unset=True)
 async def geocode(
-        request: Request,
-        response: Response,
-        service: MapsServiceDep,
-        query: Annotated[str, Query(max_length=500)] = "",
-        uri: Annotated[str, Query(max_length=4000)] = "",
+    request: Request,
+    response: Response,
+    service: MapsServiceDep,
+    query: Annotated[str, Query(max_length=500)] = "",
+    uri: Annotated[str, Query(max_length=4000)] = "",
 ) -> dict[str, str | None]:
     response.headers["Cache-Control"] = "no-store"
     return await service.geocode(

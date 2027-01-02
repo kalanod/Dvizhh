@@ -46,7 +46,7 @@ async def client() -> AsyncIterator[tuple[httpx.AsyncClient, DatabaseService]]:
     app.dependency_overrides[get_optional_account] = fake_account
     try:
         async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as http:
             yield http, database
     finally:
@@ -73,7 +73,7 @@ async def user(http: httpx.AsyncClient) -> str:
 
 
 async def event(
-        http: httpx.AsyncClient, owner: str, *, draft: bool = False, **fields: object,
+    http: httpx.AsyncClient, owner: str, *, draft: bool = False, **fields: object,
 ) -> dict:
     response = await http.post(
         "/api/events/drafts" if draft else "/api/events",
@@ -256,7 +256,8 @@ def test_profile_patch_and_friend_request_inboxes() -> None:
             name = (await http.get(f"/api/users/{second}")).json()["username"]
             assert (
                        await http.patch(
-                           f"/api/users/{first}", json={"username": name}, headers=acting_as(first, name),
+                           f"/api/users/{first}", json={"username": name},
+                           headers=acting_as(first, name),
                        )
                    ).status_code == 409
             assert (await http.put(
@@ -435,7 +436,8 @@ def test_my_events_and_participation_states() -> None:
                    ).status_code == 422
             assert (
                        await http.get(
-                           f"/api/users/{participant}/favorites?limit=101", headers=participant_auth,
+                           f"/api/users/{participant}/favorites?limit=101",
+                           headers=participant_auth,
                        )
                    ).status_code == 422
 
@@ -518,7 +520,8 @@ def test_invitation_permission_capacity_and_idempotent_acceptance() -> None:
                            await session.scalar(
                                select(func.count())
                                .select_from(ParticipationStatusHistory)
-                               .where(ParticipationStatusHistory.participation_id == participations[0].id)
+                               .where(ParticipationStatusHistory.participation_id == participations[
+                                   0].id)
                            )
                        ) == 1
 
@@ -584,7 +587,7 @@ def test_link_and_personal_invitation_share_enrollment_and_discovery() -> None:
             ]
 
             async def check_discovery(
-                    viewer: str | None, *, visible: bool, use_flutter: bool = False,
+                viewer: str | None, *, visible: bool, use_flutter: bool = False,
             ) -> None:
                 headers = acting_as(viewer) if viewer is not None else {}
                 if use_flutter:

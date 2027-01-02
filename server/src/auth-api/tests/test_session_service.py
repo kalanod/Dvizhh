@@ -31,7 +31,7 @@ def claims(settings: Settings) -> dict:
 
 
 def test_issue_and_verify_use_configured_identity_signature_and_lifetime(
-        settings: Settings,
+    settings: Settings,
 ) -> None:
     account_id = uuid4()
     service = SessionService(settings)

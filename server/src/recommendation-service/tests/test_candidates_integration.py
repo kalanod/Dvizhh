@@ -139,7 +139,8 @@ def test_latest_recommendations_filter_and_paginate(integration_databases):
             item_ids = [uuid4() for _ in range(101)]
             await connection.executemany(
                 """
-                INSERT INTO events (id, slug, title, description, origin, status, participation_type,
+                INSERT INTO events (id, slug, title, description, origin, status,
+                                    participation_type,
                                     format, online_url, organizer_user_id, published_at)
                 VALUES ($1, $2, 'Test event', 'Test description', 'USER', 'PUBLISHED',
                         'OPEN', 'ONLINE', 'https://example.invalid/test', $3, $4)

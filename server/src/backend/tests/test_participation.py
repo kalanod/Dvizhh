@@ -34,10 +34,10 @@ PARTICIPATION_ID = UUID("00000000-0000-0000-0000-00000000000c")
 
 
 def make_event(
-        *,
-        participation_type: EventParticipationType = EventParticipationType.OPEN,
-        status: EventStatus = EventStatus.PUBLISHED,
-        capacity: int | None = None,
+    *,
+    participation_type: EventParticipationType = EventParticipationType.OPEN,
+    status: EventStatus = EventStatus.PUBLISHED,
+    capacity: int | None = None,
 ) -> Event:
     return Event(
         id=EVENT_ID,
@@ -50,9 +50,9 @@ def make_event(
 
 
 def make_occurrence(
-        *,
-        status: OccurrenceStatus = OccurrenceStatus.SCHEDULED,
-        capacity_override: int | None = None,
+    *,
+    status: OccurrenceStatus = OccurrenceStatus.SCHEDULED,
+    capacity_override: int | None = None,
 ) -> EventOccurrence:
     return EventOccurrence(
         id=OCCURRENCE_ID, event_id=EVENT_ID, status=status, capacity_override=capacity_override
@@ -66,12 +66,12 @@ def make_participation(status: ParticipationStatus) -> EventParticipation:
 
 
 def make_service(
-        event: Event,
-        occurrence: EventOccurrence | None = None,
-        *,
-        participation: EventParticipation | None = None,
-        participation_by_id: EventParticipation | None = None,
-        scalars: list[object] | None = None,
+    event: Event,
+    occurrence: EventOccurrence | None = None,
+    *,
+    participation: EventParticipation | None = None,
+    participation_by_id: EventParticipation | None = None,
+    scalars: list[object] | None = None,
 ) -> ParticipationService:
     """Service over a mocked session.
 
@@ -190,7 +190,7 @@ def test_friends_event_allows_confirmed_friends_without_a_request(can_view: bool
     ],
 )
 def test_join_requires_published_event_and_scheduled_occurrence(
-        event_status: EventStatus, occurrence_status: OccurrenceStatus
+    event_status: EventStatus, occurrence_status: OccurrenceStatus
 ) -> None:
     async def scenario() -> None:
         service = make_service(
@@ -355,7 +355,7 @@ def test_deciding_missing_request_is_reported() -> None:
     [ParticipationStatus.GOING, ParticipationStatus.REJECTED, ParticipationStatus.CANCELLED],
 )
 def test_request_changed_while_waiting_for_lock_cannot_be_decided(
-        status: ParticipationStatus,
+    status: ParticipationStatus,
 ) -> None:
     async def scenario() -> None:
         initial = make_participation(ParticipationStatus.REQUESTED)

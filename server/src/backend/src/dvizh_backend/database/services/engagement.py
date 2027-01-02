@@ -100,18 +100,18 @@ class EngagementService:
         )
 
     async def record_interaction(
-            self,
-            *,
-            user_id: UUID,
-            event_id: UUID,
-            interaction_type: InteractionType,
-            occurrence_id: UUID | None = None,
-            request_id: UUID | None = None,
-            session_id: UUID | None = None,
-            feed_kind: str | None = None,
-            position: int | None = None,
-            dwell_ms: int | None = None,
-            context: dict[str, Any] | None = None,
+        self,
+        *,
+        user_id: UUID,
+        event_id: UUID,
+        interaction_type: InteractionType,
+        occurrence_id: UUID | None = None,
+        request_id: UUID | None = None,
+        session_id: UUID | None = None,
+        feed_kind: str | None = None,
+        position: int | None = None,
+        dwell_ms: int | None = None,
+        context: dict[str, Any] | None = None,
     ) -> EventInteraction:
         interaction = EventInteraction(
             user_id=user_id,
@@ -141,12 +141,12 @@ class InvitationService:
         return invitation
 
     async def invite(
-            self,
-            *,
-            occurrence_id: UUID,
-            inviter_user_id: UUID,
-            invitee_user_id: UUID,
-            message: str | None = None,
+        self,
+        *,
+        occurrence_id: UUID,
+        inviter_user_id: UUID,
+        invitee_user_id: UUID,
+        message: str | None = None,
     ) -> EventInvitation:
         if inviter_user_id == invitee_user_id:
             raise InvalidStateTransitionError("Cannot invite yourself")
@@ -168,8 +168,8 @@ class InvitationService:
         if not await can_manage_event(self.session, event, inviter_user_id):
             raise PermissionDeniedError("User cannot invite participants to this event")
         if (
-                event.participation_type == EventParticipationType.FRIENDS
-                and not await can_view_event_details(self.session, event, invitee_user_id)
+            event.participation_type == EventParticipationType.FRIENDS
+            and not await can_view_event_details(self.session, event, invitee_user_id)
         ):
             raise PermissionDeniedError("Invitee cannot access this friends-only event")
 
@@ -238,7 +238,7 @@ class InvitationService:
         return invitation
 
     async def list_incoming(
-            self, user_id: UUID, *, offset: int = 0, limit: int = 20
+        self, user_id: UUID, *, offset: int = 0, limit: int = 20
     ) -> list[EventInvitation]:
         result = await self.session.scalars(
             select(EventInvitation)

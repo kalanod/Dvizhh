@@ -38,8 +38,8 @@ def main() -> None:
         for generated in (output / PACKAGE).glob("*.py"):
             expected = ROOT / "src" / PACKAGE / generated.name
             if (
-                    not expected.exists()
-                    or expected.read_text(encoding="utf-8") != generated.read_text(encoding="utf-8")
+                not expected.exists()
+                or expected.read_text(encoding="utf-8") != generated.read_text(encoding="utf-8")
             ):
                 raise SystemExit("Generated code is outdated; run uv run python generate_proto.py")
 

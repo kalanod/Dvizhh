@@ -360,10 +360,10 @@ def test_user_create_body_follows_profile_rules() -> None:
 
     # В JSON идентификатор приходит строкой.
     assert (
-            UserCreate.model_validate(
-                {"id": str(USER_ID), "username": "first", "display_name": "First"}
-            ).id
-            == USER_ID
+        UserCreate.model_validate(
+            {"id": str(USER_ID), "username": "first", "display_name": "First"}
+        ).id
+        == USER_ID
     )
 
     for invalid in (

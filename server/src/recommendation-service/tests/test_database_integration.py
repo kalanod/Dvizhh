@@ -16,7 +16,7 @@ pytestmark = pytest.mark.integration
 
 
 def test_source_reader_and_vector_writer_work_with_real_schemas(
-        integration_databases: IntegrationDatabases,
+    integration_databases: IntegrationDatabases,
 ) -> None:
     async def run() -> None:
         settings = Settings(
@@ -91,7 +91,8 @@ def test_source_reader_and_vector_writer_work_with_real_schemas(
                     try:
                         await connection.execute(
                             """
-                            INSERT INTO event_embeddings (event_id, embedding, model_name, content_hash,
+                            INSERT INTO event_embeddings (event_id, embedding, model_name,
+                                                          content_hash,
                                                           is_candidate, source_updated_at)
                             VALUES ($1, $2::vector, $3, $4, true, now())
                             """,

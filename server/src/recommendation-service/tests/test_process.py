@@ -25,8 +25,8 @@ pytestmark = pytest.mark.integration
 
 
 def test_server_process_serves_paginated_recommendations_and_stops_cleanly(
-        integration_databases: IntegrationDatabases,
-        integration_redis_url: str,
+    integration_databases: IntegrationDatabases,
+    integration_redis_url: str,
 ) -> None:
     profile_id = uuid4()
     item_ids = [uuid4() for _ in range(105)]
@@ -46,7 +46,8 @@ def test_server_process_serves_paginated_recommendations_and_stops_cleanly(
                 now = datetime.now(UTC)
                 await connection.executemany(
                     """
-                    INSERT INTO events (id, slug, title, description, origin, status, participation_type,
+                    INSERT INTO events (id, slug, title, description, origin, status,
+                                        participation_type,
                                         format, online_url, organizer_user_id, published_at)
                     VALUES ($1, $2, 'Process test', 'Process test', 'USER', 'PUBLISHED',
                             'OPEN', 'ONLINE', 'https://example.invalid/process-test', $3, $4)
@@ -195,10 +196,10 @@ def test_server_process_serves_paginated_recommendations_and_stops_cleanly(
         output, _ = process.communicate(timeout=10)
         assert process.returncode == 0, output
         assert (
-                subprocess.run(
-                    healthcheck_command, cwd=service_dir, env=environment, timeout=5
-                ).returncode
-                == 1
+            subprocess.run(
+                healthcheck_command, cwd=service_dir, env=environment, timeout=5
+            ).returncode
+            == 1
         )
     finally:
         if process is not None and process.poll() is None:

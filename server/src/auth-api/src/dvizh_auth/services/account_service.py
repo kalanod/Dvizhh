@@ -45,7 +45,7 @@ class AccountService:
         return not await self.accounts.username_exists(username)
 
     async def authenticate(
-            self, login: str, password: str, *, lock_account: bool = False,
+        self, login: str, password: str, *, lock_account: bool = False,
     ) -> Account | None:
         account = await self.accounts.find(login.strip().lower())
         stored_hash = account.password_hash if account is not None else dummy_password_hash

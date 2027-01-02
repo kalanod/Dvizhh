@@ -43,12 +43,12 @@ def test_usernames_are_required_and_email_is_optional() -> None:
         assert data.email is None
     assert RegisterRequest(username="member", password="password123").email is None
     assert (
-            RegisterRequest(
-                username="member",
-                email=" MEMBER@EXAMPLE.ORG ",
-                password="password123",
-            ).email
-            == "member@example.org"
+        RegisterRequest(
+            username="member",
+            email=" MEMBER@EXAMPLE.ORG ",
+            password="password123",
+        ).email
+        == "member@example.org"
     )
     for username in (None, "", "ab", "a" * 51, "user-name", "a@b.com", "two words"):
         with pytest.raises(ValidationError):

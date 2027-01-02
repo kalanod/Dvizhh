@@ -41,7 +41,7 @@ def _log_id(value: str) -> str | None:
 
 
 def _require_fields(
-        request: pb.GetRecommendationsRequest | pb.RefreshSessionRequest, *fields: str
+    request: pb.GetRecommendationsRequest | pb.RefreshSessionRequest, *fields: str
 ) -> None:
     for field in fields:
         if not request.HasField(field) or not getattr(request, field).strip():
@@ -78,7 +78,7 @@ def _rpc_error(exc: Exception) -> tuple[grpc.StatusCode, str]:
 
 @asynccontextmanager
 async def _rpc_request(
-        context: grpc.aio.ServicerContext, operation: str, request_id: str, session_id: str
+    context: grpc.aio.ServicerContext, operation: str, request_id: str, session_id: str
 ) -> AsyncIterator[None]:
     started = monotonic()
     status = grpc.StatusCode.OK
@@ -139,10 +139,10 @@ class RecommendationService(recommendation_service_pb2_grpc.RecommendationServic
         self.pagination = pagination
 
     async def GetRecommendations(
-            self, request: pb.GetRecommendationsRequest, context: grpc.aio.ServicerContext
+        self, request: pb.GetRecommendationsRequest, context: grpc.aio.ServicerContext
     ) -> pb.GetRecommendationsResponse:
         async with _rpc_request(
-                context, "GetRecommendations", request.request_id, request.session_id
+            context, "GetRecommendations", request.request_id, request.session_id
         ):
             _require_fields(request, "user_id", "session_id", "request_id")
             try:
@@ -165,7 +165,7 @@ class RecommendationService(recommendation_service_pb2_grpc.RecommendationServic
             )
 
     async def RefreshSession(
-            self, request: pb.RefreshSessionRequest, context: grpc.aio.ServicerContext
+        self, request: pb.RefreshSessionRequest, context: grpc.aio.ServicerContext
     ) -> Empty:
         request_id = next(
             (value for key, value in context.invocation_metadata() if key == "x-request-id"), ""

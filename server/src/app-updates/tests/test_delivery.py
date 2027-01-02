@@ -41,7 +41,8 @@ class DeliveryTest(unittest.TestCase):
         self.token = secrets.token_hex(32)
         self.env = {
                        key: value for key, value in os.environ.items()
-                       if not key.startswith(("S3_", "UPDATES_", "SEAWEEDFS_", "MLFLOW_", "PG_ADMIN_"))
+                       if
+                       not key.startswith(("S3_", "UPDATES_", "SEAWEEDFS_", "MLFLOW_", "PG_ADMIN_"))
                    } | {
                        "APP_PUBLISH_TOKEN": self.token,
                        "COMPOSE_PROFILES": "local-db,local-s3",

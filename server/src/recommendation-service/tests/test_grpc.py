@@ -86,7 +86,7 @@ def test_grpc_preserves_query_page_and_renewal_contract() -> None:
 
 
 def test_concurrent_grpc_requests_keep_ids_and_log_safe_failures(
-        caplog: pytest.LogCaptureFixture,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     async def run():
         get_entered = asyncio.Event()

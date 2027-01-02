@@ -90,7 +90,7 @@ class MediaAssetService(BaseCRUDService[MediaAsset]):
         )
 
     async def gallery_photos(
-            self, event_id: UUID, *, limit: int, offset: int
+        self, event_id: UUID, *, limit: int, offset: int
     ) -> tuple[list[MediaAsset], int]:
         photos = (
             select(MediaAsset)

@@ -191,13 +191,13 @@ class Catalog:
         return tag.id
 
     async def event(
-            self,
-            organizer: UUID,
-            tags: tuple[UUID, ...],
-            *,
-            title: str = "Test event",
-            published_ago: timedelta = timedelta(hours=1),
-            point: tuple[float, float] | None = None,
+        self,
+        organizer: UUID,
+        tags: tuple[UUID, ...],
+        *,
+        title: str = "Test event",
+        published_ago: timedelta = timedelta(hours=1),
+        point: tuple[float, float] | None = None,
     ) -> tuple[UUID, UUID]:
         location_id = None
         if point is not None:

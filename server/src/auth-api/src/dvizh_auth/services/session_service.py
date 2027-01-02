@@ -75,15 +75,15 @@ class SessionService:
             raise InvalidSessionError("Invalid session") from None
 
     async def current_account(
-            self, token: str, accounts: AccountRepository, sessions: SessionRepository | None = None,
+        self, token: str, accounts: AccountRepository, sessions: SessionRepository | None = None,
     ) -> Account:
         claims = self.access_claims(token)
         if claims.session_id is not None:
             auth_session = await sessions.get(claims.session_id) if sessions is not None else None
             if (
-                    auth_session is None
-                    or auth_session.account_id != claims.account_id
-                    or self._expired(auth_session, datetime.now(UTC))
+                auth_session is None
+                or auth_session.account_id != claims.account_id
+                or self._expired(auth_session, datetime.now(UTC))
             ):
                 raise InvalidSessionError("Invalid session")
         # Legacy access-only cookies continue working until their JWT expires.
@@ -93,7 +93,7 @@ class SessionService:
         return account
 
     async def start(
-            self, account_id: UUID, client: SessionClient, sessions: SessionRepository,
+        self, account_id: UUID, client: SessionClient, sessions: SessionRepository,
     ) -> Tokens:
         now = datetime.now(UTC)
         await sessions.remove_expired(account_id, now)
@@ -111,7 +111,7 @@ class SessionService:
         return tokens
 
     async def refresh(
-            self, token: str, client: SessionClient, sessions: SessionRepository,
+        self, token: str, client: SessionClient, sessions: SessionRepository,
     ) -> Tokens | None:
         auth_session = await self._lock_for_refresh(token, client, sessions)
         if auth_session is None:
@@ -135,14 +135,14 @@ class SessionService:
         return tokens
 
     async def revoke_refresh(
-            self, token: str, client: SessionClient, sessions: SessionRepository,
+        self, token: str, client: SessionClient, sessions: SessionRepository,
     ) -> None:
         auth_session = await self._lock_for_refresh(token, client, sessions)
         if auth_session is not None:
             digest = self._digest(token)
             if (
-                    compare_digest(auth_session.refresh_digest, digest)
-                    or await sessions.was_consumed(auth_session.id, digest)
+                compare_digest(auth_session.refresh_digest, digest)
+                or await sessions.was_consumed(auth_session.id, digest)
             ):
                 await sessions.remove(auth_session)
 
@@ -155,15 +155,15 @@ class SessionService:
             return
         auth_session = await sessions.lock(claims.session_id)
         if (
-                auth_session is not None
-                and auth_session.client == "web"
-                and auth_session.account_id == claims.account_id
+            auth_session is not None
+            and auth_session.client == "web"
+            and auth_session.account_id == claims.account_id
         ):
             await sessions.remove(auth_session)
 
     @staticmethod
     async def _lock_for_refresh(
-            token: str, client: SessionClient, sessions: SessionRepository,
+        token: str, client: SessionClient, sessions: SessionRepository,
     ) -> AuthSession | None:
         session_id, separator, secret = token.partition(".")
         if not separator or len(secret) != 43 or not token.isascii():

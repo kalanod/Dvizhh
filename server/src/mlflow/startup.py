@@ -33,7 +33,7 @@ def main() -> None:
 
         if authentication_enabled:
             with NamedTemporaryFile(
-                    mode="w", prefix="mlflow-auth-", suffix=".ini", encoding="utf-8", delete=False
+                mode="w", prefix="mlflow-auth-", suffix=".ini", encoding="utf-8", delete=False
             ) as config:
                 config.write(
                     "[mlflow]\n"

@@ -72,7 +72,8 @@ class ProxyTests(unittest.TestCase):
         docker("network", "create", cls.network)
         cls.addClassCleanup(cls.cleanup)
         for alias, port in (
-                ("backend", 8000), ("auth-api", 8003), ("app-updates", 8004), ("app-publisher", 8005),
+                ("backend", 8000), ("auth-api", 8003), ("app-updates", 8004),
+                ("app-publisher", 8005),
         ):
             cls.start_upstream(alias, port)
         name = cls.start(
@@ -106,7 +107,7 @@ class ProxyTests(unittest.TestCase):
 
     @classmethod
     def start(
-            cls, alias: str, image: str, options: list[str], command: list[str], *, suffix: str = "",
+        cls, alias: str, image: str, options: list[str], command: list[str], *, suffix: str = "",
     ) -> str:
         name = cls.network + "-" + alias + suffix
         docker(
@@ -124,7 +125,7 @@ class ProxyTests(unittest.TestCase):
 
     @classmethod
     def request(
-            cls, method: str, path: str, body=None, headers=None, *, chunked=False, timeout=10,
+        cls, method: str, path: str, body=None, headers=None, *, chunked=False, timeout=10,
     ):
         connection = http.client.HTTPConnection("127.0.0.1", cls.port, timeout=timeout)
         try:

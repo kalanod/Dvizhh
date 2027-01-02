@@ -14,7 +14,7 @@ from .maps_errors import MapsUnavailableError
 
 class YandexMapsClient:
     def fetch_json(
-            self, url: str, params: dict[str, str], referer: str, *, operation: str
+        self, url: str, params: dict[str, str], referer: str, *, operation: str
     ) -> Any:
         request = UrlRequest(f"{url}?{urlencode(params)}", headers={"Referer": referer})
         upstream = urlsplit(url).netloc

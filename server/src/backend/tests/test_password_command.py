@@ -86,7 +86,7 @@ def test_password_http_command_and_sanitized_validation() -> None:
         app.dependency_overrides[get_user_service] = lambda: service
         try:
             async with httpx.AsyncClient(
-                    transport=httpx.ASGITransport(app=app), base_url="https://test"
+                transport=httpx.ASGITransport(app=app), base_url="https://test"
             ) as client:
                 response = await client.post("/api/personal/password", json={
                     "current_password": "old password", "new_password": "new password",

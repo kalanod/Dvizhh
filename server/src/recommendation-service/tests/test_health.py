@@ -18,10 +18,10 @@ from dvizh_recommendation.service import SERVICE_NAME
 @pytest.mark.parametrize("failure", ["connection", "timeout"])
 @pytest.mark.parametrize("dependency", ["redis", "source", "vector"])
 def test_health_tracks_failure_and_recovery_of_each_required_dependency(
-        monkeypatch: pytest.MonkeyPatch,
-        caplog: pytest.LogCaptureFixture,
-        dependency: str,
-        failure: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    dependency: str,
+    failure: str,
 ) -> None:
     monkeypatch.setattr("dvizh_recommendation.main.HEALTH_CHECK_INTERVAL_SECONDS", 0.01)
     caplog.set_level(logging.INFO, logger="dvizh_recommendation.main")

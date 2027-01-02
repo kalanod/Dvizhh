@@ -90,17 +90,17 @@ def test_role_bridge_preserves_accounts_and_administrator_privileges(source: str
                 assert rows[user_id].password_hash == "unchanged-user-hash"
                 bridge.downgrade()
                 assert (
-                        connection.scalar(
-                            text("SELECT is_admin FROM accounts WHERE id = :id"), {"id": admin_id}
-                        )
-                        is True
+                    connection.scalar(
+                        text("SELECT is_admin FROM accounts WHERE id = :id"), {"id": admin_id}
+                    )
+                    is True
                 )
                 bridge.upgrade()
                 assert (
-                        connection.scalar(
-                            text("SELECT role_id FROM accounts WHERE id = :id"), {"id": admin_id}
-                        )
-                        == ADMIN_ROLE_ID
+                    connection.scalar(
+                        text("SELECT role_id FROM accounts WHERE id = :id"), {"id": admin_id}
+                    )
+                    == ADMIN_ROLE_ID
                 )
 
         try:

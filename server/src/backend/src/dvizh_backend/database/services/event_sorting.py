@@ -253,9 +253,9 @@ class RelevanceSorting(EventSorting):
         )
         freshness = func.exp(-math.log(2) * age_seconds / (self.FRESHNESS_HALF_LIFE_DAYS * 86400))
         score = (
-                self.W_INTEREST * self._interest_score(interest, context)
-                + self.W_POPULAR * func.ln(1 + cast(going, Float))
-                + self.W_FRESHNESS * freshness
+            self.W_INTEREST * self._interest_score(interest, context)
+            + self.W_POPULAR * func.ln(1 + cast(going, Float))
+            + self.W_FRESHNESS * freshness
         )
         return [
             SortKey(cast(score, Float), descending=True),

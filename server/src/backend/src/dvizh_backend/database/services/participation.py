@@ -58,8 +58,8 @@ class ParticipationService:
         return participation
 
     async def manage(
-            self, participation_id: UUID, actor_user_id: UUID, *,
-            action: ManagerAction, reason: str | None = None,
+        self, participation_id: UUID, actor_user_id: UUID, *,
+        action: ManagerAction, reason: str | None = None,
     ) -> EventParticipation:
         participation = await self.session.get(EventParticipation, participation_id)
         if participation is None:
@@ -156,7 +156,7 @@ class ParticipationService:
         return participation
 
     async def _lock_pending_invitation(
-            self, occurrence_id: UUID, user_id: UUID
+        self, occurrence_id: UUID, user_id: UUID
     ) -> EventInvitation | None:
         return await self.session.scalar(
             select(EventInvitation)
@@ -179,12 +179,12 @@ class ParticipationService:
         await self.session.refresh(invitation)
 
     async def _enter(
-            self,
-            occurrence: EventOccurrence,
-            event: Event,
-            participation: EventParticipation | None,
-            user_id: UUID,
-            action: MemberAction,
+        self,
+        occurrence: EventOccurrence,
+        event: Event,
+        participation: EventParticipation | None,
+        user_id: UUID,
+        action: MemberAction,
     ) -> EventParticipation:
         current = participation.status if participation else None
         invited = action == MemberAction.ACCEPT_INVITATION
@@ -205,16 +205,16 @@ class ParticipationService:
         )
 
     async def _require_entry(
-            self, occurrence: EventOccurrence, event: Event, user_id: UUID
+        self, occurrence: EventOccurrence, event: Event, user_id: UUID
     ) -> None:
         self._require_joinable(occurrence, event)
         if not await can_view_event_details(
-                self.session, event, user_id,
+            self.session, event, user_id,
         ):
             raise PermissionDeniedError("User cannot access this event")
 
     async def _lock_occurrence_and_event(
-            self, occurrence_id: UUID
+        self, occurrence_id: UUID
     ) -> tuple[EventOccurrence, Event]:
         # Event edits lock the event before updating its occurrences.
         event = await self.session.scalar(
@@ -258,7 +258,7 @@ class ParticipationService:
             raise CapacityReachedError("No places are available")
 
     async def _get_participation(
-            self, occurrence_id: UUID, user_id: UUID, *, lock: bool
+        self, occurrence_id: UUID, user_id: UUID, *, lock: bool
     ) -> EventParticipation | None:
         statement = select(EventParticipation).where(
             EventParticipation.occurrence_id == occurrence_id,
@@ -269,14 +269,14 @@ class ParticipationService:
         return await self.session.scalar(statement)
 
     async def _set_status(
-            self,
-            participation: EventParticipation | None,
-            *,
-            occurrence_id: UUID,
-            user_id: UUID,
-            target_status: ParticipationStatus,
-            actor_user_id: UUID,
-            reason: str | None = None,
+        self,
+        participation: EventParticipation | None,
+        *,
+        occurrence_id: UUID,
+        user_id: UUID,
+        target_status: ParticipationStatus,
+        actor_user_id: UUID,
+        reason: str | None = None,
     ) -> EventParticipation:
         now = datetime.now(UTC)
         previous_status = participation.status if participation is not None else None

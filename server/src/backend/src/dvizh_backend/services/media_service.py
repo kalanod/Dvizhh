@@ -38,8 +38,8 @@ def normalize_image(data: bytes, *, max_pixels: int, max_bytes: int) -> tuple[by
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(BytesIO(data)) as source:
                 if (
-                        source.format not in {"JPEG", "PNG", "WEBP"}
-                        or getattr(source, "n_frames", 1) != 1
+                    source.format not in {"JPEG", "PNG", "WEBP"}
+                    or getattr(source, "n_frames", 1) != 1
                 ):
                     raise InvalidImageError("Use a static JPEG, PNG or WebP image")
                 if source.width * source.height > max_pixels:
@@ -134,7 +134,7 @@ class MediaService:
         return await self.assets.require_gallery_access(event_id, actor)
 
     async def gallery(
-            self, event_id: UUID, actor: UUID, *, limit: int, offset: int
+        self, event_id: UUID, actor: UUID, *, limit: int, offset: int
     ) -> GalleryPageDTO:
         organizer = await self._gallery_access(event_id, actor)
         photos, total = await self.assets.gallery_photos(event_id, limit=limit, offset=offset)
@@ -152,7 +152,7 @@ class MediaService:
         )
 
     async def add_gallery_photo(
-            self, event_id: UUID, actor: UUID, data: bytes
+        self, event_id: UUID, actor: UUID, data: bytes
     ) -> GalleryPhotoDTO:
         await self._gallery_access(event_id, actor)
         photo = await self.upload(actor, data, None)

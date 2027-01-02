@@ -107,8 +107,8 @@ def member_state(status: Status | None, invited: bool) -> MemberState:
 
 def active(event, occurrence) -> bool:
     return (
-            event.status == EventStatus.PUBLISHED and event.deleted_at is None
-            and occurrence.status == OccurrenceStatus.SCHEDULED
+        event.status == EventStatus.PUBLISHED and event.deleted_at is None
+        and occurrence.status == OccurrenceStatus.SCHEDULED
     )
 
 

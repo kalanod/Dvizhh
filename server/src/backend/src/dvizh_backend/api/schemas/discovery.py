@@ -40,9 +40,9 @@ class MapViewport(MapBounds):
     @model_validator(mode="after")
     def positive_viewport(self):
         if (
-                self.south == self.north
-                or self.west == self.east
-                or (self.west == 180 and self.east == -180)
+            self.south == self.north
+            or self.west == self.east
+            or (self.west == 180 and self.east == -180)
         ):
             raise ValueError("Map viewport must have a positive area")
         return self
